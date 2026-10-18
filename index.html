@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#1a1d3a">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
@@ -521,33 +522,229 @@ body.s-neon #welcome path{stroke:color-mix(in srgb,var(--accent) 60%,transparent
 .tc-sub{font-size:11.5px;color:var(--mute)}
 body.s-neon .theme-card,body.s-corp .theme-card{clip-path:none;border-radius:6px}
 @media (max-width:900px){.top .mode-btn{background:color-mix(in srgb,var(--side-head) 10%,transparent);border-color:transparent;width:36px;height:36px}body.s-corp .top .mode-btn{background:var(--soft)}}
+
+/* buttons hidden for users without the print / download right */
+body.no-print :is([data-pr],[data-pp],[data-ppl],[data-prt],[data-pc],[data-rpr],[data-ist],#ivPrintSel,#pSavePrint,[data-r=print],#lgPr,#prPrint,#mnPr,#sgPr){display:none!important}
+body.no-export :is(#ivXls,#prXls,[data-r=xls],[data-r=pdf],#lgX,#lgPdf){display:none!important}
+
+/* ---------- HELP ASSISTANT ---------- */
+#aiFab{position:fixed;right:20px;bottom:20px;z-index:45;width:56px;height:56px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--hot));color:#fff;box-shadow:0 10px 28px color-mix(in srgb,var(--accent) 45%,transparent);display:none;place-items:center;transition:transform .2s}
+#app.on~#aiFab{display:grid}
+#aiFab:hover{transform:scale(1.06)}
+#aiFab svg{width:28px;height:28px}
+#aiFab::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 60%,transparent);animation:aiRing 2.6s ease-out infinite}
+#aiFab.on::after{display:none}
+@keyframes aiRing{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.35);opacity:0}}
+#aiPanel{position:fixed;right:20px;bottom:88px;z-index:46;width:min(400px,calc(100vw - 32px));height:min(600px,calc(100vh - 120px));background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:0 24px 60px rgba(0,0,0,.28);display:none;flex-direction:column;overflow:hidden}
+#aiPanel.on{display:flex;animation:popIn .25s var(--ease,ease)}
+.ai-head{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--side);color:var(--side-head)}
+.ai-head .ai-av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--hot));display:grid;place-items:center;flex:0 0 auto}
+.ai-head .ai-av svg{width:20px;height:20px}
+.ai-head b{display:block;font-family:var(--hud);font-size:14.5px}
+.ai-head small{color:var(--side-mute);font-size:11.5px;display:flex;align-items:center;gap:5px}
+.ai-head small::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.ai-head button{margin-left:auto;border:0;background:color-mix(in srgb,var(--side-head) 12%,transparent);color:var(--side-head);width:32px;height:32px;border-radius:50%;cursor:pointer}
+#aiMsgs{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:var(--bg)}
+.ai-msg{max-width:88%;padding:10px 12px;border-radius:14px;font-size:13.5px;line-height:1.5;word-wrap:break-word;animation:viewIn .25s var(--ease,ease)}
+.ai-msg.bot{background:var(--card);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:4px}
+.ai-msg.me{background:var(--accent);color:var(--accent-ink);align-self:flex-end;border-bottom-right-radius:4px}
+.ai-msg .manual{line-height:1.5;max-width:none}.ai-msg .manual p{margin:4px 0}.ai-msg .manual ol,.ai-msg .manual ul{margin:4px 0;padding-left:20px}.ai-msg .manual .tbl{max-height:220px}
+.ai-src{font-size:11.5px;font-weight:700;color:var(--accent);margin-bottom:4px;font-family:var(--hud)}
+.ai-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ai-dots{display:inline-flex;gap:4px;padding:3px 0}.ai-dots i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:aiDot 1s infinite}.ai-dots i:nth-child(2){animation-delay:.15s}.ai-dots i:nth-child(3){animation-delay:.3s}
+@keyframes aiDot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+#aiChips{display:flex;gap:6px;overflow-x:auto;padding:8px 12px 0;scrollbar-width:none;background:var(--card)}
+#aiChips .chip{cursor:pointer;flex:0 0 auto;background:var(--soft);border:1px solid var(--line);color:var(--ink)}
+#aiChips .chip:hover{border-color:var(--accent);color:var(--accent)}
+.ai-form{display:flex;gap:8px;padding:10px 12px 12px;background:var(--card);border-top:1px solid var(--line)}
+.ai-form input{flex:1;border-radius:99px;padding-left:14px}
+.ai-form button{border-radius:50%;width:42px;min-width:42px;padding:0}
+body.s-neon #aiPanel{border-radius:0;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,0 100%)}
+body.s-corp #aiPanel,body.s-corp .ai-msg{border-radius:3px}
+@media (max-width:900px){
+  #aiFab{right:14px;bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom));width:52px;height:52px}
+  #aiPanel{left:0;right:0;bottom:0;width:100%;height:82vh;border-radius:18px 18px 0 0;z-index:75}
+  #aiPanel.on{animation:sheetUp .3s var(--ease,ease)}
+}
+@media (prefers-reduced-motion:reduce){#aiFab::after{animation:none}}
+@media print{#aiFab,#aiPanel{display:none!important}}
+
+/* ---------- LOGIN (split page design) ---------- */
+#login{display:block;padding:0;background:var(--bg)}
+#login::before,#login::after{display:none!important}
+.lg-page{display:flex;min-height:100%;width:100%;font-family:"Plus Jakarta Sans",var(--font)}
+.lg-page svg{width:1em;height:1em;flex:0 0 auto}
+.lg-brand{flex:1.2;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;padding:60px;color:#fff;--lg-mute:rgba(255,255,255,.62);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 10%,#0b1022) 0%,color-mix(in srgb,var(--accent) 30%,#11143a) 50%,color-mix(in srgb,var(--accent) 72%,#0b1022) 100%) center/cover no-repeat}
+.lg-brand.has-bg{background-image:linear-gradient(135deg,rgba(11,16,34,.88),color-mix(in srgb,var(--accent) 55%,transparent)),var(--lg-bg)}
+.lg-brand::before{content:"";position:absolute;top:-20%;left:-20%;width:600px;height:600px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 22%,transparent) 0%,transparent 70%)}
+.lg-brand>*{position:relative;z-index:2}
+.lg-brand-head{display:flex;align-items:center;gap:16px}
+.lg-logo{width:56px;height:56px;border-radius:14px;display:grid;place-items:center;overflow:hidden;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);backdrop-filter:blur(10px);box-shadow:0 10px 25px rgba(0,0,0,.2);font-size:24px}
+.lg-logo img{width:100%;height:100%;object-fit:contain;padding:6px;background:#fff}
+.lg-co{font-size:24px;font-weight:800;letter-spacing:-.5px;line-height:1.2}
+.lg-tag{font-size:13px;color:var(--lg-mute);font-weight:500}
+.lg-hero{max-width:520px}
+.lg-hero h1{font-family:inherit;font-size:40px;font-weight:800;line-height:1.2;letter-spacing:-1px;margin:0 0 18px}
+.lg-hero p{font-size:15px;color:var(--lg-mute);line-height:1.6;margin:0 0 28px}
+.lg-pills{display:flex;gap:12px;flex-wrap:wrap}
+.lg-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 16px;border-radius:30px;font-size:13px;font-weight:500;color:rgba(255,255,255,.85);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.lg-foot{font-size:13px;color:var(--lg-mute)}
+.lg-foot #loginDev2::before{content:"• "}
+.lg-form{flex:1;position:relative;background:var(--card);color:var(--ink);display:flex;align-items:center;justify-content:center;padding:40px 60px}
+.lg-box{width:100%;max-width:420px}
+.lg-head{margin-bottom:26px}
+.lg-mini{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.lg-mini-logo{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;overflow:hidden;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 22%,var(--card))}
+.lg-mini-logo img{width:100%;height:100%;object-fit:contain;padding:4px;background:#fff}
+.lg-mini-co{font-size:16px;font-weight:700;color:var(--accent)}
+.lg-head h2{font-family:inherit;font-size:26px;font-weight:800;letter-spacing:-.5px;margin:0 0 6px;color:var(--ink)}
+.lg-head p{margin:0;color:var(--mute);font-size:14px}
+.lg-roles{display:flex;gap:2px;padding:4px;border-radius:12px;margin-bottom:22px;background:var(--soft-2);border:1px solid var(--line)}
+.lg-role{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 6px;border:0;background:none;border-radius:8px;cursor:pointer;font:inherit;font-size:13px;font-weight:600;color:var(--mute);transition:all .2s ease;white-space:nowrap}
+.lg-role:hover{color:var(--ink)}
+.lg-role.on{background:var(--card);color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+#login .login-err{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:10px;font-size:13px;font-weight:500;margin:0 0 18px;min-height:0;color:var(--bad);background:color-mix(in srgb,var(--bad) 8%,var(--card));border:1px solid color-mix(in srgb,var(--bad) 30%,var(--card))}
+#login .login-err::before{content:"!";width:18px;height:18px;border-radius:50%;background:var(--bad);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:800;flex:0 0 auto}
+#login .login-err:empty{display:none}
+.lg-group{margin-bottom:20px}
+.lg-label{display:block;font-size:13px;font-weight:600;color:var(--th-ink);margin-bottom:8px}
+.lg-input{position:relative;display:flex;align-items:center}
+.lg-input>svg{position:absolute;left:16px;color:var(--mute);font-size:15px;pointer-events:none}
+.lg-input input{width:100%;min-height:0;padding:13px 46px 13px 46px;border-radius:10px;font-size:14px;font-weight:500;background:var(--soft);border:1px solid var(--line);color:var(--ink);transition:all .2s ease}
+.lg-input input:focus{background:var(--field-bg);border-color:var(--accent);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 20%,transparent)}
+.lg-eye{position:absolute;right:10px;border:0;background:none;color:var(--mute);cursor:pointer;font-size:15px;padding:6px;display:grid;place-items:center}
+.lg-eye:hover{color:var(--accent)}
+.lg-opts{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:24px}
+.lg-remember{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:500;color:var(--th-ink)}
+.lg-remember input{width:16px;height:16px;accent-color:var(--accent)}
+.lg-opts .login-link{margin:0;padding:4px 0}
+.lg-submit{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;padding:14px;border:0;border-radius:10px;cursor:pointer;font:inherit;font-size:15px;font-weight:700;color:var(--accent-ink);
+  background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 75%,#000));box-shadow:0 4px 12px color-mix(in srgb,var(--accent) 25%,transparent);transition:all .2s ease}
+.lg-submit:hover{transform:translateY(-1px);box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 35%,transparent)}
+.lg-submit:active{transform:none}
+.lg-form .dev{margin-top:22px;font-size:11.5px;color:var(--mute);text-align:center}
+.lg-form .login-mode{top:20px;right:20px}
+#login .lg-page{animation:fadeIn .4s ease both}
+#login .lg-box{animation:riseIn .55s var(--ease,ease) both}
+#login .lg-hero{animation:riseIn .7s var(--ease,ease) .1s both}
+body.s-corp .lg-roles,body.s-corp .lg-role,body.s-corp .lg-input input,body.s-corp .lg-submit,body.s-corp #login .login-err{border-radius:2px}
+body.s-neon .lg-submit{border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);background:linear-gradient(90deg,var(--accent),var(--accent-2))}
+body.s-neon .lg-hero h1{text-transform:uppercase;text-shadow:0 0 22px color-mix(in srgb,var(--accent) 45%,transparent)}
+@media (max-width:992px){
+  .lg-brand{display:none}
+  .lg-form{padding:30px 20px;min-height:100vh;min-height:100dvh;align-items:flex-start;padding-top:max(70px,env(safe-area-inset-top))}
+}
+@media (max-width:420px){.lg-role{font-size:12px;padding:9px 4px;gap:4px}.lg-role svg{display:none}}
+
+/* ---------- LOADING SCREEN (after sign in) ---------- */
+#welcome.loading{display:grid;place-items:center;background:radial-gradient(800px 500px at 50% 0%,color-mix(in srgb,var(--accent) 22%,transparent),transparent 65%),var(--side)}
+#welcome.loading::after{display:none}
+.ld-in{width:min(360px,calc(100% - 40px));text-align:center;color:var(--side-head);animation:riseIn .45s var(--ease,ease) both}
+.ld-logo{width:72px;height:72px;margin:0 auto 18px;border-radius:18px;display:grid;place-items:center;overflow:hidden;background:color-mix(in srgb,var(--side-head) 10%,transparent);border:1px solid color-mix(in srgb,var(--side-head) 18%,transparent)}
+.ld-logo img{width:100%;height:100%;object-fit:contain;padding:8px;background:#fff}
+.ld-spin{width:32px;height:32px;border-radius:50%;border:3px solid color-mix(in srgb,var(--side-head) 22%,transparent);border-top-color:var(--accent);animation:ldSpin .8s linear infinite}
+@keyframes ldSpin{to{transform:rotate(360deg)}}
+.ld-co{font-size:13px;color:var(--side-mute);font-weight:600}
+#welcome .ld-in h1{max-width:none;font-size:26px;margin:6px 0 4px;letter-spacing:-.4px;font-weight:800;text-transform:none;text-shadow:none}
+.ld-sub{font-size:13.5px;color:var(--side-ink)}
+.ld-bar{height:6px;border-radius:99px;margin:26px 0 10px;overflow:hidden;background:color-mix(in srgb,var(--side-head) 12%,transparent)}
+.ld-bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--hot));animation:ldFill 1.25s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes ldFill{0%{width:0}60%{width:72%}100%{width:100%}}
+.ld-step{font-size:12.5px;color:var(--side-mute);min-height:18px}
+@media (prefers-reduced-motion:reduce){.ld-spin{animation:none}.ld-bar i{animation:none;width:100%}}
+
+/* ---------- REPORTS IN THE SIDEBAR ---------- */
+.nav-item .nav-caret{margin-left:auto;font-weight:400;font-size:11px;opacity:.7;transition:transform .2s}
+.nav-item.open .nav-caret{transform:rotate(180deg)}
+.nav-sub{margin:2px 0 8px 22px;padding-left:10px;border-left:1px solid color-mix(in srgb,var(--side-head) 14%,transparent);display:flex;flex-direction:column;gap:1px;animation:viewIn .25s var(--ease,ease)}
+.nav-sub-item{border:0;background:none;text-align:left;color:var(--side-mute);font:inherit;font-size:12.8px;padding:6px 10px;border-radius:7px;cursor:pointer;transition:background .15s,color .15s}
+.nav-sub-item:hover{background:var(--side-2);color:var(--side-head)}
+.nav-sub-item.on{color:var(--side-head);font-weight:700;background:color-mix(in srgb,var(--accent) 22%,transparent)}
+body.s-corp .nav-sub-item.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+body.s-neon .nav-sub-item{border-radius:0}
+.rp-pick{display:none;margin-bottom:12px}
+@media (max-width:900px){.rp-pick{display:block}}
+
+/* ---------- DASHBOARD CHARTS ---------- */
+.dash-hello{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 4px}
+.dash-hello h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.4px}
+.dash-hello span{color:var(--mute);font-size:13px}
+#view[data-page=dashboard] .grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ch-grid2{margin-bottom:0}
+.ch-card{display:flex;flex-direction:column}
+.ch-card>h3{align-items:baseline}
+.ch-sub{font-weight:500;font-size:12px;font-family:var(--font)}
+.ch-svg{width:100%;height:auto;display:block;overflow:visible}
+.ch-grid{stroke:var(--line);stroke-width:1}
+.ch-base{stroke:color-mix(in srgb,var(--mute) 55%,transparent);stroke-width:1}
+.ch-ax{fill:var(--mute);font-size:11px;font-family:var(--font)}
+.ch-hit{fill:transparent}
+.ch-fill{fill:color-mix(in srgb,var(--accent) 75%,var(--card));transition:fill .15s}
+.ch-bar.now .ch-fill{fill:var(--accent)}
+.ch-bar:hover .ch-fill{fill:var(--accent)}
+.ch-bar:hover .ch-hit{fill:color-mix(in srgb,var(--accent) 7%,transparent)}
+.hb{display:flex;flex-direction:column;gap:10px}
+.hb-row{display:grid;grid-template-columns:minmax(80px,38%) 1fr auto;align-items:center;gap:10px;font-size:13px;cursor:default}
+.hb-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.hb-t{height:10px;border-radius:99px;background:var(--soft-2);overflow:hidden}
+.hb-t i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.hb-v{font-variant-numeric:tabular-nums;font-size:12.5px;min-width:86px;text-align:right}
+.hb-row:hover .hb-t i{filter:brightness(1.1)}
+#chTip{position:fixed;z-index:95;display:none;pointer-events:none;background:var(--ink);color:var(--card);font-size:12.5px;font-weight:600;padding:6px 10px;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.2);white-space:nowrap}
+#view.enter .ch-fill{transform-box:fill-box;transform-origin:bottom;animation:chGrow .6s var(--ease,ease) both}
+#view.enter .hb-t i{transform-origin:left;animation:chGrowX .6s var(--ease,ease) both}
+@keyframes chGrow{from{transform:scaleY(0)}to{transform:none}}
+@keyframes chGrowX{from{transform:scaleX(0)}to{transform:none}}
+body.s-neon .ch-fill{fill:color-mix(in srgb,var(--accent) 70%,var(--card));filter:drop-shadow(0 0 4px color-mix(in srgb,var(--accent) 50%,transparent))}
+body.s-neon .hb-t i{background:linear-gradient(90deg,var(--accent),var(--hot));box-shadow:0 0 8px color-mix(in srgb,var(--accent) 45%,transparent)}
+body.s-corp .hb-t,body.s-corp .hb-t i{border-radius:1px}
+@media (max-width:900px){.dash-hello h2{font-size:19px}#view[data-page=dashboard] .grid.g2{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){#view.enter .ch-fill,#view.enter .hb-t i{animation:none}}
 </style>
 </head>
 <body>
 
 <!-- LOGIN -->
 <div id="login">
- <div class="login-shell">
-  <div class="login-art">
-    <div><div class="co" id="loginCo">Your Distribution Company</div>
-    <h2>Every carton, route and rupee in one place.</h2>
-    <p id="loginTag">Order booking, delivery, recovery and accounts for your distribution team.</p></div>
-    <svg viewBox="0 0 380 220" aria-hidden="true"><path id="lgRoute" class="road" d="M10 190 C 80 190, 70 120, 140 120 S 200 60, 260 70 S 340 30, 370 20" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2" stroke-dasharray="6 7"/><g fill="var(--side)" stroke-width="3"><circle class="stop" style="--d:0s" cx="10" cy="190" r="7" stroke="rgba(255,255,255,.6)"/><circle class="stop" style="--d:2.4s" cx="140" cy="120" r="7" stroke="rgba(255,255,255,.6)"/><circle class="stop" style="--d:4.6s" cx="260" cy="70" r="7" stroke="rgba(255,255,255,.6)"/><circle cx="370" cy="20" r="9" stroke="var(--saffron)"/></g><g class="van"><g class="van-body"><rect x="-24" y="-26" width="34" height="20" rx="3" fill="var(--saffron)"/><rect x="10" y="-20" width="13" height="14" rx="3" fill="#f6c46f"/><rect x="14" y="-17" width="6" height="5" rx="1" fill="rgba(26,29,58,.55)"/></g><circle cx="-15" cy="-4" r="4" fill="#fff"/><circle cx="14" cy="-4" r="4" fill="#fff"/><animateMotion dur="8s" repeatCount="indefinite" rotate="auto" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines=".45 0 .55 1"><mpath href="#lgRoute"/></animateMotion></g></svg>
-    <div class="foot" id="loginDev2">Developed by Fatima-Tech</div>
-  </div>
-  <div class="login-card">
-    <button class="mode-btn login-mode" data-mode-btn type="button">🌙</button>
-    <img id="loginLogo" class="login-logo hidden" alt="">
-    <h1 id="loginTitle">Distribution Management System</h1>
-    <p class="sub" id="loginSub">Sign in with your username and password</p>
-    <div class="f"><label for="lu">Username</label><input id="lu" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
-    <div class="f mt"><label for="lp">Password</label>
-      <div class="pass-wrap"><input id="lp" type="password" autocomplete="current-password"><button type="button" id="lpToggle">Show</button></div>
+ <div class="lg-page">
+  <!-- left banner -->
+  <div class="lg-brand" id="lgBrand">
+    <div class="lg-brand-head">
+      <div class="lg-logo"><img id="loginLogoBig" class="hidden" alt=""><span class="lg-logo-fb" id="loginLogoFb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16"/><path d="M15 9h4a1 1 0 0 1 1 1v11"/><path d="M8 8h3M8 12h3M8 16h3"/><path d="M2 21h20"/></svg></span></div>
+      <div><div class="lg-co" id="loginCo">Your Distribution Company</div><div class="lg-tag" id="loginTag">FMCG Sales &amp; Distribution</div></div>
     </div>
-    <div class="login-err" id="loginErr"></div>
-    <button class="btn pri full" id="loginBtn">Sign in</button>
-    <button type="button" class="login-link" id="loginReset">Forgot / reset password</button>
-    <div class="dev" id="loginDev">Developed by Fatima-Tech</div>
+    <div class="lg-hero">
+      <h1 id="loginTitle">Distribution ERP Portal</h1>
+      <p>Real-time sale recording, stock management, order booking and financial ledgers.</p>
+      <div class="lg-pills"><span class="lg-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg> Role based access</span><span class="lg-pill" id="lgCloudPill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 1 1 .9-8.9A6 6 0 0 1 19 11a3.5 3.5 0 0 1 0 7z"/></svg> Works offline</span><span class="lg-pill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg> Daily ledgers</span></div>
+    </div>
+    <div class="lg-foot">&copy; <span id="lgYear">2026</span> <span id="lgFootCo">Your Distribution Company</span>. All rights reserved. <span id="loginDev2">Developed by Fatima-Tech</span></div>
+  </div>
+  <!-- right form -->
+  <div class="lg-form">
+    <button class="mode-btn login-mode" data-mode-btn type="button">🌙</button>
+    <div class="lg-box">
+      <div class="lg-head">
+        <div class="lg-mini"><span class="lg-mini-logo"><img id="loginLogo" class="hidden" alt=""><span id="loginLogoFb2"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9h18v2a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M5 13v8h14v-8"/><path d="M10 21v-5h4v5"/></svg></span></span><span class="lg-mini-co" id="lgMiniCo">Your Distribution Company</span></div>
+        <h2>System Login</h2>
+        <p id="loginSub">Enter your username and password</p>
+      </div>
+      <div class="lg-roles" role="tablist" aria-label="Sign in as">
+        <button type="button" class="lg-role on" data-lrole="admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><circle cx="12" cy="10" r="2.5"/><path d="M8 16c1-1.5 2.4-2 4-2s3 .5 4 2"/></svg> Admin</button>
+        <button type="button" class="lg-role" data-lrole="booker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h10.6l2-8H6.2"/></svg> Order Booker</button>
+        <button type="button" class="lg-role" data-lrole="kpo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg> Data Entry</button>
+        <button type="button" class="lg-role" data-lrole="storemanager"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg> Store</button>
+      </div>
+      <div class="login-err" id="loginErr" role="alert"></div>
+      <div class="lg-group"><label class="lg-label" for="lu">Username / Operator ID</label>
+        <div class="lg-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><input id="lu" placeholder="Enter username" autocomplete="username" autocapitalize="none" spellcheck="false"></div></div>
+      <div class="lg-group"><label class="lg-label" for="lp">Password</label>
+        <div class="lg-input"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><input id="lp" type="password" placeholder="••••••••" autocomplete="current-password"><button type="button" id="lpToggle" class="lg-eye" aria-label="Show password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+      <div class="lg-opts"><label class="lg-remember"><input type="checkbox" id="lgRemember" checked> <span>Keep me signed in</span></label></div>
+      <button class="lg-submit" id="loginBtn" type="button"><span>Sign In To Dashboard</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <div class="dev" id="loginDev">Developed by Fatima-Tech</div>
+    </div>
   </div>
  </div>
 </div>
@@ -581,6 +778,8 @@ body.s-neon .theme-card,body.s-corp .theme-card{clip-path:none;border-radius:6px
 
 <div class="modal-bg" id="modalBg"><div class="modal"><header><h3 id="mTitle"></h3><button class="btn sm" id="mClose">✕</button></header><div class="body" id="mBody"></div><footer id="mFoot"></footer></div></div>
 <div id="welcome" role="dialog" aria-modal="true" aria-labelledby="wTitle"></div>
+<button id="aiFab" type="button" aria-label="Open help assistant" title="Help assistant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4"/><circle cx="12" cy="3.2" r="1.2" fill="currentColor"/><circle cx="9" cy="13.5" r="1.3" fill="currentColor"/><circle cx="15" cy="13.5" r="1.3" fill="currentColor"/><path d="M9.5 16.5h5"/><path d="M2 12v3M22 12v3"/></svg></button>
+<div id="aiPanel" role="dialog" aria-label="Help assistant"><div class="ai-head"><span class="ai-av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4"/><circle cx="12" cy="3.2" r="1.2" fill="currentColor"/><circle cx="9" cy="13.5" r="1.3" fill="currentColor"/><circle cx="15" cy="13.5" r="1.3" fill="currentColor"/><path d="M9.5 16.5h5"/><path d="M2 12v3M22 12v3"/></svg></span><div><b>Help assistant</b><small>Ready • works offline, answers from your manual</small></div><button type="button" id="aiClose" aria-label="Close">✕</button></div><div id="aiMsgs" aria-live="polite"></div><div id="aiChips"></div><form class="ai-form" id="aiForm"><input id="aiIn" autocomplete="off" placeholder="Ask anything… e.g. invoice kaise banayen"><button class="btn pri" type="submit" aria-label="Send">➤</button></form></div>
 <div id="toast"></div>
 <input type="file" id="hiddenFile" class="hidden">
 
@@ -665,12 +864,22 @@ const MODULES=[
   {id:'help',label:'User manual',icon:'📘',group:'System'},
   {id:'devpanel',label:'Developer control',icon:'🛠️',group:'Developer',devOnly:true}
 ];
-const ROLES={admin:'Admin',booker:'Order booker',kpo:'KPO / data entry',supplyman:'Supply man',staff:'Staff (no login)'};
+const ROLES={admin:'Admin',kpo:'KPO (key punch operator)',booker:'Order booker',storemanager:'Store manager',supplyman:'Supply man (no login)',staff:'Staff (no login)'};
+const NO_LOGIN=['supplyman','staff'];
+/* what a user may do on the screens they can open (adding new entries comes with the screen itself) */
+const ACTIONS=[['edit','✏️ Edit old entries'],['delete','🗑️ Delete / cancel entries'],['print','🖨️ Print'],['export','📊 Excel / PDF download']];
+const ROLE_ACTS={admin:['edit','delete','print','export'],kpo:['print'],booker:[],storemanager:[],supplyman:[],staff:[]};
+const ROLE_REPORTS={booker:['credit'],storemanager:['stock'],supplyman:[],staff:[]};
+function allowedReports(u){u=u||ME;if(!u)return[];if(u.role==='developer'||u.role==='admin')return Object.keys(REPORTS);if(Array.isArray(u.reps))return u.reps.filter(k=>REPORTS[k]);const d=ROLE_REPORTS[u.role];return d?d.filter(k=>REPORTS[k]):Object.keys(REPORTS)}
+function canReport(k){return allowedReports().includes(k)}
+function can(act){if(!ME)return false;if(ME.role==='developer'||ME.role==='admin')return true;const a=Array.isArray(ME.acts)?ME.acts:ROLE_ACTS[ME.role]||[];return a.includes(act)}
+function noRight(act){toast({edit:'You are not allowed to edit old entries.',delete:'You are not allowed to delete or cancel entries.',print:'You are not allowed to print.',export:'You are not allowed to download Excel / PDF.'}[act]+' Ask the admin.',true);return false}
 const ROLE_DEFAULTS={
   admin:MODULES.filter(m=>!m.devOnly).map(m=>m.id),
-  booker:['dashboard','pos','invoices','recovery','shops','help'],
-  kpo:['dashboard','pos','invoices','delivery','picklist','returns','collection','recovery','shops','expenses','help'],
-  supplyman:['dashboard','collection','help'],
+  booker:['dashboard','pos','invoices','recovery','shops','reports','help'],
+  kpo:['dashboard','pos','invoices','delivery','picklist','returns','collection','recovery','shops','products','expenses','reports','help'],
+  storemanager:['dashboard','purchase','purchases','products','picklist','returns','claims','reports','help'],
+  supplyman:[],
   staff:[]
 };
 function defaultSettings(){return{
@@ -715,6 +924,8 @@ function normalize(d){
   if(!out.accounts.length)out.accounts=f.accounts;
   if(String(out.settings.accent).toLowerCase()==='#0e7c6b'&&String(out.settings.sideColor).toLowerCase()==='#16323a'){out.settings.accent='#3949ab';out.settings.sideColor='#1a1d3a'}
   out.meta.invMade=Math.max(N(out.meta.invMade),out.invoices.length);
+  if(N(out.meta.rolesV)<3){out.users.forEach(u=>{if((u.role==='booker'||u.role==='storemanager')&&Array.isArray(u.perms)&&u.perms.length&&!u.perms.includes('reports'))u.perms.push('reports')});if(N(out.meta.rolesV)>=2)out.meta.rolesV=3}
+  if(N(out.meta.rolesV)<2){out.users.forEach(u=>{if(u.role==='kpo'&&Array.isArray(u.perms)&&u.perms.length&&!u.perms.includes('reports'))u.perms.push('reports');if((u.role==='booker'||u.role==='storemanager')&&Array.isArray(u.acts))u.acts=u.acts.filter(a=>a!=='print'&&!(u.role==='storemanager'&&a==='export'))});out.meta.rolesV=3}
   return out;
 }
 /* IndexedDB: browser ki bari storage (localStorage ki 5 MB had nahi) */
@@ -763,8 +974,11 @@ function doLogin(){
   const u=$('#lu').value.trim().toLowerCase(),p=$('#lp').value;
   const user=DB.users.find(x=>x.username.toLowerCase()===u);
   if(!user||user.pass!==hashPass(u,p)){$('#loginErr').textContent='Username or password is incorrect.';return}
-  if(!user.active||user.role==='staff'){$('#loginErr').textContent='This account is disabled for login. Please contact the admin.';return}
-  ME=user;sessionStorage.setItem(SESSION_KEY,user.id);localStorage.setItem(SESSION_KEY,user.id);
+  if(!user.active||NO_LOGIN.includes(user.role)){$('#loginErr').textContent='This account is disabled for login. Please contact the admin.';return}
+  const tab=($('#login [data-lrole].on')||{}).dataset;const want=tab&&tab.lrole;const grp={admin:['admin','developer'],booker:['booker'],kpo:['kpo'],storemanager:['storemanager']};
+  if(want&&grp[want]&&!grp[want].includes(user.role)){const lab={admin:'Admin',booker:'Order Booker',kpo:'Data Entry',storemanager:'Store'}[Object.keys(grp).find(k=>grp[k].includes(user.role))];$('#loginErr').textContent='This account signs in under "'+lab+'". Select "'+lab+'" above and sign in again.';return}
+  const keep=$('#lgRemember').checked;lsSet('ft_remember',keep?'1':'0');
+  ME=user;sessionStorage.setItem(SESSION_KEY,user.id);if(keep)localStorage.setItem(SESSION_KEY,user.id);else localStorage.removeItem(SESSION_KEY);
   $('#lp').value='';$('#loginErr').textContent='';
   log('Login','Login',user.username);save(true);
   startApp();
@@ -817,35 +1031,28 @@ function liveRefresh(){if(!ME||CUR!=='dashboard'||document.hidden)return;if($('#
 function welcomeFacts(){const t=today();const r=ME.role;
   try{
     if(r==='booker'){const iv=activeInv().filter(i=>i.bookerId===ME.id&&i.date===t);return[['Your orders today',iv.length],['Your sales today',money(sum(iv,i=>i.net))],['Your shops',visibleShops().length]]}
+    if(r==='storemanager'){const d=picklistData('deliveryDate',t,'','');return[['Deliveries today',d.inv.length],['Cartons to load',sum(d.rows,x=>Math.floor(x.pcs/x.packing))],['Out of stock items',DB.products.filter(p=>stockOf(p.id)<=0).length]]}
     if(r==='supplyman'){const iv=activeInv().filter(i=>i.supplymanId===ME.id&&i.deliveryDate===t);return[['Deliveries today',iv.length],['Delivery value',money(sum(iv,i=>i.net))],['Cash collected today',money(sum(DB.collections.filter(c=>c.smId===ME.id&&c.date===t),c=>c.amount))]]}
     const iv=activeInv().filter(i=>i.date===t);const pend=DB.recoveries.filter(x=>x.status==='pending').length;
     return[['Invoices today',iv.length],['Sales today',money(sum(iv,i=>i.net))],[isAdmin()?'Recoveries waiting approval':'Products in system',isAdmin()?pend:DB.products.length]];
   }catch(e){console.error(e);return[]}
 }
 function showWelcome(after){
-  const s=S(),h=new Date().getHours();const part=greeting(h);
-  const first=String(ME.name||ME.username).trim().split(/\s+/)[0];
-  const d=new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).replace(/^(\w+) /,'$1, ');
-  const role=ME.role==='developer'?'Developer':ROLES[ME.role]||ME.role;
-  const quick=[ME.role==='supplyman'?'collection':ME.role==='booker'?'pos':'pos',ME.role==='booker'?'recovery':'reports'].filter((x,i,a)=>a.indexOf(x)===i&&canSee(x));
-  const w=$('#welcome');
-  w.innerHTML=`<div class="w-in"><div class="w-brand">${s.logo?`<img src="${s.logo}" alt="">`:''}<span>${esc(s.companyName||s.appName||'')}</span></div>
-   <h1 id="wTitle">${part}, ${esc(first)}.</h1>
-   <div class="w-date">${esc(d)} • <b id="wClock">${timeText(new Date(),true)}</b> • Signed in as ${esc(role)}</div>
-   <svg class="w-route" viewBox="-4 -26 772 84" overflow="visible" aria-hidden="true"><path id="wPath" d="M6 44 C 140 44, 160 14, 300 18 S 480 50, 600 30 S 720 12, 752 14" fill="none" stroke="rgba(255,255,255,.3)" stroke-width="2" stroke-dasharray="6 7"/>
-    <g fill="var(--side)" stroke-width="3"><circle cx="6" cy="44" r="6" stroke="rgba(255,255,255,.55)"/><circle cx="300" cy="18" r="6" stroke="rgba(255,255,255,.55)"/><circle cx="600" cy="30" r="6" stroke="rgba(255,255,255,.55)"/><circle cx="752" cy="14" r="8" stroke="var(--saffron)"/></g>
-    <g id="wVan"><rect x="-17" y="-16" width="24" height="14" rx="2.5" fill="var(--saffron)"/><rect x="7" y="-12" width="9" height="10" rx="2.5" fill="#f6c46f"/><circle cx="-10" cy="-1" r="3" fill="#fff"/><circle cx="10" cy="-1" r="3" fill="#fff"/>
-     <animateMotion dur="1.8s" fill="freeze" rotate="auto" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines=".25 .1 .25 1"><mpath href="#wPath"/></animateMotion></g></svg>
-   <div class="w-facts">${welcomeFacts().map(f=>`<div><small>${esc(f[0])}</small><b>${typeof f[1]==='number'?fmt(f[1]):esc(f[1])}</b></div>`).join('')}</div>
-   <div class="w-act"><button class="btn go" data-w="dashboard">Open dashboard</button>${quick.map(id=>{const m=MODULES.find(x=>x.id===id);return`<button class="btn" data-w="${id}">${m.icon} ${esc(m.label)}</button>`}).join('')}</div>
-   <div class="w-foot">${esc(s.devCredit||'')}</div></div>`;
-  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){const a=w.querySelector('animateMotion');a&&a.setAttribute('dur','0.01s')}
-  const close=id=>{w.classList.remove('on');document.removeEventListener('keydown',key);go(id||'dashboard');after&&after()};
-  const key=e=>{if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();close('dashboard')}};
-  w.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>close(b.dataset.w));
-  w.classList.add('on');setTimeout(()=>countUp(w.querySelectorAll('.w-facts>div'),false),350);setTimeout(()=>document.addEventListener('keydown',key),300);setTimeout(()=>{const b=w.querySelector('.go');b&&b.focus()},50);
+  /* after sign in: a short loading screen, then straight to the dashboard */
+  const s=S(),h=new Date().getHours();const first=String(ME.name||ME.username).trim().split(/\s+/)[0];
+  const role=ME.role==='developer'?'Developer':ROLES[ME.role]||ME.role;const w=$('#welcome');const fast=REDUCED();
+  w.innerHTML=`<div class="ld-in"><div class="ld-logo">${s.logo?`<img src="${s.logo}" alt="">`:'<span class="ld-spin" aria-hidden="true"></span>'}</div>
+   <div class="ld-co">${esc(s.companyName||s.appName||'')}</div>
+   <h1 id="wTitle">${greeting(h)}, ${esc(first)}</h1>
+   <div class="ld-sub">Signed in as ${esc(role)}</div>
+   <div class="ld-bar" role="progressbar" aria-label="Loading"><i></i></div>
+   <div class="ld-step" id="ldStep" aria-live="polite">Loading your data…</div></div>`;
+  w.classList.add('on','loading');
+  const steps=['Loading your data…','Checking stock and accounts…','Preparing your dashboard…'];let i=0;
+  const tick=setInterval(()=>{i=Math.min(steps.length-1,i+1);const el=$('#ldStep');if(el)el.textContent=steps[i]},450);
+  setTimeout(()=>{clearInterval(tick);w.classList.remove('on','loading');w.innerHTML='';go('dashboard');after&&after()},fast?300:1300);
 }
-function logout(){$('#welcome').classList.remove('on');log('Login','Logout',ME?ME.username:'');save(true);ME=null;localStorage.removeItem(SESSION_KEY);sessionStorage.removeItem(SESSION_KEY);PENDING.finally(()=>location.reload())}
+function logout(){$('#welcome').classList.remove('on');aiReset();log('Login','Logout',ME?ME.username:'');save(true);ME=null;localStorage.removeItem(SESSION_KEY);sessionStorage.removeItem(SESSION_KEY);PENDING.finally(()=>location.reload())}
 function changePasswordDialog(forced){
   modal(forced?'First login: set a new password':'Change password',`
    <div class="grid g2"><div class="f"><label>New password</label><input id="np1" type="password"></div>
@@ -907,6 +1114,11 @@ function stockMap(){if(CACHE.stock)return CACHE.stock;const m={};const add=(id,v
   DB.products.forEach(p=>add(p.id,p.openingPcs));DB.purchases.forEach(pu=>pu.items.forEach(it=>add(it.productId,it.pcs)));
   activeInv().forEach(iv=>iv.items.forEach(it=>add(it.productId,-N(it.pcs))));DB.returns.forEach(r=>{if(r.toStock)add(r.productId,r.pcs)});DB.claims.forEach(c=>{if(c.deductStock)add(c.productId,-N(c.pcs))});
   return CACHE.stock=m}
+/* booked = on invoices that are not on a picklist yet (goods still in the godown) */
+function bookedMap(){if(CACHE.booked)return CACHE.booked;const m={};activeInv().filter(i=>!i.picklist).forEach(i=>i.items.forEach(it=>m[it.productId]=(m[it.productId]||0)+N(it.pcs)));return CACHE.booked=m}
+function bookedOf(pid,excludeInv){let b=bookedMap()[pid]||0;if(excludeInv){const iv=byId('invoices',excludeInv);if(iv&&iv.status!=='cancelled'&&!iv.picklist)iv.items.forEach(it=>{if(it.productId===pid)b-=N(it.pcs)})}return b}
+/* in godown = available to book + booked but not yet loaded */
+function godownOf(pid){return stockOf(pid)+bookedOf(pid)}
 function stockOf(pid,excludeInv){
   const p=byId('products',pid);if(!p)return 0;
   let s=pid in stockMap()?stockMap()[pid]:N(p.openingPcs);
@@ -1013,6 +1225,7 @@ function printFooter(P){
    `<div class="pd">Printed ${esc(nowStamp())}${ME?' by '+esc(ME.name||ME.username):''} • ${esc(S().devCredit||'')}</div>`;
 }
 function printDoc(type,body,o){
+  if(ME&&!can('print'))return noRight('print');
   o=o||{};const s=S();const P=Object.assign({},defaultPrint()[type]||defaultPrint().report,s.print[type]||{});
   const title=o.title!==undefined?(type==='report'&&P.title&&o.title?P.title+' — '+o.title:o.title):(P.title||'');
   const paper=P.paper||'A4';const dual=paper==='A4dual'||paper==='A4dual_v';const land=P.orientation==='landscape';
@@ -1052,6 +1265,36 @@ function printDoc(type,body,o){
   .doc .pf{text-align:center;margin-top:10px;font-size:${fs-1}px}.doc .pd{text-align:center;margin-top:6px;font-size:9px;color:#666}
   .doc .kv td{padding:4px 6px}.doc .kv td:last-child{text-align:right;font-weight:700}
   .doc h4{margin:12px 0 2px;font-size:${fs+1}px}.doc .pbreak{break-before:page;page-break-before:always}
+  ${paper==='thermal'?'':`  /* classic print style: letterhead, double rules, ledger-style tables */
+  body{font-family:Cambria,"Times New Roman",Times,serif;color:#1c1c1c}
+  .doc .ph{border-bottom:3px double #1b2a4a;padding-bottom:7px}
+  .doc .cn{font-family:Georgia,"Times New Roman",serif;font-variant:small-caps;letter-spacing:.6px;color:#1b2a4a}
+  .doc .cd{font-style:italic;color:#444}
+  .doc .pt{display:flex;align-items:center;gap:10px;font-family:Georgia,"Times New Roman",serif;letter-spacing:2.5px;color:#1b2a4a;margin:9px 0 6px}
+  .doc .pt::before,.doc .pt::after{content:"";flex:1;border-top:1px solid #1b2a4a;opacity:.55}
+  .doc .ps{font-style:italic;color:#444}
+  .doc .meta{border:1px solid #c9c2b0;background:#faf8f2;padding:6px 9px;border-radius:2px}
+  .doc .meta b{color:#1b2a4a}
+  .doc table{border-collapse:collapse}
+  .doc th,.doc td{border:0;border-bottom:1px solid #dcd7cb}
+  .doc th{background:none;color:#1b2a4a;font-family:Georgia,"Times New Roman",serif;font-weight:700;border-top:1.5px solid #1b2a4a;border-bottom:1px solid #1b2a4a;padding-top:4px;padding-bottom:4px}
+  .doc tbody tr:nth-child(even) td{background:#f7f5ef}
+  .doc tfoot td{border-top:1px solid #1b2a4a;border-bottom:3px double #1b2a4a;font-weight:700;background:none}
+  .doc td.n,.doc th.n{font-variant-numeric:lining-nums tabular-nums}
+  .doc .tot{border:1px solid #c9c2b0;background:#faf8f2}
+  .doc .tot td{border-bottom:1px dotted #b9b2a0;padding:3px 8px}
+  .doc .tot tr:last-child td{border-top:1px solid #1b2a4a;border-bottom:3px double #1b2a4a;color:#1b2a4a}
+  .doc .kv{border:1px solid #c9c2b0;background:#faf8f2}
+  .doc .kv td{border-bottom:1px dotted #b9b2a0}
+  .doc .kv tr:nth-child(even) td{background:none}
+  .doc h4{font-family:Georgia,"Times New Roman",serif;color:#1b2a4a;border-bottom:1px solid #1b2a4a;padding-bottom:2px;margin-top:14px}
+  .doc .sig{font-variant:small-caps;letter-spacing:.5px;color:#333}
+  .doc .sig span{border-top:1px solid #1b2a4a}
+  .doc .pf{font-style:italic}
+  .doc .pd{font-style:italic;border-top:1px solid #dcd7cb;padding-top:4px}
+  .cl{border-color:#1b2a4a;color:#1b2a4a;font-family:Georgia,"Times New Roman",serif;font-variant:small-caps;letter-spacing:.5px;float:none;display:table;margin:0 0 4px auto}
+  .doc th{text-align:left}.doc th.n{text-align:right}
+`}
   ${paper==='thermal'?'.doc .meta{grid-template-columns:1fr}.doc .tot{width:100%}.doc .sig{display:none}':''}`;
   const one=(b,label)=>`<div class="doc">${label?`<div class="cl">${esc(label)}</div>`:''}${printHeader(P,title,o.sub)}${b}${printFooter(P)}</div>`;
   const bodies=Array.isArray(body)?body:[body];let html='';
@@ -1073,12 +1316,14 @@ function tableHTMLPrint(cols,rows,foot){return`<table><thead><tr>${cols.map(c=>`
 
 /* ---------- Excel / PDF export ---------- */
 function exportExcel(name,cols,rows,foot){
+  if(ME&&!can('export'))return noRight('export');
   if(!window.XLSX)return toast('Excel library did not load (check the internet connection).',true);
   const aoa=[[S().companyName],[name],[],cols.map(c=>c.t),...rows.map(r=>r.map((v,i)=>cols[i]&&cols[i].n?N(v):v))];if(foot)aoa.push(foot.map((v,i)=>cols[i]&&cols[i].n&&v!==''?N(v):v));
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=cols.map(()=>({wch:16}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Report');
   XLSX.writeFile(wb,(name||'report').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')+'_'+today()+'.xlsx');
 }
 function exportPDF(name,cols,rows,foot,sub){
+  if(ME&&!can('export'))return noRight('export');
   if(!window.jspdf||!window.jspdf.jsPDF)return toast('PDF library did not load. Use the Print button and choose "Save as PDF".',true);
   const P=Object.assign({},defaultPrint().report,S().print.report||{});
   const land=P.orientation==='landscape'||cols.length>7;
@@ -1291,14 +1536,21 @@ function applyBranding(){
   const s=S();document.title=s.appName||'Distribution ERP';applyTheme();
   $('#loginTitle').textContent=s.loginTitle||s.appName;$('#loginSub').textContent=s.loginSub||'';
   $('#loginDev').textContent=s.devCredit||'';$('#loginDev2').textContent=s.devCredit||'';$('#loginCo').textContent=s.companyName||s.appName||'';if(s.tagline)$('#loginTag').textContent=s.tagline;$('#sideFoot').textContent=s.devCredit||'';
-  $('#login').style.backgroundImage=s.loginBg?`url("${s.loginBg}")`:'';
-  [['#loginLogo',s.logo],['#sideLogo',s.logo]].forEach(([q,src])=>{const im=$(q);if(src){im.src=src;im.classList.remove('hidden')}else im.classList.add('hidden')});
+  const lb=$('#lgBrand');lb.classList.toggle('has-bg',!!s.loginBg);lb.style.setProperty('--lg-bg',s.loginBg?`url("${s.loginBg}")`:'none');
+  ['#lgMiniCo','#lgFootCo'].forEach(q=>$(q).textContent=s.companyName||s.appName||'');$('#lgYear').textContent=new Date().getFullYear();
+  $('#lgCloudPill').lastChild.textContent=s.firebase&&s.firebase.enabled?' Cloud sync':' Works offline';
+  [['#loginLogoBig','#loginLogoFb'],['#loginLogo','#loginLogoFb2']].forEach(([q,f])=>{const im=$(q);if(s.logo){im.src=s.logo;im.classList.remove('hidden');$(f).classList.add('hidden')}else{im.classList.add('hidden');$(f).classList.remove('hidden')}});
+  [['#sideLogo',s.logo]].forEach(([q,src])=>{const im=$(q);if(src){im.src=src;im.classList.remove('hidden')}else im.classList.add('hidden')});
   $('#sideName').textContent=s.companyName||s.appName;$('#sideTag').textContent=s.tagline||'';
 }
+let REP_CUR='daily',REP_OPEN=false;
 function buildNav(){
   const groups={};MODULES.filter(m=>canSee(m.id)).forEach(m=>(groups[m.group]=groups[m.group]||[]).push(m));
-  $('#nav').innerHTML=Object.entries(groups).map(([g,ms])=>`<div class="nav-group"><span>${esc(g)}</span>${ms.map(m=>`<button class="nav-item${m.id===CUR?' on':''}" data-go="${m.id}"><i>${m.icon}</i>${esc(m.label)}</button>`).join('')}</div>`).join('');
-  const prefs={booker:['dashboard','pos','recovery','shops'],supplyman:['dashboard','collection','help'],kpo:['dashboard','pos','invoices','collection']}[ME.role]||['dashboard','pos','invoices','reports'];
+  const repOpen=CUR==='reports'||REP_OPEN;
+  $('#nav').innerHTML=Object.entries(groups).map(([g,ms])=>`<div class="nav-group"><span>${esc(g)}</span>${ms.map(m=>m.id==='reports'?
+    `<button class="nav-item has-sub${m.id===CUR?' on':''}${repOpen?' open':''}" data-go="reports" aria-expanded="${repOpen}"><i>${m.icon}</i>${esc(m.label)}<b class="nav-caret">▾</b></button>${repOpen?`<div class="nav-sub">${Object.entries(REPORTS).filter(([k])=>canReport(k)).map(([k,r])=>`<button class="nav-sub-item${CUR==='reports'&&k===REP_CUR?' on':''}" data-rp="${k}">${esc(r.t)}</button>`).join('')}</div>`:''}`
+    :`<button class="nav-item${m.id===CUR?' on':''}" data-go="${m.id}"><i>${m.icon}</i>${esc(m.label)}</button>`).join('')}</div>`).join('');
+  const prefs={storemanager:['dashboard','purchase','products','picklist'],booker:['dashboard','pos','recovery','shops'],supplyman:['dashboard','collection','help'],kpo:['dashboard','pos','invoices','collection']}[ME.role]||['dashboard','pos','invoices','reports'];
   const bn=prefs.filter(canSee).slice(0,4).map(id=>MODULES.find(m=>m.id===id));
   $('#bottomNav').style.gridTemplateColumns=`repeat(${bn.length+1},1fr)`;
   $('#bottomNav').innerHTML=bn.map(m=>`<button data-go="${m.id}" class="${m.id===CUR?'on':''}"><i>${m.icon}</i>${esc(m.label.split(/[ /]/)[0])}</button>`).join('')+`<button data-menu="1"><i>☰</i>More</button>`;
@@ -1322,13 +1574,83 @@ function countUp(cards,onlyChanged){
 }
 function render(){
   if(!ME)return;if(!canSee(CUR))CUR=MODULES.find(m=>canSee(m.id)).id;
-  const m=MODULES.find(x=>x.id===CUR);$('#pageTitle').textContent=m.label;buildNav();
-  const v=$('#view');v.innerHTML='';try{(VIEWS[CUR]||(()=>v.innerHTML='<div class="card">Coming soon</div>'))(v)}catch(e){console.error(e);v.innerHTML=`<div class="card"><b>There was a problem on this screen:</b> ${esc(e.message)}</div>`}
+  const m=MODULES.find(x=>x.id===CUR);$('#pageTitle').textContent=m.label;document.body.classList.toggle('no-print',!can('print'));document.body.classList.toggle('no-export',!can('export'));buildNav();
+  const v=$('#view');v.innerHTML='';v.dataset.page=CUR;try{(VIEWS[CUR]||(()=>v.innerHTML='<div class="card">Coming soon</div>'))(v)}catch(e){console.error(e);v.innerHTML=`<div class="card"><b>There was a problem on this screen:</b> ${esc(e.message)}</div>`}
   const anim=NAV_ANIM;NAV_ANIM=false;
   if(anim){v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');clearTimeout(render._t);render._t=setTimeout(()=>v.classList.remove('enter'),900)}
   countUp(v.querySelectorAll('.kpi'),!anim);
 }
+/* =====================================================================
+   HELP ASSISTANT — answers from the user's own role manual, opens screens,
+   and answers a few live questions within the user's permissions.
+   Works offline; no data leaves the device.
+   ===================================================================== */
+const AI={open:false,sections:null,role:null};
+const AI_STOP=new Set('a an the to of in on for and or is are do does did i my me we you it this that how what which where when can could should please tell show give with by from at as be ka ki ke ko se me mein main hai hain ho hota hoti kaise kese kesay kis kya kia kiya karna karen karein krna krein kr kar karo kro mujhe muje mjhe hum ap aap apna apni yeh ye wo woh is us aur ya bhi tak par pe jab to na nahi nhi hy he ha raha rahi rhe chahiye chahye chiy'.split(' '));
+const AI_SYN={bill:'invoice',bil:'invoice',bills:'invoice',invoices:'invoice',parchi:'invoice',orders:'order',booking:'order',udhaar:'credit',udhar:'credit',udhaar:'credit',qarz:'credit',baqaya:'due',baqi:'due',bakaya:'due',wasooli:'recovery',wasoli:'recovery',wasool:'recovery',recover:'recovery',recoveries:'recovery',paisa:'payment',paise:'payment',raqam:'amount',payments:'payment',maal:'stock',stok:'stock',gari:'vehicle',gaari:'vehicle',loading:'load',wapas:'return',wapsi:'return',returns:'return',kharcha:'expense',kharchay:'expense',kharche:'expense',expenses:'expense',bhool:'forgot',bhol:'forgot',bhul:'forgot',mitana:'delete',mitao:'delete',hatana:'delete',hatao:'delete',khatam:'delete',badalna:'change',badlo:'change',tabdeel:'change',edit:'change',chapna:'print',chhapna:'print',chapo:'print',printing:'print',dukan:'shop',dukaan:'shop',shops:'shop',tareekh:'date',dates:'date',tankhwa:'salary',tankha:'salary',haazri:'attendance',hazri:'attendance',rang:'theme',themes:'theme',raat:'night',andhera:'night',products:'product',cheez:'product',item:'product',items:'product',supplier:'purchase',khareed:'purchase',kharid:'purchase',purchases:'purchase',report:'report',reports:'report',daily:'day',close:'day',band:'day',claims:'claim',damage:'claim',expiry:'claim',login:'login',signin:'login',naya:'new',nayi:'new',add:'new',banana:'new',banao:'new',delivery:'delivery',deliveries:'delivery',picklists:'picklist',load:'picklist',backup:'backup',restore:'backup',user:'user',users:'user',password:'password',pass:'password'};
+const AI_SCREENS=[['order booking','pos'],['pos','pos'],['sales invoice','invoices'],['delivery date','delivery'],['picklist','picklist'],['return','returns'],['company claim','claims'],['purchase entry','purchase'],['purchase invoice','purchases'],['supplier due','suppliers'],['product','products'],['supply man collection','collection'],['market recovery','recovery'],['recovery','recovery'],['shop','shops'],['expense','expenses'],['payment account','accounts'],['investor','investors'],['staff advance','staff'],['salary','salary'],['report','reports'],['user','users'],['backup','backup'],['day end','backup'],['dashboard','dashboard']];
+function aiTok(s){return String(s||'').toLowerCase().replace(/[^a-z0-9؀-ۿ ]+/g,' ').split(/\s+/).filter(Boolean).map(w=>AI_SYN[w]||w.replace(/(ing|es|s)$/,m=>w.length>4?'':m)).filter(w=>w.length>1&&!AI_STOP.has(w))}
+function aiManualKeys(){if(!ME)return[];if(ME.role==='developer')return['admin','developer','kpo','booker','storemanager'];if(ME.role==='admin')return['admin','kpo','booker','storemanager'];return[MANUALS[ME.role]?ME.role:'admin']}
+function aiSections(){const role=ME&&ME.role;if(AI.sections&&AI.role===role)return AI.sections;const out=[];
+  aiManualKeys().forEach((k,mi)=>{let cur=null,parent='';String(MANUALS[k]||'').split('\n').forEach(l=>{const m=l.match(/^(#{2,3}) (.*)/);
+    if(m){if(m[1]==='##')parent=m[2];cur={man:k,title:m[2].replace(/^\d+[a-z]?\.\s*/,''),parent:parent.replace(/^\d+[a-z]?\.\s*/,''),lines:[],w:mi===0?1.15:1};out.push(cur);return}
+    if(cur&&l.trim()&&l.trim()!=='---')cur.lines.push(l)})});
+  const df={};out.forEach(s=>{s.tt=aiTok(s.title+' '+s.parent);s.bt=aiTok(s.lines.join(' '));new Set([...s.tt,...s.bt]).forEach(w=>df[w]=(df[w]||0)+1)});
+  out.forEach(s=>s.idf=w=>Math.log(1+out.length/(df[w]||1)));AI.sections=out;AI.role=role;return out}
+function aiSearch(q){const ql=' '+String(q).toLowerCase()+' ';
+  if(/invoice|bill|bil |order/.test(ql)&&/(bana|create|new|naya|nayi|punch|book|kaat)/.test(ql))q+=' order booking pos';
+  if(/user/.test(ql)&&/(bana|create|new|naya|add)/.test(ql))q+=' users access';
+  const qt=aiTok(q);if(!qt.length)return[];const S=aiSections();const pairs=qt.slice(1).map((w,i)=>qt[i]+' '+w);
+  return S.map(s=>{let sc=0;qt.forEach(w=>{const i=s.idf(w);if(s.tt.includes(w))sc+=3*i;const c=s.bt.filter(x=>x===w).length;if(c)sc+=Math.min(3,c)*i*.6;else if(w.length>4&&s.bt.some(x=>x.startsWith(w.slice(0,5))))sc+=.4*i});const bs=' '+s.tt.join(' ')+' '+s.bt.join(' ')+' ';pairs.forEach(pr=>{const r=pr.split(' ').reverse().join(' ');if(bs.includes(' '+pr+' ')||bs.includes(' '+r+' '))sc+=4});return[s,sc*s.w]}).filter(x=>x[1]>1.2).sort((a,b)=>b[1]-a[1])}
+function aiScreenFor(text){const t=String(text).toLowerCase();for(const [k,id] of AI_SCREENS)if(t.includes(k)&&canSee(id))return id;return null}
+function aiFindByName(list,q,key){const ql=' '+String(q).toLowerCase().replace(/[^a-z0-9 ]+/g,' ')+' ';let best=null,bs=0;
+  list.forEach(x=>{const n=String(x[key]||'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').trim();if(!n)return;let sc=0;if(ql.includes(' '+n+' '))sc=100+n.length;else{const w=n.split(/\s+/).filter(z=>z.length>2);const hit=w.filter(z=>ql.includes(' '+z+' ')||ql.includes(' '+z)).length;if(hit&&hit>=Math.min(2,w.length))sc=hit*10+n.length/100}if(sc>bs){bs=sc;best=x}});return best}
+/* live questions answered from data, only what this user may see */
+function aiLive(q){const ql=q.toLowerCase(),t=today();const has=(...w)=>w.some(x=>ql.includes(x));
+  if(/^(salam|assalam|aoa|hi|hello|hey|hlo)\b/.test(ql)&&ql.length<30)return{html:`Wa alaikum assalam, <b>${esc(String(ME.name||ME.username).split(' ')[0])}</b>. Ask me how to do any work in the system, or ask things like <i>"aaj ki sale"</i>, <i>"Pepsi ka stock"</i> or <i>"Madina Store ka baqaya"</i>.`};
+  const opener=has('open','khol','kholo','le chalo','jao','go to','dikhao');
+  if(opener){const id=aiScreenFor(ql)||(()=>{const m=MODULES.find(m=>canSee(m.id)&&ql.includes(m.label.toLowerCase().split(/[ /&]/)[0]));return m&&m.id})();if(id){const m=MODULES.find(x=>x.id===id);return{html:`Opening <b>${esc(m.label)}</b>…`,go:id,auto:true}}}
+  if(has('stock','maal','stok')){const p=aiFindByName(DB.products,ql,'name');if(p){if(!(canSee('products')||canSee('pos')||canSee('purchase')))return{html:'You do not have access to stock. Ask the admin.'};const s=stockOf(p.id);const bkd=bookedOf(p.id);return{html:`<b>${esc(p.name)}</b> available to book: <b>${splitPcs(p,s)}</b> (${fmt(s)} pcs) • in godown: ${splitPcs(p,s+bkd)}${bkd>0?' • booked, not loaded: '+splitPcs(p,bkd):''}.${s<=0?' <span class="badge bad">Out of stock</span>':s<N(p.packing)?' <span class="badge warn">Low</span>':''}`,go:canSee('products')?'products':null}}}
+  if(has('balance','baqaya','baqi','bakaya','udhaar','udhar','due','credit','ledger','khata')){const sh=aiFindByName(canSee('shops')||canSee('reports')?visibleShops():[],ql,'name');if(sh)return{html:`<b>${esc(sh.name)}</b>${sh.route?' ('+esc(sh.route)+')':''} balance due: <b>${money(shopDue(sh.id))}</b>${N(sh.creditLimit)?' • credit limit '+money(sh.creditLimit):''}.`,ledger:sh.id}}
+  if(has('sale','sales','bikri','becha','bechi')&&!has('how','kaise','kese','kesay','tareeka','tarika')){
+    const mon=has('month','mahina','mahine','monthly');const all=ME.role==='admin'||ME.role==='developer'||ME.role==='kpo';
+    if(!all&&ME.role!=='booker')return{html:'Sales figures are not part of your role. Ask the admin.'};
+    const inv=activeInv().filter(i=>(all||i.bookerId===ME.id)&&(mon?monthOf(i.date)===thisMonth():i.date===t));
+    return{html:`${all?'Company':'Your'} sales ${mon?'this month':'today'}: <b>${money(sum(inv,i=>i.net))}</b> from <b>${inv.length}</b> invoice${inv.length===1?'':'s'}.`,go:all&&canSee('reports')?'reports':'dashboard'}}
+  return null}
+function aiAnswer(q){
+  const live=aiLive(q);if(live)return live;
+  const hits=aiSearch(q);if(!hits.length)return{html:`I could not find that in your manual. Try other words, for example <i>"invoice kaise banayen"</i>, <i>"password bhool gaya"</i> or <i>"picklist print"</i>.`,miss:true};
+  const [s]=hits[0];let body=s.lines.slice(0,14).join('\n');
+  /* long tip lists (like "Common problems"): show only the lines that match the question */
+  if(s.lines.length>=3){const qt=aiTok(q);const ls=s.lines.map(l=>{const lt=aiTok(l);return[l,qt.filter(w=>lt.includes(w)).length]});const top=Math.max(...ls.map(x=>x[1]));
+    if(top>=2&&ls.filter(x=>x[1]===top).length<=3)body=ls.filter(x=>x[1]===top).map(x=>x[0]).join('\n')}
+  const more=hits.slice(1,4).filter(([x])=>x!==s).map(([x])=>x);
+  return{html:`<div class="ai-src">${esc(s.parent&&s.parent!==s.title?s.parent+' › ':'')}${esc(s.title)}</div><div class="manual">${md(body)}</div>`,go:aiScreenFor(s.title+' '+s.parent),more}}
+function aiSuggestions(){const r=ME.role;return({booker:['Order kaise book karein?','Aaj ki meri sale','Recovery kaise bhejun?','Shop ka ledger','Password bhool gaya'],
+  kpo:['Invoice kaise banayen?','Picklist print kaise karein?','Delivery date badalna','Supply man ka cash','Aaj ki sale'],
+  storemanager:['Purchase entry kaise karein?','Aaj ka gari load','Damaged maal wapas','Company claim','Stock kam hai'],
+  admin:['Naya user kaise banayen?','Day end kya hai?','Aaj ki sale','Recovery approve karna','Backup kaise lein?'],
+  developer:['Print format kaise set karein?','Invoice limit','Naya client setup','Cloud sync','Password badalna']}[r]||['Invoice kaise banayen?','Password bhool gaya'])}
+function aiAdd(who,html,extra){const box=$('#aiMsgs');const d=document.createElement('div');d.className='ai-msg '+who;d.innerHTML=html;box.appendChild(d);
+  if(extra){const row=document.createElement('div');row.className='ai-acts';
+    if(extra.go&&canSee(extra.go)){const m=MODULES.find(x=>x.id===extra.go);const b=document.createElement('button');b.className='btn sm pri';b.textContent='Open '+m.label;b.onclick=()=>{go(extra.go);if(innerWidth<900)aiToggle(false)};row.appendChild(b)}
+    if(extra.ledger){const b=document.createElement('button');b.className='btn sm pri';b.textContent='📒 Open ledger';b.onclick=()=>{showLedger(extra.ledger)};row.appendChild(b)}
+    (extra.more||[]).forEach(s=>{const b=document.createElement('button');b.className='btn sm';b.textContent=s.title;b.onclick=()=>aiAsk(s.title,true);row.appendChild(b)});
+    if(row.children.length)d.appendChild(row)}
+  box.scrollTop=box.scrollHeight;return d}
+function aiAsk(q,silentUser){q=String(q||'').trim();if(!q)return;if(!silentUser)aiAdd('me',esc(q));else aiAdd('me',esc(q));
+  const typing=aiAdd('bot','<span class="ai-dots"><i></i><i></i><i></i></span>');
+  setTimeout(()=>{typing.remove();const a=aiAnswer(q);aiAdd('bot',a.html,a);if(a.auto&&a.go){go(a.go);if(innerWidth<900)aiToggle(false)}},REDUCED()?0:450)}
+function aiToggle(on){AI.open=on===undefined?!AI.open:on;const p=$('#aiPanel');p.classList.toggle('on',AI.open);$('#aiFab').classList.toggle('on',AI.open);
+  if(AI.open&&!$('#aiMsgs').children.length){const role=ME.role==='developer'?'Developer':ROLES[ME.role]||ME.role;
+    aiAdd('bot',`Assalam o alaikum <b>${esc(String(ME.name||ME.username).split(' ')[0])}</b> 👋 I am your help assistant for the <b>${esc(role)}</b> role. Ask me how to do any work, in English or Roman Urdu.`);
+    $('#aiChips').innerHTML=aiSuggestions().map(s=>`<button class="chip" data-aiq="${esc(s)}">${esc(s)}</button>`).join('');
+    $$('#aiChips [data-aiq]').forEach(b=>b.onclick=()=>aiAsk(b.dataset.aiq))}
+  if(AI.open)setTimeout(()=>$('#aiIn').focus(),60)}
+function aiReset(){AI.open=false;AI.sections=null;const p=$('#aiPanel');if(p){p.classList.remove('on');$('#aiMsgs').innerHTML='';$('#aiFab').classList.remove('on')}}
 function startApp(){
+  aiReset();
   $('#login').style.display='none';$('#app').classList.add('on');applyBranding();
   $('#avatar').textContent=(ME.name||ME.username)[0].toUpperCase();$('#uName').textContent=ME.name||ME.username;$('#uRole').textContent=ME.role==='developer'?'Developer':ROLES[ME.role]||ME.role;
   $('#uMenuInfo').textContent=(ME.name||ME.username)+' • '+$('#uRole').textContent;
@@ -1336,6 +1658,7 @@ function startApp(){
   const h=location.hash.slice(1);go(h&&MODULES.some(m=>m.id===h)?h:'dashboard');
 }
 document.addEventListener('click',e=>{
+  const rp=e.target.closest('#nav [data-rp]');if(rp){REP_CUR=rp.dataset.rp;go('reports');return}
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
   if(e.target.closest('[data-menu]')||e.target.closest('#menuBtn')){document.body.classList.toggle('drawer');return}
   if(e.target.closest('#scrim')){document.body.classList.remove('drawer');return}
@@ -1366,9 +1689,67 @@ const dateRange=(p,from,to)=>F('From',inp(p+'From',from||thisMonth()+'-01','date
    DASHBOARD
    ===================================================================== */
 const LIVE_STRIP=()=>{LIVE_AT=new Date();return`<div class="live"><b>Live</b><span>Figures refresh automatically • last updated ${timeText(LIVE_AT,true)}</span></div>`};
-VIEWS.dashboard=el=>{VIEWS._dash(el);el.insertAdjacentHTML('afterbegin',LIVE_STRIP())};
+/* =====================================================================
+   DASHBOARD CHARTS — each role sees charts of its own work
+   ===================================================================== */
+const shortDay=ds=>{const d=new Date(ds+'T00:00:00');return d.getDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]};
+const lastDays=n=>Array.from({length:n},(_,i)=>addDays(today(),i-n+1));
+const niceMax=v=>{if(v<=0)return 1;const p=Math.pow(10,Math.floor(Math.log10(v)));const m=v/p;return(m<=1?1:m<=2?2:m<=2.5?2.5:m<=5?5:10)*p};
+const shortNum=v=>{const a=Math.abs(v);return a>=1e7?r2(v/1e7)+' Cr':a>=1e5?r2(v/1e5)+' L':a>=1e3?r2(v/1e3)+'k':fmt(v)};
+/* vertical bars over days; single series, so the title names it (no legend) */
+function vBars(pts,unit){const W=560,H=220,L=44,B=26,T=10,R=6,iw=W-L-R,ih=H-T-B;const mx=niceMax(Math.max(...pts.map(p=>p.v),0));const bw=iw/pts.length;
+  const grid=[0,.5,1].map(f=>{const y=T+ih-ih*f;return`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" class="ch-grid"/><text x="${L-6}" y="${y+4}" class="ch-ax" text-anchor="end">${shortNum(mx*f)}</text>`}).join('');
+  const step=pts.length>10?2:1;const t=today();
+  const bars=pts.map((p,i)=>{const h=p.v>0?Math.max(2,ih*p.v/mx):0;const x=L+i*bw+bw*.18,w=bw*.64,y=T+ih-h;
+    return`<g class="ch-bar${p.d===t?' now':''}" data-tip="${esc(p.tip||(shortDay(p.d)+': '+(unit==='rs'?money(p.v):fmt(p.v)+' '+unit)))}"><rect x="${L+i*bw}" y="${T}" width="${bw}" height="${ih}" class="ch-hit"/>${h?`<path d="M${x},${y+h} V${y+Math.min(4,h)} Q${x},${y} ${x+Math.min(4,w/2)},${y} H${x+w-Math.min(4,w/2)} Q${x+w},${y} ${x+w},${y+Math.min(4,h)} V${y+h} Z" class="ch-fill"/>`:''}${i%step===(pts.length-1)%step?`<text x="${L+i*bw+bw/2}" y="${H-8}" class="ch-ax" text-anchor="middle">${shortDay(p.d)}</text>`:''}</g>`}).join('');
+  return`<svg class="ch-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bar chart">${grid}<line x1="${L}" x2="${W-R}" y1="${T+ih}" y2="${T+ih}" class="ch-base"/>${bars}</svg>`}
+/* horizontal ranked bars (names + values as text, bar shows size) */
+function hBars(list,fmtV){if(!list.length)return'<div class="empty">Nothing to show yet.</div>';const mx=Math.max(...list.map(x=>x.v),1);
+  return`<div class="hb">${list.map(x=>`<div class="hb-row" data-tip="${esc(x.n+': '+fmtV(x.v))}"><span class="hb-n">${esc(x.n)}</span><span class="hb-t"><i style="width:${Math.max(2,x.v/mx*100)}%"></i></span><b class="hb-v">${fmtV(x.v)}</b></div>`).join('')}</div>`}
+function chartCard(title,sub,body){return`<div class="card ch-card"><h3>${esc(title)}<span class="sp"></span><small class="muted ch-sub">${esc(sub)}</small></h3>${body}</div>`}
+function dashCharts(){const r=ME.role,days=lastDays(14),mo=thisMonth();const cards=[];
+  const salesBy=inv=>days.map(d=>({d,v:sum(inv.filter(i=>i.date===d),i=>i.net)}));
+  if(r==='booker'){const mine=activeInv().filter(i=>i.bookerId===ME.id);
+    cards.push(chartCard('My sales','Last 14 days',vBars(salesBy(mine),'rs')));
+    cards.push(chartCard('My shops with most credit','Top 6',hBars(DB.shops.filter(s=>s.bookerId===ME.id).map(s=>({n:s.name,v:shopDue(s.id)})).filter(x=>x.v>0.5).sort((a,b)=>b.v-a.v).slice(0,6),money)))}
+  else if(r==='storemanager'){
+    cards.push(chartCard('Cartons going out','By delivery date, last 14 days',vBars(days.map(d=>{const L=picklistData('deliveryDate',d,'','');return{d,v:sum(L.rows,x=>N(x.pcs)/N(x.packing||1))}}).map(p=>({...p,v:r2(p.v)})),'ctn')));
+    cards.push(chartCard('Biggest stock in godown','Cartons',hBars(DB.products.map(p=>({n:p.name,v:r2(godownOf(p.id)/(N(p.packing)||1))})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v).slice(0,7),v=>fmt(v)+' ctn')))}
+  else if(r==='supplyman')return'';
+  else{const inv=activeInv();
+    cards.push(chartCard('Company sales','Last 14 days',vBars(salesBy(inv),'rs')));
+    const a={};inv.filter(i=>monthOf(i.date)===mo).forEach(i=>i.items.forEach(it=>{a[it.name]=(a[it.name]||0)+N(it.gross)-N(it.disc)}));
+    cards.push(chartCard('Top products this month','By sale value',hBars(Object.entries(a).map(([n,v])=>({n,v})).sort((x,y)=>y.v-x.v).slice(0,6),money)))}
+  return`<div class="grid g2 ch-grid2">${cards.join('')}</div>`}
+/* one tooltip for every chart */
+(()=>{let tip=null;const show=(e,el)=>{if(!tip){tip=document.createElement('div');tip.id='chTip';document.body.appendChild(tip)}tip.textContent=el.dataset.tip;tip.style.display='block';const x=Math.min(innerWidth-tip.offsetWidth-8,e.clientX+12),y=Math.max(8,e.clientY-tip.offsetHeight-10);tip.style.left=x+'px';tip.style.top=y+'px'};
+  document.addEventListener('mousemove',e=>{const el=e.target.closest&&e.target.closest('#view [data-tip]');if(el)show(e,el);else if(tip)tip.style.display='none'});
+  document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('#view [data-tip]');if(el)show(e,el);else if(tip)tip.style.display='none'})})();
+VIEWS.dashboard=el=>{VIEWS._dash(el);
+  try{const k=el.querySelector('.kpis');const html=dashCharts();if(k&&html)k.insertAdjacentHTML('afterend',html)}catch(e){console.error(e)}
+  const d=new Date();el.insertAdjacentHTML('afterbegin',`<div class="dash-hello"><h2>${greeting(d.getHours())}, ${esc(String(ME.name||ME.username).split(' ')[0])}</h2><span>${DAYS[d.getDay()]}, ${fmtDate(today())}</span></div>`+LIVE_STRIP())};
 VIEWS._dash=el=>{
   const t=today();
+  const t0=today();
+  if(ME.role==='storemanager'){
+    const del=activeInv().filter(i=>i.deliveryDate===t0);const load=picklistData('deliveryDate',t0,'','');const ctn=sum(load.rows,r=>Math.floor(r.pcs/r.packing));
+    const st=DB.products.map(p=>[p,stockOf(p.id)]);const out=st.filter(x=>x[1]<=0),low=st.filter(x=>x[1]>0&&x[1]<N(x[0].packing));
+    const purT=DB.purchases.filter(p=>p.date===t0);const pendC=DB.claims.filter(c=>c.status!=='received');
+    el.innerHTML=`<div class="kpis">
+      <div class="kpi lead"><small>Cartons to load today</small><b>${fmt(ctn)}</b></div>
+      <div class="kpi"><small>Deliveries today</small><b>${del.length}</b></div>
+      <div class="kpi"><small>Products</small><b>${DB.products.length}</b></div>
+      <div class="kpi"><small>Out of stock</small><b>${out.length}</b></div>
+      <div class="kpi"><small>Low stock (under 1 ctn)</small><b>${low.length}</b></div>
+      <div class="kpi"><small>Purchases received today</small><b>${purT.length}</b></div>
+      <div class="kpi"><small>Pending company claims</small><b>${pendC.length}</b></div></div>
+     <div class="grid g2">
+      <div class="card"><h3>Today's vehicle load<span class="sp"></span>${canSee('picklist')?'<button class="btn sm" data-go="picklist">Open picklist</button>':''}</h3>${table(PL_COLS.slice(0,6),load.rows.map(r=>plRow(r).slice(0,6).map(v=>typeof v==='number'?fmt(v):esc(v))))}</div>
+      <div class="card"><h3>Out of stock / low stock${canSee('products')?'<span class="sp"></span><button class="btn sm" data-go="products">View all</button>':''}</h3>${table([{t:'Product'},{t:'Stock'}],[...out,...low].slice(0,15).map(([p,s])=>[esc(p.name),`<span class="badge ${s<=0?'bad':'warn'}">${splitPcs(p,s)}</span>`]))}</div>
+     </div>
+     <div class="card"><h3>Quick actions</h3><div class="row">${['purchase','picklist','products','returns','claims'].filter(canSee).map(id=>{const m=MODULES.find(x=>x.id===id);return`<button class="btn" data-go="${id}">${m.icon} ${esc(m.label)}</button>`}).join('')}</div></div>`;
+    return;
+  }
   if(ME.role==='booker'||ME.role==='supplyman'){
     const myInv=activeInv().filter(i=>ME.role==='booker'?i.bookerId===ME.id:i.supplymanId===ME.id);
     const myShops=visibleShops();const credit=sum(myShops,s=>Math.max(0,shopDue(s.id)));
@@ -1396,12 +1777,12 @@ VIEWS._dash=el=>{
     <div class="kpi lead"><small>Net sales today</small><b>${money(P.sales)}</b></div>
     <div class="kpi"><small>Recovery today</small><b>${money(todayRec)}</b></div>
     <div class="kpi"><small>Total market credit</small><b>${money(credit)}</b></div>
-    <div class="kpi"><small>Cash + bank balance</small><b>${money(cash)}</b></div>
-    <div class="kpi"><small>Stock value (cost)</small><b>${money(stockVal)}</b></div>
+    ${isAdmin()?`<div class="kpi"><small>Cash + bank balance</small><b>${money(cash)}</b></div>`:''}
+    ${isAdmin()?`<div class="kpi"><small>Stock value (cost)</small><b>${money(stockVal)}</b></div>`:''}
     <div class="kpi"><small>Sales this month</small><b>${money(M.sales)}</b></div>
-    <div class="kpi"><small>Net profit this month</small><b>${money(M.net)}</b></div>
+    ${isAdmin()?`<div class="kpi"><small>Net profit this month</small><b>${money(M.net)}</b></div>`:''}
     <div class="kpi"><small>Expenses this month</small><b>${money(M.exp)}</b></div>
-    <div class="kpi"><small>Supplier dues</small><b>${money(sum(supplierList(),s=>Math.max(0,supplierDue(s))))}</b></div>
+    ${isAdmin()?`<div class="kpi"><small>Supplier dues</small><b>${money(sum(supplierList(),s=>Math.max(0,supplierDue(s))))}</b></div>`:''}
     <div class="kpi"><small>Pending recoveries</small><b>${pend.length} • ${money(sum(pend,r=>r.amount))}</b></div></div>
     <div class="grid g2">
      <div class="card"><h3>Booker performance (this month)</h3>${table([{t:'Booker'},{t:'Invoices',n:1},{t:'Sales',n:1},{t:'Credit given',n:1}],usersByRole('booker').map(b=>{const iv=activeInv().filter(i=>i.bookerId===b.id&&monthOf(i.date)===thisMonth());return[esc(b.name||b.username),iv.length,fmt(sum(iv,i=>i.net)),fmt(sum(iv,i=>invDue(i)))]}))}</div>
@@ -1448,7 +1829,7 @@ VIEWS.pos=el=>{
   $('#pShop').onchange=()=>{const sh=byId('shops',V('pShop'));if(sh&&sh.bookerId&&ME.role!=='booker'&&$('#pBooker').tagName==='SELECT')$('#pBooker').value=sh.bookerId;shopInfo()};shopInfo();
   $('#pProd').oninput=()=>{const p=findP();if(!p){$('#pHint').textContent='';return}
     const inCart=sum(POS.items.filter(i=>i.productId===p.id),i=>i.pcs);const st=stockOf(p.id,POS.editId)-inCart;
-    $('#pRate').value=p.tradePc||'';$('#pHint').innerHTML=`Stock: <b>${splitPcs(p,st)}</b> (${fmt(st)} pcs) • Packing ${p.packing} • Trade/ctn ${money(N(p.tradePc)*N(p.packing))} • Retail/pc ${money(p.retailPc)}`};
+    $('#pRate').value=p.tradePc||'';const bk=bookedOf(p.id,POS.editId)+inCart,gd=st+bk;$('#pHint').innerHTML=`Available to book: <b>${splitPcs(p,st)}</b> (${fmt(st)} pcs) • In godown: ${splitPcs(p,gd)}${bk>0?' • Booked, not loaded: '+splitPcs(p,bk):''} • Packing ${p.packing} • Trade/ctn ${money(N(p.tradePc)*N(p.packing))} • Retail/pc ${money(p.retailPc)}`};
   const draw=()=>{
     $('#pItems').innerHTML=table([{t:'Product'},{t:'Qty'},{t:'Rate',n:1},{t:'Discount',n:1},{t:'Total',n:1},{t:''}],POS.items.map((it,ix)=>[esc(it.name),splitPcs({packing:it.packing},it.pcs),fmt(it.rate),fmt(it.disc),fmt(it.gross-it.disc),`<button class="btn sm bad" data-rm="${ix}">✕</button>`]));
     $$('#pItems [data-rm]').forEach(b=>b.onclick=()=>{POS.items.splice(+b.dataset.rm,1);draw()});
@@ -1502,10 +1883,10 @@ VIEWS.invoices=el=>{
     list=DB.invoices.filter(i=>inRange(i[dt],V('ivFrom'),V('ivTo'))&&(!V('ivSt')||i.status===V('ivSt'))&&(!q||[i.no,i.shopName,i.bookerName,i.supplyman].join(' ').toLowerCase().includes(q))&&(ME.role!=='booker'||i.bookerId===ME.id)).sort((a,b)=>b.no.localeCompare(a.no));
     $('#ivOut').innerHTML=table([{t:'✓'},{t:'Inv #'},{t:'Date'},{t:'Delivery'},{t:'Shop'},{t:'Booker'},{t:'Type'},{t:'Net',n:1},{t:'Due',n:1},{t:'Status'},{t:'Actions'}],
       list.map(i=>[`<input type="checkbox" data-ck="${i.id}">`,esc(i.no),fmtDate(i.date),fmtDate(i.deliveryDate),esc(i.shopName),esc(i.bookerName),i.payType,fmt(i.net),fmt(invDue(i)),i.status==='cancelled'?badge('Cancelled','bad'):invDue(i)<=0?badge('Paid','ok'):badge('Due','warn'),
-       `<div class="row"><button class="btn sm" data-pr="${i.id}">🖨️</button>${i.status!=='cancelled'&&(isAdmin()||ME.role==='kpo'||i.bookerId===ME.id)?`<button class="btn sm" data-ed="${i.id}">✏️</button>`:''}${isAdmin()?`<button class="btn sm bad" data-del="${i.id}">🗑️</button>`:''}</div>`]),
+       `<div class="row"><button class="btn sm" data-pr="${i.id}">🖨️</button>${i.status!=='cancelled'&&can('edit')&&(isAdmin()||ME.role==='kpo'||i.bookerId===ME.id)?`<button class="btn sm" data-ed="${i.id}">✏️</button>`:''}${can('delete')?`<button class="btn sm bad" data-del="${i.id}">🗑️</button>`:''}</div>`]),
       ['',list.length+' invoices','','','','','',fmt(sum(list.filter(i=>i.status!=='cancelled'),i=>i.net)),fmt(sum(list,invDue)),'','']);
     $$('#ivOut [data-pr]').forEach(b=>b.onclick=()=>printInvoice(byId('invoices',b.dataset.pr)));
-    $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.ed);if(!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id};go('pos')});
+    $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{if(!can('edit'))return noRight('edit');const iv=byId('invoices',b.dataset.ed);if(!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id};go('pos')});
     $$('#ivOut [data-del]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.del);if(!guard(iv.date))return;confirmBox(`Delete invoice ${iv.no} permanently? (Better to cancel it from "Returns" so the record is kept.)`,()=>{DB.invoices=DB.invoices.filter(x=>x.id!==iv.id);DB.collections=DB.collections.filter(c=>c.invoiceId!==iv.id);log('Sales','Invoice deleted',iv.no,money(iv.net));save();run();toast('Deleted.')})});
   };
   ['ivFrom','ivTo','ivDT','ivQ','ivSt'].forEach(id=>$('#'+id).oninput=run);
@@ -1559,8 +1940,8 @@ VIEWS.picklist=el=>{
   el.innerHTML=`<div class="card"><h3>Picklist / vehicle load sheet</h3><div class="grid">
    ${F('Date by',sel('plDT',[{v:'deliveryDate',t:'Delivery date'},{v:'date',t:'Order date'}],'deliveryDate'))}${F('Date',inp('plD',today(),'date'))}
    ${F('Booker',sel('plB',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),'','All bookers (separate per booker)'))}${F('Supply man',sel('plS',usersByRole('supplyman').map(u=>({v:u.id,t:u.name||u.username})),'','All'))}</div>
-   <div class="row mt"><button class="btn pri" id="plGen">View picklist</button><button class="btn" id="plSave">💾 Save & print</button></div><div id="plOut" class="mt"></div></div>
-   <div class="card"><h3>Saved picklists</h3>${table([{t:'#'},{t:'Date'},{t:'Booker'},{t:'Invoices',n:1},{t:'Amount',n:1},{t:'Time'},{t:''}],DB.picklists.slice().reverse().slice(0,150).map(p=>[esc(p.no),fmtDate(p.date),esc(p.label),p.invoices.length,fmt(p.amount),esc(p.at||''),`<button class="btn sm" data-ppl="${p.id}">🖨️</button>${isAdmin()?` <button class="btn sm bad" data-dpl="${p.id}">🗑️</button>`:''}`]))}</div>`;
+   <div class="row mt"><button class="btn pri" id="plGen">View picklist</button><button class="btn" id="plSave">💾 ${can('print')?'Save & print':'Save picklist'}</button></div><div id="plOut" class="mt"></div></div>
+   <div class="card"><h3>Saved picklists</h3>${table([{t:'#'},{t:'Date'},{t:'Booker'},{t:'Invoices',n:1},{t:'Amount',n:1},{t:'Time'},{t:''}],DB.picklists.slice().reverse().slice(0,150).map(p=>[esc(p.no),fmtDate(p.date),esc(p.label),p.invoices.length,fmt(p.amount),esc(p.at||''),`<button class="btn sm" data-ppl="${p.id}">🖨️</button>${can('delete')?` <button class="btn sm bad" data-dpl="${p.id}">🗑️</button>`:''}`]))}</div>`;
   const targets=()=>V('plB')?[{id:V('plB'),name:(byId('users',V('plB'))||{}).name||''}]:plBookers(V('plDT'),V('plD'),V('plS'));
   const gen=()=>{const bks=targets();const fx=a=>a.map(v=>typeof v==='number'?fmt(v):esc(v));
     if(!bks.length){$('#plOut').innerHTML='<div class="empty">No invoices on this date.</div>';return bks}
@@ -1573,21 +1954,21 @@ VIEWS.picklist=el=>{
       d.inv.forEach(i=>i.picklist=p.no);DB.picklists.push(p);recs.push(p)});
     log('Sales','Picklist saved',recs.map(r=>r.no).join(', '),fmtDate(V('plD')));save();
     const bodies=recs.map(picklistPrintBody);if(recs.length>1)bodies.push(picklistTotalBody(V('plDT'),V('plD'),smId,bks));
-    printDoc('picklist',bodies);toast(recs.length+' picklist(s) saved.');render()};
+    if(can('print'))printDoc('picklist',bodies);toast(recs.length+' picklist(s) saved.');render()};
   $$('[data-ppl]').forEach(b=>b.onclick=()=>printDoc('picklist',picklistPrintBody(byId('picklists',b.dataset.ppl))));
-  $$('[data-dpl]').forEach(b=>b.onclick=()=>confirmBox('Delete this picklist?',()=>{DB.picklists=DB.picklists.filter(p=>p.id!==b.dataset.dpl);save();render()}));
+  $$('[data-dpl]').forEach(b=>b.onclick=()=>confirmBox('Delete this picklist? Its invoices go back to "booked, not loaded".',()=>{const pl=byId('picklists',b.dataset.dpl);if(pl)DB.invoices.forEach(i=>{if(i.picklist===pl.no)delete i.picklist});DB.picklists=DB.picklists.filter(p=>p.id!==b.dataset.dpl);log('Sales','Picklist deleted',pl?pl.no:'');save();render()}));
   gen();
 };
 
 /* ---------- RETURNS ---------- */
 VIEWS.returns=el=>{
   const shops=visibleShops();const prodOpt=DB.products.map(p=>({v:p.id,t:p.name}));
-  el.innerHTML=`<div class="tabs"><button class="on" data-rt="item">Item return</button><button data-rt="udhaar">Credit stock return</button><button data-rt="cancel">Full invoice cancel</button></div>
+  el.innerHTML=`<div class="tabs"><button class="on" data-rt="item">Item return</button><button data-rt="udhaar">Credit stock return</button>${can('delete')?'<button data-rt="cancel">Full invoice cancel</button>':''}</div>
   <div class="card" id="rtForm"></div>
-  <div class="card"><h3>Returns record</h3>${table([{t:'Date'},{t:'Kind'},{t:'Shop'},{t:'Product'},{t:'Pcs',n:1},{t:'Amount',n:1},{t:'Settle'},{t:'Stock'},{t:'Reason'},{t:''}],DB.returns.slice().reverse().slice(0,300).map(r=>[fmtDate(r.date),r.kind==='udhaar'?'Credit return':'Item return',esc(r.shopName),esc(r.productName),r.pcs,fmt(r.amount),r.settle==='cash'?'Cash refund':'Balance minus',r.toStock?badge('In stock','ok'):badge('Damaged','warn'),esc(r.reason||''),`<button class="btn sm" data-prt="${r.id}">🖨️</button>${isAdmin()?` <button class="btn sm bad" data-drt="${r.id}">🗑️</button>`:''}`]))}</div>`;
+  <div class="card"><h3>Returns record</h3>${table([{t:'Date'},{t:'Kind'},{t:'Shop'},{t:'Product'},{t:'Pcs',n:1},{t:'Amount',n:1},{t:'Settle'},{t:'Stock'},{t:'Reason'},{t:''}],DB.returns.slice().reverse().slice(0,300).map(r=>[fmtDate(r.date),r.kind==='udhaar'?'Credit return':'Item return',esc(r.shopName),esc(r.productName),r.pcs,fmt(r.amount),r.settle==='cash'?'Cash refund':'Balance minus',r.toStock?badge('In stock','ok'):badge('Damaged','warn'),esc(r.reason||''),`<button class="btn sm" data-prt="${r.id}">🖨️</button>${can('delete')?` <button class="btn sm bad" data-drt="${r.id}">🗑️</button>`:''}`]))}</div>`;
   const form=k=>{$$('[data-rt]').forEach(b=>b.classList.toggle('on',b.dataset.rt===k));const f=$('#rtForm');
     if(k==='cancel'){f.innerHTML=`<h3>Full invoice cancel / return</h3><div class="grid">${F('Invoice',sel('rcInv',activeInv().slice().reverse().slice(0,500).map(i=>({v:i.id,t:i.no+' — '+i.shopName+' — '+fmt(i.net)})),'','Select'),'wide')}${F('Reason',inp('rcWhy'),'wide')}</div><p class="note mt">Cancelling returns all goods to stock and reduces the shop balance. The record is kept safe.</p><div class="row mt"><button class="btn pri bad" id="rcGo">Cancel invoice</button></div>`;
-      $('#rcGo').onclick=()=>{const iv=byId('invoices',V('rcInv'));if(!iv)return toast('Select an invoice.',true);if(!V('rcWhy'))return toast('Enter a reason.',true);if(!guard(iv.date,today()))return;if(invCollected(iv.id)>0&&!confirm('The supply man has already collected cash on this invoice; that record will stay. Cancel the invoice?'))return;
+      $('#rcGo').onclick=()=>{if(!can('delete'))return noRight('delete');const iv=byId('invoices',V('rcInv'));if(!iv)return toast('Select an invoice.',true);if(!V('rcWhy'))return toast('Enter a reason.',true);if(!guard(iv.date,today()))return;if(invCollected(iv.id)>0&&!confirm('The supply man has already collected cash on this invoice; that record will stay. Cancel the invoice?'))return;
         iv.status='cancelled';iv.cancelReason=V('rcWhy');iv.cancelledBy=ME.username;iv.cancelledAt=nowStamp();log('Returns','Invoice cancelled',iv.no,V('rcWhy'));save();toast('Invoice cancelled.');render()};return}
     f.innerHTML=`<h3>${k==='udhaar'?'Stock returned against credit':'Item return'}</h3><div class="grid">
       ${F('Date',inp('rDate',today(),'date'))}${F('Shop',sel('rShop',shops.map(s=>({v:s.id,t:s.name})),'','Select'),'full-m')}
@@ -1615,7 +1996,7 @@ VIEWS.claims=el=>{
    ${F('Pieces',inp('cPcs','','number'))}${F('Cost rate / pc',inp('cRate','','number','step="0.01"'))}
    ${F('Deduct from stock?',sel('cDed',[{v:'0',t:'No (damaged goods already separated)'},{v:'1',t:'Yes, deduct from stock'}],'0'))}${F('Reason',inp('cWhy'),'wide')}</div>
    <div class="row mt"><button class="btn pri" id="cGo">Save claim</button></div></div>
-   <div class="card"><h3>Claims</h3>${table([{t:'Claim #'},{t:'Date'},{t:'Company'},{t:'Product'},{t:'Type'},{t:'Pcs',n:1},{t:'Amount',n:1},{t:'Status'},{t:''}],DB.claims.slice().reverse().map(c=>[esc(c.no),fmtDate(c.date),esc(c.supplier),esc(c.productName),c.type,c.pcs,fmt(c.amount),c.status==='received'?badge('Received '+fmt(c.receivedAmount),'ok'):badge('Pending','warn'),`<div class="row"><button class="btn sm" data-pc="${c.id}">🖨️</button>${c.status!=='received'&&isAdmin()?`<button class="btn sm" data-rc="${c.id}">✅ Received</button>`:''}${isAdmin()?`<button class="btn sm bad" data-dc="${c.id}">🗑️</button>`:''}</div>`]))}</div>`;
+   <div class="card"><h3>Claims</h3>${table([{t:'Claim #'},{t:'Date'},{t:'Company'},{t:'Product'},{t:'Type'},{t:'Pcs',n:1},{t:'Amount',n:1},{t:'Status'},{t:''}],DB.claims.slice().reverse().map(c=>[esc(c.no),fmtDate(c.date),esc(c.supplier),esc(c.productName),c.type,c.pcs,fmt(c.amount),c.status==='received'?badge('Received '+fmt(c.receivedAmount),'ok'):badge('Pending','warn'),`<div class="row"><button class="btn sm" data-pc="${c.id}">🖨️</button>${c.status!=='received'&&isAdmin()?`<button class="btn sm" data-rc="${c.id}">✅ Received</button>`:''}${can('delete')?`<button class="btn sm bad" data-dc="${c.id}">🗑️</button>`:''}</div>`]))}</div>`;
   $('#cProd').onchange=()=>{const p=byId('products',V('cProd'));if(p)$('#cRate').value=r2(costPerPc(p.id))};
   $('#cGo').onclick=()=>{const p=byId('products',V('cProd'));if(!p||!V('cSup'))return toast('Select a company and a product.',true);const pcs=N(V('cPcs'));if(pcs<=0)return toast('Enter pieces.',true);if(!guard(V('cDate')))return;
     const c={id:uid(),no:nextNo('clm',S().claimPrefix||'CLM-'),date:V('cDate'),supplier:V('cSup'),productId:p.id,productName:p.name,type:V('cType'),pcs,rate:N(V('cRate')),amount:r2(pcs*N(V('cRate'))),deductStock:V('cDed')==='1',reason:V('cWhy'),status:'pending',by:ME.username};
@@ -1673,10 +2054,10 @@ function purchaseBody(p){return`<div class="meta"><div><b>Purchase #:</b> ${esc(
 VIEWS.purchases=el=>{
   el.innerHTML=`<div class="card"><h3>Purchase invoices</h3><div class="grid">${dateRange('pl',thisMonth()+'-01',today())}${F('Search',inp('plQ','','search'))}</div><div id="plO" class="mt"></div></div>`;
   const run=()=>{const q=V('plQ').toLowerCase();const l=DB.purchases.filter(p=>inRange(p.date,V('plFrom'),V('plTo'))&&(!q||(p.no+p.supplier+p.ref).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date));
-    $('#plO').innerHTML=table([{t:'Purchase #'},{t:'Date'},{t:'Supplier'},{t:'Ref'},{t:'Items',n:1},{t:'Total',n:1},{t:'Paid',n:1},{t:'Due',n:1},{t:''}],l.map(p=>[esc(p.no),fmtDate(p.date),esc(p.supplier),esc(p.ref||''),p.items.length,fmt(p.total),fmt(p.paidNow),fmt(N(p.total)-N(p.paidNow)),`<div class="row"><button class="btn sm" data-pp="${p.id}">🖨️</button>${p.attachment?`<button class="btn sm" data-pa="${p.id}">📎</button>`:''}${isAdmin()?`<button class="btn sm" data-pe="${p.id}">✏️</button><button class="btn sm bad" data-pd="${p.id}">🗑️</button>`:''}</div>`]),['','',l.length+' invoices','','',fmt(sum(l,p=>p.total)),fmt(sum(l,p=>p.paidNow)),fmt(sum(l,p=>N(p.total)-N(p.paidNow))),'']);
+    $('#plO').innerHTML=table([{t:'Purchase #'},{t:'Date'},{t:'Supplier'},{t:'Ref'},{t:'Items',n:1},{t:'Total',n:1},{t:'Paid',n:1},{t:'Due',n:1},{t:''}],l.map(p=>[esc(p.no),fmtDate(p.date),esc(p.supplier),esc(p.ref||''),p.items.length,fmt(p.total),fmt(p.paidNow),fmt(N(p.total)-N(p.paidNow)),`<div class="row"><button class="btn sm" data-pp="${p.id}">🖨️</button>${p.attachment?`<button class="btn sm" data-pa="${p.id}">📎</button>`:''}${can('edit')?`<button class="btn sm" data-pe="${p.id}">✏️</button>`:''}${can('delete')?`<button class="btn sm bad" data-pd="${p.id}">🗑️</button>`:''}</div>`]),['','',l.length+' invoices','','',fmt(sum(l,p=>p.total)),fmt(sum(l,p=>p.paidNow)),fmt(sum(l,p=>N(p.total)-N(p.paidNow))),'']);
     $$('[data-pp]').forEach(b=>b.onclick=()=>printDoc('purchase',purchaseBody(byId('purchases',b.dataset.pp))));
     $$('[data-pa]').forEach(b=>b.onclick=()=>modal('Invoice attachment',`<img src="${byId('purchases',b.dataset.pa).attachment}" style="max-width:100%">`));
-    $$('[data-pe]').forEach(b=>b.onclick=()=>{const p=byId('purchases',b.dataset.pe);if(!guard(p.date))return;PUR={items:JSON.parse(JSON.stringify(p.items)),editId:p.id};go('purchase')});
+    $$('[data-pe]').forEach(b=>b.onclick=()=>{if(!can('edit'))return noRight('edit');const p=byId('purchases',b.dataset.pe);if(!guard(p.date))return;PUR={items:JSON.parse(JSON.stringify(p.items)),editId:p.id};go('purchase')});
     $$('[data-pd]').forEach(b=>b.onclick=()=>{const p=byId('purchases',b.dataset.pd);if(!guard(p.date))return;confirmBox(`Delete purchase ${p.no}? Its stock will also be deducted.`,()=>{DB.purchases=DB.purchases.filter(x=>x.id!==p.id);log('Purchase','Purchase deleted',p.no,money(p.total));save();run()})});
   };['plFrom','plTo','plQ'].forEach(i=>$('#'+i).oninput=run);run();
 };
@@ -1684,7 +2065,7 @@ VIEWS.suppliers=el=>{
   const sup=supplierList();
   el.innerHTML=`<div class="card"><h3>Payment to supplier</h3><div class="grid">${F('Date',inp('spDate',today(),'date'))}${F('Supplier',sel('spSup',sup,'','Select'))}${F('Amount',inp('spAmt','','number'))}${F('Account',sel('spAcc',accOptions(),'acc_cash'))}${F('Note',inp('spNote'),'wide')}</div><div class="row mt"><button class="btn pri" id="spGo">Save payment</button></div></div>
    <div class="card"><h3>Supplier dues</h3>${table([{t:'Supplier'},{t:'Purchases',n:1},{t:'Paid',n:1},{t:'Due',n:1}],sup.map(s=>{const pur=sum(DB.purchases.filter(p=>p.supplier===s),p=>p.total);return[esc(s),fmt(pur),fmt(pur-supplierDue(s)),fmt(supplierDue(s))]}),['Total',fmt(sum(DB.purchases,p=>p.total)),'',fmt(sum(sup,supplierDue))])}</div>
-   <div class="card"><h3>Payments history</h3>${table([{t:'Date'},{t:'Supplier'},{t:'Amount',n:1},{t:'Account'},{t:'Note'},{t:''}],DB.supplierPayments.slice().reverse().map(p=>[fmtDate(p.date),esc(p.supplier),fmt(p.amount),esc((byId('accounts',p.accountId)||{}).name||''),esc(p.note||''),isAdmin()?`<button class="btn sm bad" data-dsp="${p.id}">🗑️</button>`:'']))}</div>`;
+   <div class="card"><h3>Payments history</h3>${table([{t:'Date'},{t:'Supplier'},{t:'Amount',n:1},{t:'Account'},{t:'Note'},{t:''}],DB.supplierPayments.slice().reverse().map(p=>[fmtDate(p.date),esc(p.supplier),fmt(p.amount),esc((byId('accounts',p.accountId)||{}).name||''),esc(p.note||''),can('delete')?`<button class="btn sm bad" data-dsp="${p.id}">🗑️</button>`:'']))}</div>`;
   $('#spGo').onclick=()=>{if(!V('spSup')||N(V('spAmt'))<=0)return toast('Enter supplier and amount.',true);if(!guard(V('spDate')))return;DB.supplierPayments.push({id:uid(),date:V('spDate'),supplier:V('spSup'),amount:N(V('spAmt')),accountId:V('spAcc'),note:V('spNote'),by:ME.username});log('Purchase','Supplier payment',V('spSup'),money(V('spAmt')));save();toast('Payment saved.');render()};
   $$('[data-dsp]').forEach(b=>b.onclick=()=>guard((byId('supplierPayments',b.dataset.dsp)||{}).date)&&confirmBox('Delete this payment?',()=>{DB.supplierPayments=DB.supplierPayments.filter(x=>x.id!==b.dataset.dsp);save();render()}));
 };
@@ -1694,23 +2075,24 @@ VIEWS.products=el=>{
   el.innerHTML=`<div class="card"><h3>Products & live stock<span class="sp"></span>${isAdmin()?'<button class="btn sm" id="prImp">📥 Import (Excel / PDF / image)</button><button class="btn sm pri" id="prNew">+ New product</button>':''}<button class="btn sm" id="prXls">📊 Excel</button><button class="btn sm" id="prPrint">🖨️</button></h3>
    <div class="grid">${F('Search',inp('prQ','','search','placeholder="Name, brand, code"'))}${F('Brand',sel('prB',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))].sort(),'','All'))}${F('Stock',sel('prS',[{v:'',t:'All'},{v:'low',t:'Low (under 1 ctn)'},{v:'out',t:'Out of stock'}],''))}</div><div id="prO" class="mt"></div></div>`;
   let rows=[];
-  const run=()=>{const q=V('prQ').toLowerCase();rows=DB.products.filter(p=>(!q||[p.name,p.brand,p.sku].join(' ').toLowerCase().includes(q))&&(!V('prB')||p.brand===V('prB'))).map(p=>({p,st:stockOf(p.id),c:costPerPc(p.id)})).filter(x=>!V('prS')||(V('prS')==='out'?x.st<=0:x.st<N(x.p.packing)));
-    $('#prO').innerHTML=table([{t:''},{t:'Product'},{t:'Code'},{t:'Brand'},{t:'Pack',n:1},{t:'Stock'},{t:'Pcs',n:1},{t:'Cost/pc',n:1},{t:'Trade/pc',n:1},{t:'Retail/pc',n:1},{t:'Value',n:1},{t:''}],rows.map(({p,st,c})=>[p.image?`<img class="thumb" src="${p.image}">`:'',esc(p.name),esc(p.sku||''),esc(p.brand||''),p.packing,`<span class="badge ${st<=0?'bad':st<N(p.packing)?'warn':'ok'}">${splitPcs(p,st)}</span>`,fmt(st),fmt(c),fmt(p.tradePc),fmt(p.retailPc),fmt(Math.max(0,st)*c),isAdmin()?`<button class="btn sm" data-pe="${p.id}">✏️</button>`:'']),['','','','','','',fmt(sum(rows,x=>x.st)),'','','',fmt(sum(rows,x=>Math.max(0,x.st)*x.c)),'']);
+  const run=()=>{const q=V('prQ').toLowerCase();rows=DB.products.filter(p=>(!q||[p.name,p.brand,p.sku].join(' ').toLowerCase().includes(q))&&(!V('prB')||p.brand===V('prB'))).map(p=>({p,st:stockOf(p.id),bk:bookedOf(p.id),c:costPerPc(p.id)})).map(x=>({...x,gd:x.st+x.bk})).filter(x=>!V('prS')||(V('prS')==='out'?x.st<=0:x.st<N(x.p.packing)));
+    $('#prO').innerHTML=table([{t:''},{t:'Product'},{t:'Code'},{t:'Brand'},{t:'Pack',n:1},{t:'In godown'},{t:'Booked (not loaded)'},{t:'Available to book'},{t:'Cost/pc',n:1},{t:'Trade/pc',n:1},{t:'Retail/pc',n:1},{t:'Godown value',n:1},{t:''}],rows.map(({p,st,bk,gd,c})=>[p.image?`<img class="thumb" src="${p.image}">`:'',esc(p.name),esc(p.sku||''),esc(p.brand||''),p.packing,splitPcs(p,gd),bk?splitPcs(p,bk):'—',`<span class="badge ${st<=0?'bad':st<N(p.packing)?'warn':'ok'}">${splitPcs(p,st)}</span>`,fmt(c),fmt(p.tradePc),fmt(p.retailPc),fmt(Math.max(0,gd)*c),can('edit')?`<button class="btn sm" data-pe="${p.id}">✏️</button>`:'']),['',rows.length+' products','','','',fmt(sum(rows,x=>x.gd))+' pcs',fmt(sum(rows,x=>x.bk))+' pcs',fmt(sum(rows,x=>x.st))+' pcs','','','',fmt(sum(rows,x=>Math.max(0,x.gd)*x.c)),'']);
     $$('#prO [data-pe]').forEach(b=>b.onclick=()=>editProduct(byId('products',b.dataset.pe)))};
   ['prQ','prB','prS'].forEach(i=>$('#'+i).oninput=run);run();
-  const cols=[{t:'Product'},{t:'Code'},{t:'Brand'},{t:'Pack',n:1},{t:'Stock'},{t:'Pcs',n:1},{t:'Cost/pc',n:1},{t:'Trade/pc',n:1},{t:'Retail/pc',n:1},{t:'Value',n:1}];
-  const data=()=>rows.map(({p,st,c})=>[p.name,p.sku||'',p.brand||'',p.packing,splitPcs(p,st),st,r2(c),p.tradePc,p.retailPc,r2(Math.max(0,st)*c)]);
+  const cols=[{t:'Product'},{t:'Code'},{t:'Brand'},{t:'Pack',n:1},{t:'In godown'},{t:'Godown pcs',n:1},{t:'Booked (not loaded) pcs',n:1},{t:'Available pcs',n:1},{t:'Cost/pc',n:1},{t:'Trade/pc',n:1},{t:'Retail/pc',n:1},{t:'Godown value',n:1}];
+  const data=()=>rows.map(({p,st,bk,gd,c})=>[p.name,p.sku||'',p.brand||'',p.packing,splitPcs(p,gd),gd,bk,st,r2(c),p.tradePc,p.retailPc,r2(Math.max(0,gd)*c)]);
   $('#prXls').onclick=()=>exportExcel('Stock report',cols,data());
-  $('#prPrint').onclick=()=>printDoc('report',tableHTMLPrint(cols,data().map(r=>r.map(v=>typeof v==='number'?fmt(v):v)),['Total','','','','',fmt(sum(rows,x=>x.st)),'','','',fmt(sum(rows,x=>Math.max(0,x.st)*x.c))]),{title:'Stock report',sub:'As of '+fmtDate(today())});
+  $('#prPrint').onclick=()=>printDoc('report',tableHTMLPrint(cols,data().map(r=>r.map(v=>typeof v==='number'?fmt(v):v)),['Total','','','','',fmt(sum(rows,x=>x.gd)),fmt(sum(rows,x=>x.bk)),fmt(sum(rows,x=>x.st)),'','','',fmt(sum(rows,x=>Math.max(0,x.gd)*x.c))]),{title:'Stock report',sub:'As of '+fmtDate(today())});
   if($('#prImp'))$('#prImp').onclick=()=>openImport('products');
   if($('#prNew'))$('#prNew').onclick=()=>editProduct(null);
 };
 function editProduct(p){
+  if(p&&!can('edit'))return noRight('edit');
   const n=!p;p=p||{name:'',sku:'',brand:'',category:'General',packing:12,costCtn:0,tradePc:0,retailPc:0,openingPcs:0};
   modal(n?'New product':'Edit product',`<div class="grid">${F('Name',inp('epN',p.name),'wide')}${F('Code / SKU',inp('epS',p.sku))}${F('Brand',inp('epB',p.brand))}${F('Category',inp('epC',p.category))}${F('Carton packing',inp('epP',p.packing,'number'))}
    ${F('Cost / carton',inp('epCost',p.costCtn,'number'))}${F('Trade / pc',inp('epT',p.tradePc,'number'))}${F('Retail / pc',inp('epR',p.retailPc,'number'))}
    ${F('Opening stock (cartons)',inp('epOC',Math.floor(N(p.openingPcs)/(N(p.packing)||1)),'number'))}${F('Opening loose pcs',inp('epOP',N(p.openingPcs)%(N(p.packing)||1),'number'))}${F('Image',`<input id="epI" type="file" accept="image/*">`)}</div>`,
-   [...(!n?[{t:'Delete',bad:1,fn:()=>{const used=DB.invoices.some(i=>i.items.some(x=>x.productId===p.id))||DB.purchases.some(i=>i.items.some(x=>x.productId===p.id));if(used)return toast('This product has invoices / purchases and cannot be deleted.',true);confirmBox('Delete this product?',()=>{DB.products=DB.products.filter(x=>x.id!==p.id);save();render()})}}]:[]),
+   [...(!n&&can('delete')?[{t:'Delete',bad:1,fn:()=>{const used=DB.invoices.some(i=>i.items.some(x=>x.productId===p.id))||DB.purchases.some(i=>i.items.some(x=>x.productId===p.id));if(used)return toast('This product has invoices / purchases and cannot be deleted.',true);confirmBox('Delete this product?',()=>{DB.products=DB.products.filter(x=>x.id!==p.id);save();render()})}}]:[]),
     {t:'Save',pri:1,fn:async()=>{if(!V('epN'))return toast('Enter a name.',true);const pk=N(V('epP'))||1;
      Object.assign(p,{name:V('epN'),sku:V('epS'),brand:V('epB'),category:V('epC'),packing:pk,costCtn:N(V('epCost')),tradePc:N(V('epT')),retailPc:N(V('epR')),openingPcs:N(V('epOC'))*pk+N(V('epOP'))});
      const f=$('#epI').files[0];if(f)p.image=await readImage(f,160,.75);if(n){p.id=uid();DB.products.push(p)}log('Products',n?'Product added':'Product edited',p.name);save();closeModal();render()}}]);
@@ -1725,7 +2107,7 @@ VIEWS.collection=el=>{
    ${F('Date',inp('coDate',today(),'date'))}${F('Supply man',mine?`<input readonly value="${esc(ME.name||ME.username)}"><input type="hidden" id="coSM" value="${ME.id}">`:sel('coSM',sms.map(u=>({v:u.id,t:u.name||u.username})),'','Select'))}
    ${F('Invoice',sel('coInv',[],''),'wide')}${F('Bill amount',inp('coBill','','text','readonly'))}${F('Cash received',inp('coAmt','','number','inputmode="decimal"'))}${F('Remaining on credit',inp('coRem','','text','readonly'))}
    ${F('Account',sel('coAcc',accOptions(),'acc_cash'))}${F('Remarks',inp('coNote'),'wide')}</div><div class="row mt"><button class="btn pri" id="coGo">Save collection</button></div></div>
-   <div class="card"><h3>Collection record</h3>${table([{t:'Date'},{t:'Inv #'},{t:'Shop'},{t:'Supply man'},{t:'Bill',n:1},{t:'Collected',n:1},{t:'Remarks'},{t:''}],DB.collections.filter(c=>!mine||c.smId===ME.id).slice().reverse().slice(0,300).map(c=>[fmtDate(c.date),esc(c.invoiceNo),esc(c.shopName),esc(c.supplyman),fmt(c.bill),fmt(c.amount),esc(c.remarks||''),isAdmin()?`<button class="btn sm bad" data-dco="${c.id}">🗑️</button>`:'']))}</div>`;
+   <div class="card"><h3>Collection record</h3>${table([{t:'Date'},{t:'Inv #'},{t:'Shop'},{t:'Supply man'},{t:'Bill',n:1},{t:'Collected',n:1},{t:'Remarks'},{t:''}],DB.collections.filter(c=>!mine||c.smId===ME.id).slice().reverse().slice(0,300).map(c=>[fmtDate(c.date),esc(c.invoiceNo),esc(c.shopName),esc(c.supplyman),fmt(c.bill),fmt(c.amount),esc(c.remarks||''),can('delete')?`<button class="btn sm bad" data-dco="${c.id}">🗑️</button>`:'']))}</div>`;
   const fill=()=>{const sm=V('coSM');const l=activeInv().filter(i=>i.payType==='credit'&&invDue(i)>0&&(!sm||i.supplymanId===sm||!i.supplymanId));
     $('#coInv').innerHTML=opt(l.map(i=>({v:i.id,t:i.no+' — '+i.shopName+' — due '+fmt(invDue(i))})),'','Select invoice');calc()};
   const calc=()=>{const iv=byId('invoices',V('coInv'));$('#coBill').value=iv?fmt(invDue(iv)):'';$('#coRem').value=iv?fmt(invDue(iv)-N(V('coAmt'))):''};
@@ -1758,7 +2140,7 @@ VIEWS.recovery=el=>{
     DB.recoveries.push(r);if(!S().recoveryNeedsApproval||isAdmin())approveRec(r);log('Recovery','Recovery submitted',sh.name,money(amt));save();toast(r.status==='approved'?'Recovery approved.':'Sent for approval.');render()};
   const list=s=>{$$('[data-rs]').forEach(b=>b.classList.toggle('on',b.dataset.rs===s));const l=vis.filter(r=>r.status===s).slice().reverse();
     $('#rcList').innerHTML=table([{t:'✓'},{t:'Date'},{t:'Shop'},{t:'Collector'},{t:'Method'},{t:'Amount',n:1},{t:'Short',n:1},{t:'Adjustment'},{t:''}],l.map(r=>[s==='pending'&&isAdmin()?`<input type="checkbox" data-rck="${r.id}">`:'',fmtDate(r.date),esc(r.shopName),esc(r.collector),esc(r.method),fmt(r.amount),fmt(r.short),r.adjustType==='staff'?'Staff: '+esc(r.staffName):r.adjustType==='discount'?'Discount':'—',
-      `<div class="row"><button class="btn sm" data-rpr="${r.id}">🖨️</button>${isAdmin()&&s==='pending'?`<button class="btn sm pri" data-rap="${r.id}">✅</button><button class="btn sm bad" data-rrj="${r.id}">✖</button>`:''}${isAdmin()?`<button class="btn sm bad" data-rdl="${r.id}">🗑️</button>`:''}</div>`]),['','','','','Total',fmt(sum(l,r=>r.amount)),fmt(sum(l,r=>r.short)),'','']);
+      `<div class="row"><button class="btn sm" data-rpr="${r.id}">🖨️</button>${isAdmin()&&s==='pending'?`<button class="btn sm pri" data-rap="${r.id}">✅</button><button class="btn sm bad" data-rrj="${r.id}">✖</button>`:''}${can('delete')?`<button class="btn sm bad" data-rdl="${r.id}">🗑️</button>`:''}</div>`]),['','','','','Total',fmt(sum(l,r=>r.amount)),fmt(sum(l,r=>r.short)),'','']);
     $$('[data-rap]').forEach(b=>b.onclick=()=>{approveRec(byId('recoveries',b.dataset.rap));save();render()});
     $$('[data-rrj]').forEach(b=>b.onclick=()=>{const r=byId('recoveries',b.dataset.rrj);r.status='rejected';r.rejectedBy=ME.username;log('Recovery','Rejected',r.shopName,money(r.amount));save();render()});
     $$('[data-rdl]').forEach(b=>b.onclick=()=>{const rr=byId('recoveries',b.dataset.rdl)||{};return guard(rr.status==='approved'?rr.approvedDate||rr.date:'')&&confirmBox('Delete this recovery record?',()=>{const r=byId('recoveries',b.dataset.rdl);DB.recoveries=DB.recoveries.filter(x=>x.id!==r.id);DB.staffAdv=DB.staffAdv.filter(a=>a.recoveryId!==r.id);log('Recovery','Deleted',r.shopName,money(r.amount));save();render()})});
@@ -1779,17 +2161,17 @@ VIEWS.shops=el=>{
   el.innerHTML=`<div class="card"><h3>Shops & routes<span class="sp"></span>${isAdmin()||ME.role==='kpo'?'<button class="btn sm" id="shImp">📥 Import (Excel / PDF / image)</button>':''}<button class="btn sm pri" id="shNew">+ New shop</button></h3>
    <div class="grid">${F('Search',inp('shQ','','search'))}${F('Route',sel('shR',[...new Set(shops.map(s=>s.route).filter(Boolean))].sort(),'','All routes'))}${isAdmin()?F('Booker',sel('shB',bookers.map(u=>({v:u.id,t:u.name||u.username})),'','All')):''}</div><div id="shO" class="mt"></div></div>`;
   const run=()=>{const q=V('shQ').toLowerCase();const l=shops.filter(s=>(!q||[s.name,s.owner,s.phone].join(' ').toLowerCase().includes(q))&&(!V('shR')||s.route===V('shR'))&&(!V('shB')||s.bookerId===V('shB')));
-    $('#shO').innerHTML=table([{t:'Shop'},{t:'Owner'},{t:'Phone'},{t:'Route'},{t:'Booker'},{t:'Limit',n:1},{t:'Balance',n:1},{t:''}],l.map(s=>{const d=shopDue(s.id);return[esc(s.name),esc(s.owner||''),esc(s.phone||''),esc(s.route||''),esc((byId('users',s.bookerId)||{}).name||''),fmt(s.creditLimit),`<span class="${N(s.creditLimit)&&d>N(s.creditLimit)?'badge bad':''}">${fmt(d)}</span>`,`<div class="row"><button class="btn sm" data-sl="${s.id}">📒 Ledger</button>${isAdmin()||ME.role==='kpo'||s.bookerId===ME.id?`<button class="btn sm" data-se="${s.id}">✏️</button>`:''}</div>`]}),['',l.length+' shops','','','','',fmt(sum(l,s=>shopDue(s.id))),'']);
+    $('#shO').innerHTML=table([{t:'Shop'},{t:'Owner'},{t:'Phone'},{t:'Route'},{t:'Booker'},{t:'Limit',n:1},{t:'Balance',n:1},{t:''}],l.map(s=>{const d=shopDue(s.id);return[esc(s.name),esc(s.owner||''),esc(s.phone||''),esc(s.route||''),esc((byId('users',s.bookerId)||{}).name||''),fmt(s.creditLimit),`<span class="${N(s.creditLimit)&&d>N(s.creditLimit)?'badge bad':''}">${fmt(d)}</span>`,`<div class="row"><button class="btn sm" data-sl="${s.id}">📒 Ledger</button>${can('edit')&&(isAdmin()||ME.role==='kpo'||s.bookerId===ME.id)?`<button class="btn sm" data-se="${s.id}">✏️</button>`:''}</div>`]}),['',l.length+' shops','','','','',fmt(sum(l,s=>shopDue(s.id))),'']);
     $$('[data-sl]').forEach(b=>b.onclick=()=>showLedger(b.dataset.sl));$$('[data-se]').forEach(b=>b.onclick=()=>editShop(byId('shops',b.dataset.se)))};
   ['shQ','shR','shB'].forEach(i=>$('#'+i)&&($('#'+i).oninput=run));run();
   $('#shNew').onclick=()=>editShop(null);if($('#shImp'))$('#shImp').onclick=()=>openImport('shops');
 };
-function editShop(s){const n=!s;s=s||{name:'',owner:'',phone:'',route:'',address:'',creditLimit:N(S().defaultCreditLimit),opening:0,openingDate:today(),bookerId:ME.role==='booker'?ME.id:''};
+function editShop(s){if(s&&!can('edit'))return noRight('edit');const n=!s;s=s||{name:'',owner:'',phone:'',route:'',address:'',creditLimit:N(S().defaultCreditLimit),opening:0,openingDate:today(),bookerId:ME.role==='booker'?ME.id:''};
   const routes=[...new Set(DB.shops.map(x=>x.route).filter(Boolean))];
   modal(n?'New shop':'Edit shop',`<div class="grid">${F('Shop name',inp('esN',s.name),'wide')}${F('Owner',inp('esO',s.owner))}${F('Phone',inp('esP',s.phone,'tel'))}${F('Route / area',`<input id="esR" list="esRL" value="${esc(s.route)}"><datalist id="esRL">${opt(routes)}</datalist>`)}
    ${F('Booker',ME.role==='booker'?`<input readonly value="${esc(ME.name)}"><input type="hidden" id="esB" value="${ME.id}">`:sel('esB',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),s.bookerId,'—'))}
    ${F('Address',inp('esA',s.address),'wide')}${F('Credit limit',inp('esL',s.creditLimit,'number',isAdmin()?'':'readonly'))}${F('Opening balance',inp('esOB',s.opening,'number',isAdmin()?'':'readonly'))}${F('Opening date',inp('esOD',s.openingDate,'date'))}</div>`,
-   [...(!n&&isAdmin()?[{t:'Delete',bad:1,fn:()=>{if(DB.invoices.some(i=>i.shopId===s.id))return toast('This shop has invoices and cannot be deleted.',true);confirmBox('Delete this shop?',()=>{DB.shops=DB.shops.filter(x=>x.id!==s.id);save();render()})}}]:[]),
+   [...(!n&&can('delete')?[{t:'Delete',bad:1,fn:()=>{if(DB.invoices.some(i=>i.shopId===s.id))return toast('This shop has invoices and cannot be deleted.',true);confirmBox('Delete this shop?',()=>{DB.shops=DB.shops.filter(x=>x.id!==s.id);save();render()})}}]:[]),
     {t:'Save',pri:1,fn:()=>{if(!V('esN'))return toast('Enter the shop name.',true);Object.assign(s,{name:V('esN'),owner:V('esO'),phone:V('esP'),route:V('esR'),bookerId:V('esB'),address:V('esA'),creditLimit:N(V('esL')),opening:N(V('esOB')),openingDate:V('esOD')});
      if(n){s.id=uid();DB.shops.push(s)}log('Shops',n?'Shop added':'Shop edited',s.name);save();closeModal();render()}}]);
 }
@@ -1833,12 +2215,12 @@ function showLedger(shopId,tab){const sh=byId('shops',shopId);if(!sh)return;
   const dt=v=>v?fmtDate(v):'';
   const draw=()=>{$$('[data-lt]').forEach(b=>b.classList.toggle('on',b.dataset.lt===cur));info();
     if(cur==='bills'){const d=billData();$('#lgO').innerHTML=table(billCols,d.rows.map(r=>[dt(r[0]),`<b>${esc(r[1])}</b>`,esc(r[2]),esc(r[3]),esc(r[4]),...r.slice(5).map(v=>v===''?'':fmt(v))]),d.foot.map(v=>typeof v==='number'?fmt(v):esc(v)));return}
-    const d=stData();const can=isAdmin();
-    $('#lgO').innerHTML=table(can?[...stCols,{t:''}]:stCols,d.rows.map((r,i)=>{const m=d.meta[i];const row=[dt(r[0]),esc(r[1]),esc(r[2]),r[3]===''?'':fmt(r[3]),r[4]===''?'':fmt(r[4]),fmt(r[5]),esc(r[6]),esc(r[7])];
-      if(can)row.push(m&&(m.src==='col'||m.src==='rec')?`<div class="row"><button class="btn sm" data-lge="${m.src}:${m.sid}">✏️</button><button class="btn sm bad" data-lgd="${m.src}:${m.sid}">🗑️</button></div>`:'');return row}));
+    const d=stData();const cE=can('edit'),cD=can('delete'),cAny=cE||cD;
+    $('#lgO').innerHTML=table(cAny?[...stCols,{t:''}]:stCols,d.rows.map((r,i)=>{const m=d.meta[i];const row=[dt(r[0]),esc(r[1]),esc(r[2]),r[3]===''?'':fmt(r[3]),r[4]===''?'':fmt(r[4]),fmt(r[5]),esc(r[6]),esc(r[7])];
+      if(cAny)row.push(m&&(m.src==='col'||m.src==='rec')?`<div class="row">${cE?`<button class="btn sm" data-lge="${m.src}:${m.sid}">✏️</button>`:''}${cD?`<button class="btn sm bad" data-lgd="${m.src}:${m.sid}">🗑️</button>`:''}</div>`:'');return row}));
     $$('[data-lge]').forEach(b=>b.onclick=()=>editPay(b.dataset.lge));$$('[data-lgd]').forEach(b=>b.onclick=()=>delPay(b.dataset.lgd))};
   const recDate=r=>r.approvedDate||r.date;
-  const editPay=key=>{const [src,id]=key.split(':');const x=src==='col'?byId('collections',id):byId('recoveries',id);if(!x)return;
+  const editPay=key=>{if(!can('edit'))return noRight('edit');const [src,id]=key.split(':');const x=src==='col'?byId('collections',id):byId('recoveries',id);if(!x)return;
     $('#lgEdit').innerHTML=`<div class="note"><b>Edit ${src==='col'?'supply man cash ('+esc(x.invoiceNo)+')':'recovery'}</b><div class="grid mt">${F('Date',inp('lgED',x.date,'date'))}${F('Amount',inp('lgEA',x.amount,'number','step="0.01" inputmode="decimal"'))}</div><div class="row mt"><button class="btn pri" id="lgES">💾 Save change</button><button class="btn" id="lgEC">Cancel</button></div></div>`;
     $('#lgEC').onclick=()=>$('#lgEdit').innerHTML='';
     $('#lgES').onclick=()=>{const nd=V('lgED'),na=r2(N(V('lgEA')));if(!nd)return toast('Enter a date.',true);if(na<0)return toast('Enter amount.',true);
@@ -1849,7 +2231,7 @@ function showLedger(shopId,tab){const sh=byId('shops',shopId);if(!sh)return;
         if(x.adjustType==='staff'){const a=DB.staffAdv.find(s=>s.recoveryId===x.id);if(a){if(x.short>0){a.amount=x.short;a.date=nd}else DB.staffAdv=DB.staffAdv.filter(s=>s!==a)}else if(x.short>0&&x.staffId&&x.status==='approved')DB.staffAdv.push({id:uid(),date:nd,staffId:x.staffId,staffName:x.staffName,type:'Cash Difference',amount:x.short,deductMonth:monthOf(nd),note:'Recovery short: '+x.shopName,recoveryId:x.id})}
         log('Recovery','Recovery edited',x.shopName,old+' → '+fmtDate(nd)+' '+money(na))}
       save();$('#lgEdit').innerHTML='';toast('Payment updated.');draw()}};
-  const delPay=key=>{const [src,id]=key.split(':');const x=src==='col'?byId('collections',id):byId('recoveries',id);if(!x)return;if(!guard(src==='col'?x.date:recDate(x)))return;
+  const delPay=key=>{if(!can('delete'))return noRight('delete');const [src,id]=key.split(':');const x=src==='col'?byId('collections',id):byId('recoveries',id);if(!x)return;if(!guard(src==='col'?x.date:recDate(x)))return;
     if(!confirm('Delete this payment of '+money(x.amount)+' dated '+fmtDate(x.date)+'?'))return;
     if(src==='col'){DB.collections=DB.collections.filter(c=>c.id!==id);log('Recovery','Collection deleted',x.invoiceNo,money(x.amount))}
     else{DB.recoveries=DB.recoveries.filter(r=>r.id!==id);DB.staffAdv=DB.staffAdv.filter(a=>a.recoveryId!==id);log('Recovery','Deleted',x.shopName,money(x.amount))}
@@ -1867,7 +2249,7 @@ function showLedger(shopId,tab){const sh=byId('shops',shopId);if(!sh)return;
 VIEWS.expenses=el=>{
   const heads=S().expenseHeads.split(',').map(x=>x.trim()).filter(Boolean);
   el.innerHTML=`<div class="card"><h3>Add expense</h3><div class="grid">${F('Date',inp('exDate',today(),'date'))}${F('Expense head',`<input id="exHead" list="exHL"><datalist id="exHL">${opt(heads)}</datalist>`)}${F('Amount',inp('exAmt','','number','inputmode="decimal"'))}${F('Account',sel('exAcc',accOptions(),'acc_cash'))}${F('Note',inp('exNote'),'wide')}</div><div class="row mt"><button class="btn pri" id="exGo">💾 Save</button></div></div>
-   <div class="card"><h3>Expenses this month</h3>${table([{t:'Date'},{t:'Head'},{t:'Amount',n:1},{t:'Account'},{t:'Note'},{t:'By'},{t:''}],DB.expenses.filter(e=>monthOf(e.date)===thisMonth()).slice().reverse().map(e=>[fmtDate(e.date),esc(e.head),fmt(e.amount),esc((byId('accounts',e.accountId)||{}).name||''),esc(e.note||''),esc(e.by||''),isAdmin()?`<button class="btn sm bad" data-dex="${e.id}">🗑️</button>`:'']),['','Total',fmt(sum(DB.expenses.filter(e=>monthOf(e.date)===thisMonth()),e=>e.amount)),'','','',''])}</div>`;
+   <div class="card"><h3>Expenses this month</h3>${table([{t:'Date'},{t:'Head'},{t:'Amount',n:1},{t:'Account'},{t:'Note'},{t:'By'},{t:''}],DB.expenses.filter(e=>monthOf(e.date)===thisMonth()).slice().reverse().map(e=>[fmtDate(e.date),esc(e.head),fmt(e.amount),esc((byId('accounts',e.accountId)||{}).name||''),esc(e.note||''),esc(e.by||''),can('delete')?`<button class="btn sm bad" data-dex="${e.id}">🗑️</button>`:'']),['','Total',fmt(sum(DB.expenses.filter(e=>monthOf(e.date)===thisMonth()),e=>e.amount)),'','','',''])}</div>`;
   $('#exGo').onclick=()=>{if(!V('exHead')||N(V('exAmt'))<=0)return toast('Enter head and amount.',true);if(!guard(V('exDate')))return;DB.expenses.push({id:uid(),date:V('exDate'),head:V('exHead'),amount:N(V('exAmt')),accountId:V('exAcc'),note:V('exNote'),by:ME.username});log('Expenses','Expense added',V('exHead'),money(V('exAmt')));save();toast('Expense saved.');render()};
   $$('[data-dex]').forEach(b=>b.onclick=()=>guard((byId('expenses',b.dataset.dex)||{}).date)&&confirmBox('Delete this expense?',()=>{DB.expenses=DB.expenses.filter(x=>x.id!==b.dataset.dex);log('Expenses','Expense deleted',b.dataset.dex);save();render()}));
 };
@@ -1889,8 +2271,8 @@ VIEWS.investors=el=>{
   el.innerHTML=`<div class="grid g2"><div class="card"><h3>Add owner / investor</h3><div class="grid">${F('Name',inp('ivN'))}${F('Profit share %',inp('ivS','','number'))}${F('Note',inp('ivNote'),'wide')}</div><div class="row mt"><button class="btn pri" id="ivAdd">Add</button></div></div>
    <div class="card"><h3>Capital / withdrawal / profit payment</h3><div class="grid">${F('Investor',sel('itI',inv.map(i=>({v:i.id,t:i.name})),'','Select'))}${F('Type',sel('itT',[{v:'capital',t:'Capital invested'},{v:'withdraw',t:'Capital withdrawn'},{v:'profitPaid',t:'Profit paid'}],'capital'))}${F('Amount',inp('itA','','number'))}${F('Account',sel('itAcc',accOptions(),'acc_cash'))}${F('Date',inp('itD',today(),'date'))}${F('Note',inp('itN'))}</div><div class="row mt"><button class="btn pri" id="itGo">Save</button></div></div></div>
    <div class="card"><h3>Profit distribution</h3><div class="grid">${dateRange('pd')}${F('Profit to distribute',inp('pdA','','number'))}</div><p class="muted small" id="pdHint"></p><div class="row mt"><button class="btn" id="pdCalc">Use net profit of period</button><button class="btn pri" id="pdGo">Distribute by share %</button></div></div>
-   <div class="card"><h3>Investors</h3>${table([{t:'Name'},{t:'Share %',n:1},{t:'Capital',n:1},{t:'Profit earned',n:1},{t:'Profit paid',n:1},{t:'Profit balance',n:1},{t:''}],inv.map(i=>[esc(i.name),i.share,fmt(bal(i)),fmt(profit(i)),fmt(paid(i)),fmt(profit(i)-paid(i)),`<div class="row"><button class="btn sm" data-ist="${i.id}">🖨️ Statement</button>${isAdmin()?`<button class="btn sm bad" data-idl="${i.id}">🗑️</button>`:''}</div>`]))}</div>
-   <div class="card"><h3>Transactions</h3>${table([{t:'Date'},{t:'Investor'},{t:'Type'},{t:'Amount',n:1},{t:'Note'},{t:''}],DB.investorTxns.slice().reverse().map(t=>[fmtDate(t.date),esc(t.investorName),{capital:'Capital in',withdraw:'Withdrawal',profitShare:'Profit share',profitPaid:'Profit paid'}[t.type],fmt(t.amount),esc(t.note||''),isAdmin()?`<button class="btn sm bad" data-itd="${t.id}">🗑️</button>`:'']))}</div>`;
+   <div class="card"><h3>Investors</h3>${table([{t:'Name'},{t:'Share %',n:1},{t:'Capital',n:1},{t:'Profit earned',n:1},{t:'Profit paid',n:1},{t:'Profit balance',n:1},{t:''}],inv.map(i=>[esc(i.name),i.share,fmt(bal(i)),fmt(profit(i)),fmt(paid(i)),fmt(profit(i)-paid(i)),`<div class="row"><button class="btn sm" data-ist="${i.id}">🖨️ Statement</button>${can('delete')?`<button class="btn sm bad" data-idl="${i.id}">🗑️</button>`:''}</div>`]))}</div>
+   <div class="card"><h3>Transactions</h3>${table([{t:'Date'},{t:'Investor'},{t:'Type'},{t:'Amount',n:1},{t:'Note'},{t:''}],DB.investorTxns.slice().reverse().map(t=>[fmtDate(t.date),esc(t.investorName),{capital:'Capital in',withdraw:'Withdrawal',profitShare:'Profit share',profitPaid:'Profit paid'}[t.type],fmt(t.amount),esc(t.note||''),can('delete')?`<button class="btn sm bad" data-itd="${t.id}">🗑️</button>`:'']))}</div>`;
   $('#ivAdd').onclick=()=>{if(!V('ivN'))return toast('Enter a name.',true);DB.investors.push({id:uid(),name:V('ivN'),share:N(V('ivS')),note:V('ivNote'),active:true});save();render()};
   $('#itGo').onclick=()=>{const i=byId('investors',V('itI'));if(!i||N(V('itA'))<=0)return toast('Select an investor and enter amount.',true);if(!guard(V('itD')))return;DB.investorTxns.push({id:uid(),investorId:i.id,investorName:i.name,type:V('itT'),amount:N(V('itA')),accountId:V('itAcc'),date:V('itD'),note:V('itN')});log('Investors',V('itT'),i.name,money(V('itA')));save();render()};
   $('#pdCalc').onclick=()=>{const p=pnl(V('pdFrom'),V('pdTo'));$('#pdA').value=r2(p.net);$('#pdHint').textContent='Net profit of this period: '+money(p.net)};
@@ -1961,8 +2343,25 @@ const REPORTS={
     const cards=[['Invoices',p.count],['Gross sales',money(p.gross)],['Discount',money(p.disc)],['Net sales',money(p.sales)],['Cash sales',money(sum(activeInv().filter(i=>i.date===d),invCash))],['Credit given',money(sum(activeInv().filter(i=>i.date===d),invDue))],['Supply man collection',money(col)],['Market recovery',money(rec)],['Returns',money(p.retVal)],['Expenses',money(p.exp)],['Gross profit',money(p.gp)],['Total cash in',money(cashIn)],['Total cash out',money(cashOut)],['Cash + bank balance',money(sum(DB.accounts,a=>accountBalance(a.id,d)))],['Market credit (total)',money(sum(DB.shops,s=>Math.max(0,shopDue(s.id))))]];
     const bk=usersByRole('booker').map(b=>{const iv=activeInv().filter(i=>i.bookerId===b.id&&i.date===d);return[b.name||b.username,iv.length,sum(iv,i=>i.net),sum(iv,invDue),sum(approvedRec().filter(r=>r.collectorId===b.id&&(r.approvedDate||r.date)===d),r=>r.amount)]});
     return{cards,cols:[{t:'Booker'},{t:'Invoices',n:1},{t:'Sales',n:1},{t:'Credit',n:1},{t:'Recovery',n:1}],rows:bk,sub:fmtDate(d)}}},
-  credit:{t:'Market credit (shop wise)',f:()=>F('Route',sel('rR',[...new Set(DB.shops.map(s=>s.route).filter(Boolean))],'','All'))+F('Booker',sel('rB',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),'','All'))+F('Only shops with credit',sel('rO',[{v:'1',t:'Yes'},{v:'',t:'All shops'}],'1')),b:()=>{
-    const l=DB.shops.filter(s=>(!V('rR')||s.route===V('rR'))&&(!V('rB')||s.bookerId===V('rB'))).map(s=>[s,shopDue(s.id)]).filter(x=>!V('rO')||x[1]>0.5).sort((a,b)=>b[1]-a[1]);
+  position:{t:'Business position',f:()=>dateRange('r'),type:'report',b:()=>{
+    const from=V('rFrom'),to=V('rTo')||today();const p=pnl(from,to);
+    /* stock as on the "to" date, valued at average cost */
+    const st={};const add=(id,v)=>{st[id]=(st[id]||0)+N(v)};const upto=d=>!to||String(d||'')<=to;
+    DB.products.forEach(x=>add(x.id,x.openingPcs));DB.purchases.filter(x=>upto(x.date)).forEach(x=>x.items.forEach(it=>add(it.productId,it.pcs)));
+    activeInv().filter(x=>upto(x.date)).forEach(x=>x.items.forEach(it=>add(it.productId,-N(it.pcs))));DB.returns.filter(x=>x.toStock&&upto(x.date)).forEach(x=>add(x.productId,x.pcs));DB.claims.filter(x=>x.deductStock&&upto(x.date)).forEach(x=>add(x.productId,-N(x.pcs)));
+    const stockVal=sum(DB.products,x=>Math.max(0,st[x.id]||0)*costPerPc(x.id));
+    const accBal=a=>accountBalance(a.id,to);const cashHand=sum(DB.accounts.filter(a=>a.type==='cash'),accBal),bank=sum(DB.accounts.filter(a=>a.type!=='cash'),accBal);
+    const credit=sum(DB.shops,s=>{const L=shopLedger(s.id,to);return Math.max(0,L.length?L[L.length-1].bal:0)});
+    const payable=sum(supplierList(),s=>Math.max(0,sum(DB.purchases.filter(x=>x.supplier===s&&upto(x.date)),x=>N(x.total)-N(x.paidNow))-sum(DB.supplierPayments.filter(x=>x.supplier===s&&upto(x.date)),x=>x.amount)));
+    const capital=sum(DB.investorTxns.filter(x=>upto(x.date)),x=>x.type==='capital'?N(x.amount):x.type==='withdraw'?-N(x.amount):0);
+    const cycle=cashHand+bank+stockVal+credit-payable;
+    const rows=[['Net profit / loss (period)',p.net,'Net sales − cost of goods − expenses − salaries + claims received'],['Gross profit (period)',p.gp,'Net sales − cost of goods sold'],['Discount given (period)',p.disc,'Discount on sale invoices'],
+      ['Cash in hand',cashHand,'Cash accounts as on '+fmtDate(to)],['Bank / wallets',bank,'Bank, JazzCash, Easypaisa etc.'],['Closing stock (at cost)',stockVal,'Stock as on '+fmtDate(to)],
+      ['Market credit (receivable)',credit,'What shops owe'],['Payable to suppliers',-payable,'What we owe suppliers'],['Money in the business cycle',cycle,'Cash + bank + stock + market credit − payable'],['Capital invested (owners / investors)',capital,'Capital put in minus taken out']];
+    return{cards:[['Net profit (period)',money(p.net)],['Cash in hand',money(cashHand)],['Bank / wallets',money(bank)],['Closing stock',money(stockVal)],['Market credit',money(credit)],['Payable',money(payable)],['Discount given',money(p.disc)],['Money in business cycle',money(cycle)],['Capital invested',money(capital)]],
+      cols:[{t:'Item'},{t:'Amount',n:1},{t:'How it is worked out'}],rows,sub:'Profit and discount: '+(from?fmtDate(from):'Start')+' to '+fmtDate(to)+' • Balances as on '+fmtDate(to)}}},
+  credit:{t:'Market credit (shop wise)',f:()=>{const own=ME.role==='booker';const sh=own?DB.shops.filter(s=>s.bookerId===ME.id):DB.shops;return F('Route',sel('rR',[...new Set(sh.map(s=>s.route).filter(Boolean))],'','All'))+(own?'':F('Booker',sel('rB',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),'','All')))+F('Only shops with credit',sel('rO',[{v:'1',t:'Yes'},{v:'',t:'All shops'}],'1'))},b:()=>{
+    const l=DB.shops.filter(s=>(ME.role!=='booker'||s.bookerId===ME.id)&&(!V('rR')||s.route===V('rR'))&&(!V('rB')||s.bookerId===V('rB'))).map(s=>[s,shopDue(s.id)]).filter(x=>!V('rO')||x[1]>0.5).sort((a,b)=>b[1]-a[1]);
     return{cols:[{t:'Shop'},{t:'Owner'},{t:'Phone'},{t:'Route'},{t:'Booker'},{t:'Limit',n:1},{t:'Outstanding',n:1}],rows:l.map(([s,d])=>[s.name,s.owner||'',s.phone||'',s.route||'',(byId('users',s.bookerId)||{}).name||'',N(s.creditLimit),d]),foot:['Total '+l.length,'','','','','',sum(l,x=>x[1])],ids:l.map(x=>x[0].id),html:'<p class="small muted">Click any shop to open its bills ledger and payment statement.</p>'}},
     a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids[i])return;tr.classList.add('clk');tr.title='Open ledger';tr.onclick=()=>showLedger(R.ids[i])})},
   creditBooker:{t:'Market credit (booker wise)',b:()=>{const rows=[...usersByRole('booker'),{id:'',name:'No booker assigned'}].map(b=>{const sh=DB.shops.filter(s=>(s.bookerId||'')===b.id);const d=sh.map(s=>shopDue(s.id));return[b.name||b.username,sh.length,d.filter(x=>x>0.5).length,sum(d,x=>Math.max(0,x))]});return{cols:[{t:'Booker'},{t:'Shops',n:1},{t:'Shops with credit',n:1},{t:'Outstanding',n:1}],rows,foot:['Total',sum(rows,r=>r[1]),sum(rows,r=>r[2]),sum(rows,r=>r[3])]}}},
@@ -1976,8 +2375,8 @@ const REPORTS={
     const l=DB.recoveries.filter(r=>inRange(r.date,V('rFrom'),V('rTo'))&&(!V('rC')||r.collectorId===V('rC'))&&r.status===V('rS'));const c=DB.collections.filter(x=>inRange(x.date,V('rFrom'),V('rTo'))&&(!V('rC')||x.smId===V('rC')));
     const rows=[...l.map(r=>[fmtDate(r.date),'Recovery',r.shopName,r.collector,r.method,r.amount,r.short]),...(V('rS')==='approved'?c.map(x=>[fmtDate(x.date),'Supply man',x.shopName,x.supplyman,'Cash',x.amount,0]):[])];
     return{cols:[{t:'Date'},{t:'Type'},{t:'Shop'},{t:'Collector'},{t:'Method'},{t:'Amount',n:1},{t:'Short',n:1}],rows,foot:['Total','','','','',sum(rows,r=>r[5]),sum(rows,r=>r[6])]}}},
-  stock:{t:'Stock report',f:()=>F('Brand',sel('rBr',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))],'','All')),b:()=>{const l=DB.products.filter(p=>!V('rBr')||p.brand===V('rBr')).map(p=>{const s=stockOf(p.id),c=costPerPc(p.id);return[p.name,p.brand||'',p.packing,splitPcs(p,s),s,r2(c),N(p.tradePc),r2(Math.max(0,s)*c)]});
-    return{cols:[{t:'Product'},{t:'Brand'},{t:'Pack',n:1},{t:'Stock'},{t:'Pcs',n:1},{t:'Cost/pc',n:1},{t:'Trade/pc',n:1},{t:'Value',n:1}],rows:l,foot:['Total','','','',sum(l,r=>r[4]),'','',sum(l,r=>r[7])]}}},
+  stock:{t:'Stock report',f:()=>F('Brand',sel('rBr',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))],'','All')),b:()=>{const l=DB.products.filter(p=>!V('rBr')||p.brand===V('rBr')).map(p=>{const s=stockOf(p.id),bk=bookedOf(p.id),g=s+bk,c=costPerPc(p.id);return[p.name,p.brand||'',p.packing,splitPcs(p,g),g,bk,s,r2(c),N(p.tradePc),r2(Math.max(0,g)*c)]});
+    return{cols:[{t:'Product'},{t:'Brand'},{t:'Pack',n:1},{t:'In godown'},{t:'Godown pcs',n:1},{t:'Booked (not loaded) pcs',n:1},{t:'Available pcs',n:1},{t:'Cost/pc',n:1},{t:'Trade/pc',n:1},{t:'Godown value',n:1}],rows:l,foot:['Total','','','',sum(l,r=>r[4]),sum(l,r=>r[5]),sum(l,r=>r[6]),'','',sum(l,r=>r[9])],sub:'Godown stock goes down when the picklist is saved; booked = on invoices not yet on a picklist'}}},
   discount:{t:'Discount report',f:()=>dateRange('r'),b:()=>{const l=activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))&&N(i.discount)>0);return{cols:[{t:'Inv #'},{t:'Date'},{t:'Shop'},{t:'Booker'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Net',n:1}],rows:l.map(i=>[i.no,fmtDate(i.date),i.shopName,i.bookerName,i.gross,i.discount,i.net]),foot:['Total','','','',sum(l,i=>i.gross),sum(l,i=>i.discount),sum(l,i=>i.net)]}}},
   tax:{t:'Shop wise tax',f:()=>dateRange('r'),b:()=>{const a={};activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))).forEach(i=>{const x=a[i.shopId]=a[i.shopId]||{n:i.shopName,c:0,s:0,t:0};x.c++;x.s+=N(i.net);x.t+=N(i.tax)});const l=Object.values(a);return{cols:[{t:'Shop'},{t:'Invoices',n:1},{t:'Sales',n:1},{t:'Tax',n:1}],rows:l.map(x=>[x.n,x.c,x.s,x.t]),foot:['Total',sum(l,x=>x.c),sum(l,x=>x.s),sum(l,x=>x.t)]}}},
   expenses:{t:'Expense report',f:()=>dateRange('r')+F('Head',sel('rH',[...new Set(DB.expenses.map(e=>e.head))],'','All')),b:()=>{const l=DB.expenses.filter(e=>inRange(e.date,V('rFrom'),V('rTo'))&&(!V('rH')||e.head===V('rH')));const h={};l.forEach(e=>h[e.head]=(h[e.head]||0)+N(e.amount));
@@ -2010,10 +2409,22 @@ const REPORTS={
   returns:{t:'Returns report',f:()=>dateRange('r'),b:()=>{const l=DB.returns.filter(r=>inRange(r.date,V('rFrom'),V('rTo')));return{cols:[{t:'Date'},{t:'Kind'},{t:'Shop'},{t:'Product'},{t:'Pcs',n:1},{t:'Amount',n:1},{t:'Settle'},{t:'Reason'}],rows:l.map(r=>[fmtDate(r.date),r.kind,r.shopName,r.productName,r.pcs,r.amount,r.settle,r.reason||'']),foot:['Total','','','',sum(l,r=>r.pcs),sum(l,r=>r.amount),'','']}}},
   activity:{t:'Activity log',f:()=>dateRange('r',addDays(today(),-7),today())+F('User',sel('rU',DB.users.map(u=>u.username),'','All')),b:()=>{const l=DB.activity.filter(a=>inRange(a.at.slice(0,10),V('rFrom'),V('rTo'))&&(!V('rU')||a.user===V('rU')));return{cols:[{t:'Time'},{t:'User'},{t:'Module'},{t:'Action'},{t:'Record'},{t:'Detail'}],rows:l.map(a=>[a.at,a.user,a.module,a.action,a.record,a.details])}}}
 };
+/* Business position + Business statement are one report: position on top, day-wise statement below */
+(()=>{const posB=REPORTS.position.b,stB=REPORTS.statement.b;
+  REPORTS.position.t='Business position & statement';
+  REPORTS.position.b=()=>{const P=posB(),Sx=stB();const to=V('rTo')||today();const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
+    const posRows=P.rows.map(r=>[r[0],r[1],r[2]]);
+    return{cards:P.cards,
+      html:`<h4 style="margin:16px 0 8px">Position as on ${fmtDate(to)}</h4>`+table(P.cols,posRows.map(r=>[esc(r[0]),fmt(r[1]),esc(r[2])]))+`<h4 style="margin:20px 0 8px">Day-wise statement</h4>`,
+      cols:Sx.cols,rows:Sx.rows,foot:Sx.foot,sub:P.sub,
+      printBody:`<table class="kv">${P.cards.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td></tr>`).join('')}</table><h4>Position as on ${fmtDate(to)}</h4>`+tableHTMLPrint(P.cols,posRows.map(fx))+`<h4>Day-wise statement</h4>`+tableHTMLPrint(Sx.cols,Sx.rows.map(fx),Sx.foot&&fx(Sx.foot))}};
+  delete REPORTS.statement;})();
 VIEWS.reports=el=>{
-  el.innerHTML=`<div class="tabs" id="rpTabs">${Object.entries(REPORTS).map(([k,r],i)=>`<button data-rp="${k}" class="${i===0?'on':''}">${esc(r.t)}</button>`).join('')}</div><div id="rpO"></div>`;
-  const show=k=>{$$('[data-rp]').forEach(b=>b.classList.toggle('on',b.dataset.rp===k));const r=REPORTS[k];reportBlock($('#rpO'),{title:r.t,printType:r.type,filters:r.f?r.f():'',build:r.b,after:r.a})};
-  $$('[data-rp]').forEach(b=>b.onclick=()=>show(b.dataset.rp));show('daily');
+  const okR=allowedReports();if(!okR.length){el.innerHTML='<div class="card"><div class="empty">No reports are allowed for your user. Ask the admin.</div></div>';return}
+  if(!REPORTS[REP_CUR]||!okR.includes(REP_CUR))REP_CUR=okR[0];
+  el.innerHTML=`<div class="rp-pick f">${F('Report',sel('rpPick',Object.entries(REPORTS).filter(([k])=>okR.includes(k)).map(([k,r])=>({v:k,t:r.t})),REP_CUR))}</div><div id="rpO"></div>`;
+  const show=k=>{REP_CUR=k;const r=REPORTS[k];$('#pageTitle').textContent='Reports — '+r.t;$$('#nav [data-rp]').forEach(b=>b.classList.toggle('on',b.dataset.rp===k));reportBlock($('#rpO'),{title:r.t,printType:r.type,filters:r.f?r.f():'',build:r.b,after:r.a})};
+  $('#rpPick').onchange=()=>show(V('rpPick'));show(REP_CUR);
 };
 /* =====================================================================
    USERS & ACCESS (admin: developer ke ilawa sab users)
@@ -2021,26 +2432,29 @@ VIEWS.reports=el=>{
 function userEditor(u,dev){
   const n=!u;u=u||{username:'',name:'',role:'booker',active:true,phone:''};
   const roles=Object.entries(ROLES).filter(([k])=>dev||k!=='admin'||isDev()||ME.role==='admin').map(([v,t])=>({v,t}));
-  const perms=u.perms&&u.perms.length?u.perms:ROLE_DEFAULTS[u.role]||[];
+  const perms=u.perms&&u.perms.length?u.perms:ROLE_DEFAULTS[u.role]||[];const acts=Array.isArray(u.acts)?u.acts:ROLE_ACTS[u.role]||[];const reps=allowedReports(u);
   modal(n?'New user':'Edit user: '+u.username,`<div class="grid">${F('Full name',inp('euN',u.name))}${F('Username (login)',inp('euU',u.username,'text','autocapitalize="none"'+(n?'':' readonly')))}
    ${F(n?'Password':'New password (leave blank to keep the current one)',inp('euP','','text'))}${F('Role',sel('euR',roles,u.role))}${F('Phone',inp('euPh',u.phone||''))}${F('Status',sel('euA',[{v:'1',t:'Active'},{v:'0',t:'Disabled'}],u.active===false?'0':'1'))}
    ${F('Booker of supply man',sel('euBk',usersByRole('booker').map(b=>({v:b.id,t:b.name||b.username})),u.bookerId||'','—'))}</div>
    <h4 class="mt">Screens allowed</h4><div class="row" id="euPerms">${MODULES.filter(m=>!m.devOnly).map(m=>`<label class="chip"><input type="checkbox" value="${m.id}" ${perms.includes(m.id)?'checked':''}> ${m.icon} ${esc(m.label)}</label>`).join('')}</div>
+   <h4 class="mt">Reports allowed <span class="small muted">(when the Reports screen is ticked)</span></h4><div class="row" id="euReps">${Object.entries(REPORTS).map(([k,r])=>`<label class="chip"><input type="checkbox" value="${k}" ${reps.includes(k)?'checked':''}> ${esc(r.t)}</label>`).join('')}</div>
+   <h4 class="mt">What this user can do</h4><div class="row" id="euActs">${ACTIONS.map(([k,l])=>`<label class="chip"><input type="checkbox" value="${k}" ${acts.includes(k)?'checked':''}> ${l}</label>`).join('')}</div>
+   <p class="small muted mt">Adding new entries comes with each screen. Admin always has every right.</p>
    <div class="row mt"><button class="btn sm" id="euDef">Default permissions of role</button></div>`,
    [...(!n&&u.id!==ME.id?[{t:'Delete',bad:1,fn:()=>confirmBox('Delete this user? (The name will stay in old records.)',()=>{DB.users=DB.users.filter(x=>x.id!==u.id);log('Users','User deleted',u.username);save();render()})}]:[]),
     {t:'Save',pri:1,fn:()=>{const un=V('euU').toLowerCase().replace(/\s+/g,'');if(!un||!V('euN'))return toast('Enter name and username.',true);
-     if(n&&DB.users.some(x=>x.username.toLowerCase()===un))return toast('This username already exists.',true);if(n&&V('euR')!=='staff'&&V('euP').length<4)return toast('Password must be at least 4 characters.',true);
-     Object.assign(u,{name:V('euN'),role:V('euR'),phone:V('euPh'),active:V('euA')==='1',bookerId:V('euBk'),perms:$$('#euPerms input:checked').map(c=>c.value)});
+     if(n&&DB.users.some(x=>x.username.toLowerCase()===un))return toast('This username already exists.',true);if(n&&!NO_LOGIN.includes(V('euR'))&&V('euP').length<4)return toast('Password must be at least 4 characters.',true);
+     Object.assign(u,{name:V('euN'),role:V('euR'),phone:V('euPh'),active:V('euA')==='1',bookerId:V('euBk'),perms:$$('#euPerms input:checked').map(c=>c.value),acts:$$('#euActs input:checked').map(c=>c.value),reps:$$('#euReps input:checked').map(c=>c.value)});
      if(n){u.id=uid();u.username=un;u.mustChange=true;DB.users.push(u)}if(V('euP'))u.pass=hashPass(u.username,V('euP'));
      log('Users',n?'User added':'User edited',u.username);save();closeModal();render();toast('User saved.')}}]);
-  $('#euR').onchange=()=>{const d=ROLE_DEFAULTS[V('euR')]||[];$$('#euPerms input').forEach(c=>c.checked=d.includes(c.value))};
+  $('#euR').onchange=()=>{const d=ROLE_DEFAULTS[V('euR')]||[],a=ROLE_ACTS[V('euR')]||[];$$('#euPerms input').forEach(c=>c.checked=d.includes(c.value));$$('#euActs input').forEach(c=>c.checked=a.includes(c.value));const rr=ROLE_REPORTS[V('euR')]||Object.keys(REPORTS);$$('#euReps input').forEach(c=>c.checked=rr.includes(c.value))};
   $('#euDef').onclick=()=>$('#euR').onchange();
 }
 VIEWS.users=el=>{
   const list=DB.users.filter(u=>u.role!=='developer');
   el.innerHTML=`<div class="card"><h3>Users & access<span class="sp"></span><button class="btn sm pri" id="usNew">+ New user</button></h3>
-   ${table([{t:'Name'},{t:'Username'},{t:'Role'},{t:'Phone'},{t:'Status'},{t:'Screens',n:1},{t:''}],list.map(u=>[esc(u.name),esc(u.username),ROLES[u.role]||u.role,esc(u.phone||''),u.active===false?badge('Disabled','bad'):badge('Active','ok'),(u.perms||ROLE_DEFAULTS[u.role]||[]).length,`<button class="btn sm" data-ue="${u.id}">✏️</button>`]))}
-   <p class="note mt">"Staff (no login)" users are only for salary / advance; they cannot log in.</p></div>`;
+   ${table([{t:'Name'},{t:'Username'},{t:'Role'},{t:'Phone'},{t:'Status'},{t:'Screens',n:1},{t:'Rights'},{t:''}],list.map(u=>[esc(u.name),esc(u.username),ROLES[u.role]||u.role,esc(u.phone||''),u.active===false?badge('Disabled','bad'):badge('Active','ok'),(u.perms||ROLE_DEFAULTS[u.role]||[]).length,u.role==='admin'?'All':NO_LOGIN.includes(u.role)?'No login':esc(((Array.isArray(u.acts)?u.acts:ROLE_ACTS[u.role])||[]).map(k=>(ACTIONS.find(a=>a[0]===k)||['',k])[1].replace(/^\S+ /,'')).join(', ')||'Entries only'),`<button class="btn sm" data-ue="${u.id}">✏️</button>`]))}
+   <p class="note mt">"Supply man (no login)" and "Staff (no login)" cannot log in. Supply men are chosen on the invoice and picklist by name; staff are only for salary / advance.</p></div>`;
   $('#usNew').onclick=()=>userEditor(null);$$('[data-ue]').forEach(b=>b.onclick=()=>userEditor(byId('users',b.dataset.ue)));
 };
 
@@ -2067,15 +2481,19 @@ VIEWS.backup=el=>{
 /* =====================================================================
    USER MANUAL (role ke hisab se)
    ===================================================================== */
-const MANUALS={"admin": "# Admin User Manual \u2014 Distribution ERP\n\nThis manual is for the admin and other users (booker, KPO, supply man). It explains how to do the daily work in the system.\n\n---\n\n## 1. Login\n\n1. The developer will give you a username and password.\n2. On the login screen, enter the username and password and press **Sign in**.\n3. On the first login the system will ask you to set a new password. Do not share your password with anyone.\n4. To change the password later, click your name at the top right, then **Change my password**.\n5. When work is finished, use **Logout** from the same menu.\n6. Press the \ud83c\udf19 / \u2600\ufe0f button at the top to switch between **night** and **day** mode. To change the look, open your name menu and choose **\ud83c\udfa8 Theme & day / night**. Your theme is saved on your own device only.\n\n## 2. Using on mobile\n\n- On mobile the system works just like an app. There is a tab bar at the bottom (Dashboard, POS etc.) and pressing **More** opens the full menu.\n- Open the file / link in Chrome and choose **Add to Home screen** from the menu (\u22ee). It will then open from an icon like an app.\n- If a table is wider than the screen, scroll left / right with your finger. The first column (name) stays in place.\n\n## 3. First time setup (only once)\n\nWork in this order:\n\n1. **Payment accounts**: \"Cash in hand\" is already created. Create Bank, JazzCash, Easypaisa accounts and enter their opening balance.\n2. **Users & access**: create a user for every booker, KPO and supply man. For staff who do not need a login (salary only), set the role to **Staff (no login)**.\n3. **Products & stock**: create products one by one with **+ New product**, or add all at once with **Import** from Excel / PDF / image. Enter the opening stock here too.\n4. **Shops & routes**: create shops, select the route and booker of each shop, and enter any old credit in **Opening balance**. Import is also available.\n\n## 4. Dashboard\n\nThe dashboard shows sales today, recovery, total market credit, cash + bank balance, stock value, and this month's profit and expenses. Below are booker performance and low stock products.\n\nBookers and supply men get their own dashboard that shows only their own sales, shops and advance.\n\n## 5. Sales\n\n### Order booking / POS\n1. Select order date, delivery date, booker, supply man and **shop**. When a shop is selected, its previous balance and credit limit are shown.\n2. Select payment **Credit** or **Cash**.\n3. Type the name in the **Product** box and select from the list. Stock and rate are shown below.\n4. Enter cartons and pieces. For a discount, enter the type (% / Rs per piece / Rs total) and value.\n5. Press **+ Add item**. Add as many items as needed.\n6. Press **Save** or **Save & print**. The print comes as two copies on one A4 page: a **Customer copy** and an **Office copy**. Cut along the middle line.\n\nIf stock is short, the system will not add the item. If the credit limit is exceeded, the system asks (or blocks it, if the developer has set this rule).\n\n### Sales invoices\n- Find invoices by date, search and status.\n- \ud83d\udda8\ufe0f to print, \u270f\ufe0f to edit (the invoice opens in POS), \ud83d\uddd1\ufe0f to delete (admin only).\n- Tick several invoices and use **Selected print** to print them together.\n- Download the list with **Excel**.\n\n### Delivery dates\n- **Single invoice**: select the invoice, enter the new date and press Update.\n- **Bulk**: select order date and booker, tick the invoices in the list, enter the new date and apply. The new date can be at most as many days after the order date as the developer has set (usually 7).\n\n### Picklist / load sheet (booker wise)\n1. Select the delivery date (or order date).\n2. Leave Booker on **All bookers**. The screen shows a separate picklist for each booker: their products, cartons, loose pieces and amount. Below is the **total vehicle load**.\n3. To get only one booker, select that booker. You can also filter by supply man.\n4. **Save & print**: each booker gets a separate page (their products and their invoices / shops list), and the last page shows the full vehicle load and a booker wise summary. Each booker gets a separate picklist number.\n\n### Returns\n- **Item return**: enter shop, product, pieces, rate and reason. Minus the money from the shop balance or refund cash. If the goods are fine select \"Good \u2014 back to stock\", if damaged select \"Damaged / expiry \u2014 not to stock\".\n- **Credit stock return**: use this when a shop returns goods against its credit. The balance is reduced by the value of the goods.\n- **Full invoice cancel**: select the invoice and enter the reason. All goods go back to stock and the balance is corrected. The record is kept safe.\n\n### Company claims\nCreate and print a damage, expiry or short supply claim in the company's name. When the company pays, press **\u2705 Received** and enter the amount and account.\n\n## 6. Purchase & stock\n\n### Purchase entry\n1. Enter date, supplier and the supplier's invoice number.\n2. Enter the product name (for an existing product the details fill in automatically), packing, cartons, cost / carton, trade and retail price, then press **+ Add product**.\n3. If the supplier's bill is in Excel, PDF or an image, press **\ud83d\udce5 Items from Excel / PDF / image**. The system reads the items; check the columns and press Import.\n4. Enter how much payment was made now and from which account. The rest goes to the supplier's due.\n5. Press **Save purchase**. Stock increases automatically.\n\n### Purchase invoices\nPrint, view attachment (bill image), edit and delete. Deleting a purchase also deducts its stock.\n\n### Supplier dues\nTotal purchases, paid and due for each supplier. Record a payment to a supplier from the form at the top.\n\n### Products & stock\nLive stock (cartons + pieces), cost, trade, retail and value of each product. Red = out of stock, yellow = less than 1 carton. Excel and print are also here.\n\n## 7. Recovery\n\n### Supply man collection\nCash the supply man brings at delivery: select the supply man and invoice and enter the cash received. The rest automatically stays on the shop's credit.\n\n### Market recovery\n1. Select the shop and enter the amount due and the amount actually received. The short amount is calculated automatically.\n2. Choose how to handle the short: stays due on the shop, staff responsibility (goes to that staff's cash difference and is deducted from salary), or discount.\n3. Select the payment method and account and save.\n4. Recovery sent by a booker goes to **Pending**. The admin approves with \u2705 or rejects with \u2716. You can also tick several and use **Selected approve**.\n5. Only after approval does the money go to the account and the shop ledger.\n\n## 8. Shops & routes\n\n- Filter by search, route and booker.\n- **\ud83d\udcd2 Ledger**: the full account of a shop (bills, cash, recovery, returns) with running balance. Print, Excel, PDF.\n- The balance of a shop over its credit limit is shown in red.\n\n## 9. Accounts\n\n- **Expenses**: date, head (fuel, rent etc.), amount and account.\n- **Payment accounts**: balance of each account, new account, transfer from one account to another, and **Account book** (every transaction with running balance).\n- **Owner & investors**: investors and their profit share %, capital in / out, distributing a period's profit by share, paying profit and printing the investor statement.\n\n## 10. Staff\n\n- **Staff advance**: record an advance, loan, cash difference or other deduction and the month of salary it should be deducted from.\n- **Salary & attendance**:\n  1. **Salary setup**: monthly salary and paid leaves of each staff.\n  2. **Attendance**: select the month and mark P / A / L / H for each day.\n  3. **Generate salary**: the system applies attendance and deductions and calculates the net salary. Print the slip and save the record. Salary cannot be generated for a month whose attendance is not saved; mark attendance first.\n  4. **Records**: old salaries, print and Excel.\n\n## 11. Reports\n\nThe Reports screen has tabs at the top: Daily summary, Market credit (shop wise and booker wise), Sales, Product wise sales, Booker performance, Recovery, Stock, Discount, Tax, Expenses, Profit & loss, Brand wise profit, Returns and Activity log.\n\nSet the filter, press **Generate report**, then \ud83d\udda8\ufe0f Print, \ud83d\udcca Excel or \ud83d\udcc4 PDF.\n\n## 12. Backup & day end\n\n- All data is stored in this browser / device. So always take a **daily backup**: **Full backup download**. If no backup has been taken for more than a day, a yellow reminder appears on the dashboard.\n- The Backup screen shows how big the data is and when the last backup was taken.\n- At the end of the day do **Day end**. The day's summary is saved and a backup downloads automatically.\n- **After day end that day is closed.** No new entry, edit or delete can be made up to that date (invoice, purchase, recovery, expense, return etc.). This way nobody can change old accounts.\n- To correct a mistake, the admin presses **Reopen last day end** and enters a reason. This is recorded in the activity log. After correcting, do the day end again.\n- On a new computer or if data is damaged, use **Restore from backup** with the old file.\n- Always take a backup before clearing browser history / data.\n\n## 13. Common problems\n\n- **Item is not being added**: stock is short. Make a purchase entry first.\n- **\"Day end is done\" message appears**: you are entering on an old date. Select today's date, or ask the admin to reopen the day end.\n- **A long invoice prints small**: the system shrinks it to fit on a half page. For very long invoices, ask the developer to set the invoice paper to full A4.\n- **A screen is not visible**: your user does not have permission for that screen. Ask the admin.\n- **Excel / PDF button not working**: turn on the internet, then refresh the page.\n- **Something was deleted by mistake**: restore the last backup (work done after it must be entered again).\n- **Forgot password**: the admin can set a new password from \"Users & access\".\n", "developer": "# Developer Manual \u2014 Fatima-Tech Distribution ERP\n\nThis manual is only for the developer (Fatima-Tech). It explains how to prepare the system for a new client. No setting needs to be changed in the code; everything is done from the **Developer control** screen. This screen is never visible to the admin or any other user.\n\n---\n\n## 1. First login\n\n- Username: `developer`\n- Password: `fatima@123`\n- Admin default: username `admin`, password `admin123`\n\nOn the first login the system asks for a new password. Always change both the developer and admin passwords before giving the file to a client.\n\nAfter login, **Developer control** is at the very bottom of the sidebar. It has 9 tabs.\n\n## 2. Company & branding\n\n- **App name**: shown on the browser tab and mobile icon.\n- **Company name, tagline, phone, email, NTN, address**: printed on the sidebar, login screen and every print.\n- **Logos**: upload the distributor's own logo and the principal company's logo.\n- **Letterhead**: upload the client's letterhead as an image or PDF. If a PDF is given, its first page becomes the image automatically.\n- **Login background**: the picture behind the login screen.\n- **Colours**: choose the main colour (buttons) and the sidebar colour to match the client's branding.\n- **Currency and date format**.\n- **Login heading, sub-line, developer credit line**.\n\n- **Default theme** and **Default day / night**: the look every user gets until they pick their own. Themes: Normal (Classic, Mint Fresh), Professional (Corporate Navy, Ledger Green, Executive Gold) and Gaming (Neon Arena, Inferno, Toxic Lime). Each theme has its own fonts, colours and layout style, and a day and night version. The Classic theme uses the main / sidebar colours set here.\n\nPress **Save branding** after every change.\n\n## 3. Print formats\n\nThe system has 11 types of print: sales invoice, purchase invoice, picklist, shop ledger, recovery receipt, return note, company claim, salary slip, all reports, daily summary and investor statement.\n\nSet each one separately:\n\n- **Print title** (for example \"SALES INVOICE\", \"BILL\", \"CASH MEMO\"). Leave blank for no title.\n- **Paper**: A4 full page, **2 copies on A4 \u2014 top / bottom**, **2 copies on A4 \u2014 side by side**, A5, or thermal 80mm. The sales invoice default is \"2 copies on A4 \u2014 top / bottom\".\n- **Copy names**: on 2-copy paper a name is printed in the corner above each copy. Default `Customer copy, Office copy`. Change it if needed (for example `Shop copy, Record copy`).\n- **Margins (mm)**: top, right, bottom, left. These apply from the edge of each page (and of each half on 2-copy paper). If the printer cuts the edges, increase the margin.\n- **Orientation**: portrait or landscape.\n- **Letterhead**: none / as top header / full page background. In background mode set the blank space at top and bottom in mm so the text does not overlap the letterhead design.\n- Whether to show **logo, principal logo, company name / address**.\n- **Font size, copies, footer note, signature lines** (comma separated, for example `Booker, Supply Man, Customer`).\n\nOn 2-copy paper a long invoice shrinks automatically to fit on a half page. If it still does not fit, the system gives a warning; for such a client set the invoice paper to \"A4 (full page)\".\n\nCheck the format with **Sample print**, then **Save format**. To apply one format to all, use **Apply this format to all prints** (each print keeps its own title).\n\n## 4. Modules on / off\n\nUntick any module the client does not need (for example investors, salary, claims). A disabled module is hidden from every user and its data stays safe. Turning it on again brings everything back.\n\n## 5. Business rules\n\n- **Tax %** on invoice.\n- **Prefix** for invoice, purchase and claim numbers, and the **next invoice number** (if coming from an old system, start from there).\n- Maximum days the delivery date can be moved ahead.\n- Default credit limit for a new shop.\n- Allow selling more than stock, block orders at credit limit, booker sees only own shops, recovery applied after admin approval.\n- Expense heads and product categories (comma separated).\n\n## 6. Data import\n\nTo load the client's old data into the system quickly:\n\n1. Press the **Products**, **Shops** or purchase items button.\n2. Give an Excel (.xlsx / .xls), CSV, PDF or image (JPG / PNG) file.\n3. The system detects the header row and columns automatically. Check the column for each field and change it if needed.\n4. Check the preview below and press **Import**.\n\nNotes:\n- If a product already exists (same name or code) it is updated, not created again.\n- Importing from an image needs internet (OCR). A clear, straight image reads better. Always check the data after import.\n- Download a blank Excel format from **Blank format (template)** and give it to the client to fill in and return.\n\n## 7. Users & passwords\n\nHere the developer can see and create all users, including the admin. If someone forgets their password, set a new one here. The developer's own username and password are also changed here.\n\nThe developer account is not visible on the admin's \"Users & access\" screen and the admin cannot change it.\n\n**Reset password from the login screen**: press **Forgot / reset password** under the Sign in button. Enter the developer username and password once; then select any user (including your own developer account), and set a new username / password. If you forget the developer password, enter your **developer recovery key** in the password box instead. Keep the recovery key private; never give it to a client.\n\n## 8. Cloud sync (Firebase)\n\nIf the client needs the same data on more than one mobile / computer:\n\n1. Create a project at firebase.google.com and turn on **Realtime Database**.\n2. In Project settings add a Web app and copy its config (apiKey, authDomain, databaseURL, projectId\u2026).\n3. Paste the config here, enter a unique client name in \"Data name\", set Sync **On** and press **Save & connect**.\n4. On the other device: open the same file, log in as developer and make the same setting (or restore the first device's backup).\n\nKeep access secure in the database rules. When sync is off, each device keeps its own data.\n\n## 8a. Licence / invoice limit\n\n- By default the system allows **200 invoices**. On the next invoice, POS stops and shows a \"Contact developer to purchase\" message with your phone, WhatsApp and email.\n- Enter your contact details and message in the **Licence / invoice limit** tab and press **Save licence**. Use **Preview message** to see what the client will see.\n- When the client pays, set **Unlimited invoices** to **On** and save. The client can then create unlimited invoices.\n- You can also change the free limit number here.\n- Old invoices can always be viewed, printed and edited; only new invoices are stopped. Deleting invoices does not free up the limit.\n- **Clear all transactions** resets the invoice count to 0 (for use after testing). The licence setting is not copied in the settings file (format library).\n\n## 9. Data tools\n\n- **Format library (settings file)**: all settings (branding, print formats, rules, modules) download in one file. Upload this file for a new client to apply the format instantly. Data and cloud config are not included.\n- **Full backup / restore**.\n- **Clear activity log**.\n- **Clear all transactions**: after testing, before going live. Products, shops, users and settings stay. A backup downloads automatically before clearing.\n- **Factory reset**: everything is erased and the developer login returns to default.\n\n## 10. How to hand over to a new client\n\n1. Open a fresh file, log in as developer and change the password.\n2. Set branding, logos and letterhead.\n3. Set the format of each print and check with sample print.\n4. Set modules and business rules.\n5. Import products and shops.\n6. Change the admin password and give it to the admin. The admin will create the other users.\n7. Test, then **Clear all transactions**.\n8. Keep the settings file (format library) safe with you.\n9. Give the client the Admin manual and stress taking a daily backup.\n\n## 11. Running like a mobile app\n\n- Put the file on any web hosting (for example GitHub Pages, Netlify or the client's website) and open the link in mobile Chrome.\n- From the Chrome menu (\u22ee) choose **Add to Home screen**. It opens full screen from the icon like an app.\n- On mobile there is a tab bar at the bottom, an app bar at the top, and the full menu from \u2630. Forms are in one or two columns, buttons are large.\n\n## 12. Technical notes\n\n- All data is in the browser's **IndexedDB** (`fatimatech_erp` database), which has hundreds of MB of space. Old localStorage data moves to IndexedDB automatically on first open. Each device / browser has separate data unless cloud sync is on.\n- The system asks the browser to keep the data \"persistent\" so the browser does not erase it on its own. A daily backup is still necessary.\n- Stock, ledger and account calculations are built once and remembered, and rebuilt on every save, so screens open fast even with thousands of invoices.\n- After day end, all entries up to that date are locked. The lock does not apply to the developer login (to fix mistakes), but such work is recorded in the activity log.\n- Passwords are saved as hashes.\n- Stock, shop balance, account balance and supplier due are recalculated from the records every time and are not stored separately. So edit / delete never upsets the accounts.\n- Excel / PDF / OCR libraries load from the internet. The rest of the system also works offline.\n- Images (logo, letterhead) are reduced in size before saving. Browser storage is about 5 MB, so do not use very large images.\n"};
-function md(t){const L=String(t).split('\n');let h='',inL=false,inO=false;const close=()=>{if(inL){h+='</ul>';inL=false}if(inO){h+='</ol>';inO=false}};
+const MANUALS={"admin": "# Admin User Manual \u2014 Distribution ERP\n\nThis manual is for the admin and other users (KPO, booker, store manager). It explains how to do the daily work in the system.\n\n---\n\n## 1. Login\n\n1. The developer will give you a username and password.\n2. On the login screen, select your login type at the top (**Admin**, **Order Booker**, **Data Entry** for KPO, or **Store**), enter the username and password and press **Sign In To Dashboard**. The developer also signs in under **Admin**. Untick **Keep me signed in** on a shared computer.\n3. On the first login the system will ask you to set a new password. Do not share your password with anyone.\n4. To change the password later, click your name at the top right, then **Change my password**.\n5. When work is finished, use **Logout** from the same menu.\n6. Press the \ud83c\udf19 / \u2600\ufe0f button at the top to switch between **night** and **day** mode. To change the look, open your name menu and choose **\ud83c\udfa8 Theme & day / night**. Your theme is saved on your own device only.\n\n## 2. Using on mobile\n\n- On mobile the system works just like an app. There is a tab bar at the bottom (Dashboard, POS etc.) and pressing **More** opens the full menu.\n- Open the file / link in Chrome and choose **Add to Home screen** from the menu (\u22ee). It will then open from an icon like an app.\n- If a table is wider than the screen, scroll left / right with your finger. The first column (name) stays in place.\n\n## 3. First time setup (only once)\n\nWork in this order:\n\n1. **Payment accounts**: \"Cash in hand\" is already created. Create Bank, JazzCash, Easypaisa accounts and enter their opening balance.\n2. **Users & access**: create a user for every booker and KPO. Add every supply man with the role **Supply man (no login)**: they do not log in, their name is chosen on the invoice and the picklist. For other staff who do not need a login (salary only), set the role to **Staff (no login)**.\n3. **Products & stock**: create products one by one with **+ New product**, or add all at once with **Import** from Excel / PDF / image. Enter the opening stock here too.\n4. **Shops & routes**: create shops, select the route and booker of each shop, and enter any old credit in **Opening balance**. Import is also available.\n\n## 3a. Roles and rights\n\n| Role | Default screens | Default rights |\n|---|---|---|\n| Admin | Everything | Everything |\n| KPO (key punch operator) \u2014 optional | Dashboard, Order booking, Sales invoices, Delivery dates, Picklist, Returns, Supply man collection, Market recovery, Shops, Products (view), Expenses, all Reports, User manual | New entries and print only. Cannot edit old entries, delete or cancel. |\n| Order booker | Dashboard, Order booking, own Sales invoices, Market recovery, Shops, Reports (only Market credit of own shops), User manual | New entries only (no print) |\n| Store manager | Dashboard, Purchase entry, Purchase invoices, Products & stock, Picklist, Returns, Company claims, Reports (only Stock report), User manual | New entries only (no print, no Excel / PDF) |\n| Supply man (no login) | \u2014 | Only chosen by name on invoice and picklist |\n| Staff (no login) | \u2014 | Only for salary / advance |\n\nIn **Users & access**, open a user to tick extra screens, the **reports** they may open, or extra rights (**Edit old entries**, **Delete / cancel entries**, **Print**, **Excel / PDF download**). **Default permissions of role** puts back the defaults. By default only the admin and the KPO can print. KPO and store manager do not see profit or cash figures on the dashboard (the KPO can still open every report).\n\n## 4. Dashboard\n\nThe dashboard shows sales today, recovery, total market credit, cash + bank balance, stock value, and this month's profit and expenses. Below are booker performance and low stock products.\n\nBookers get their own dashboard that shows only their own sales, shops and advance. The store manager gets a stock and loading dashboard.\n\nEvery user sees the manual for their own role in **User manual**. The admin can open all of them (Admin, KPO, Order booker, Store manager) to train the staff.\n\n## 5. Sales\n\n### Order booking / POS\n1. Select order date, delivery date, booker, supply man and **shop**. When a shop is selected, its previous balance and credit limit are shown.\n2. Select payment **Credit** or **Cash**.\n3. Type the name in the **Product** box and select from the list. Stock and rate are shown below.\n4. Enter cartons and pieces. For a discount, enter the type (% / Rs per piece / Rs total) and value.\n5. Press **+ Add item**. Add as many items as needed.\n6. Press **Save** or **Save & print**. The print comes as two copies on one A4 page: a **Customer copy** and an **Office copy**. Cut along the middle line.\n\nIf stock is short, the system will not add the item. If the credit limit is exceeded, the system asks (or blocks it, if the developer has set this rule).\n\n### Sales invoices\n- Find invoices by date, search and status.\n- \ud83d\udda8\ufe0f to print, \u270f\ufe0f to edit (the invoice opens in POS), \ud83d\uddd1\ufe0f to delete (admin only).\n- Tick several invoices and use **Selected print** to print them together.\n- Download the list with **Excel**.\n\n### Delivery dates\n- **Single invoice**: select the invoice, enter the new date and press Update.\n- **Bulk**: select order date and booker, tick the invoices in the list, enter the new date and apply. The new date can be at most as many days after the order date as the developer has set (usually 7).\n\n### Picklist / load sheet (booker wise)\n1. Select the delivery date (or order date).\n2. Leave Booker on **All bookers**. The screen shows a separate picklist for each booker: their products, cartons, loose pieces and amount. Below is the **total vehicle load**.\n3. To get only one booker, select that booker. You can also filter by supply man.\n4. **Save & print**: each booker gets a separate page (their products and their invoices / shops list), and the last page shows the full vehicle load and a booker wise summary. Each booker gets a separate picklist number.\n\n### Returns\n- **Item return**: enter shop, product, pieces, rate and reason. Minus the money from the shop balance or refund cash. If the goods are fine select \"Good \u2014 back to stock\", if damaged select \"Damaged / expiry \u2014 not to stock\".\n- **Credit stock return**: use this when a shop returns goods against its credit. The balance is reduced by the value of the goods.\n- **Full invoice cancel**: select the invoice and enter the reason. All goods go back to stock and the balance is corrected. The record is kept safe.\n\n### Company claims\nCreate and print a damage, expiry or short supply claim in the company's name. When the company pays, press **\u2705 Received** and enter the amount and account.\n\n## 6. Purchase & stock\n\n### Purchase entry\n1. Enter date, supplier and the supplier's invoice number.\n2. Enter the product name (for an existing product the details fill in automatically), packing, cartons, cost / carton, trade and retail price, then press **+ Add product**.\n3. If the supplier's bill is in Excel, PDF or an image, press **\ud83d\udce5 Items from Excel / PDF / image**. The system reads the items; check the columns and press Import.\n4. Enter how much payment was made now and from which account. The rest goes to the supplier's due.\n5. Press **Save purchase**. Stock increases automatically.\n\n### Purchase invoices\nPrint, view attachment (bill image), edit and delete. Deleting a purchase also deducts its stock.\n\n### Supplier dues\nTotal purchases, paid and due for each supplier. Record a payment to a supplier from the form at the top.\n\n### Products & stock\nLive stock (cartons + pieces), cost, trade, retail and value of each product. Red = out of stock, yellow = less than 1 carton. Excel and print are also here.\n\n**Stock in three parts:** **In godown** = goods physically in the godown (it goes down only when the picklist is saved). **Booked (not loaded)** = on invoices that are not on a picklist yet. **Available to book** = in godown \u2212 booked. When one booker books the last 10 pieces, every other booker sees 0 available straight away.\n\n## 7. Recovery\n\n### Supply man collection\nCash the supply man brings at delivery (entered by the admin or KPO): select the supply man and invoice and enter the cash received. The rest automatically stays on the shop's credit.\n\n### Market recovery\n1. Select the shop and enter the amount due and the amount actually received. The short amount is calculated automatically.\n2. Choose how to handle the short: stays due on the shop, staff responsibility (goes to that staff's cash difference and is deducted from salary), or discount.\n3. Select the payment method and account and save.\n4. Recovery sent by a booker goes to **Pending**. The admin approves with \u2705 or rejects with \u2716. You can also tick several and use **Selected approve**.\n5. Only after approval does the money go to the account and the shop ledger.\n\n## 8. Shops & routes\n\n- Filter by search, route and booker.\n- **\ud83d\udcd2 Ledger**: the full account of a shop (bills, cash, recovery, returns) with running balance. Print, Excel, PDF.\n- The balance of a shop over its credit limit is shown in red.\n\n## 9. Accounts\n\n- **Expenses**: date, head (fuel, rent etc.), amount and account.\n- **Payment accounts**: balance of each account, new account, transfer from one account to another, and **Account book** (every transaction with running balance).\n- **Owner & investors**: investors and their profit share %, capital in / out, distributing a period's profit by share, paying profit and printing the investor statement.\n\n## 10. Staff\n\n- **Staff advance**: record an advance, loan, cash difference or other deduction and the month of salary it should be deducted from.\n- **Salary & attendance**:\n  1. **Salary setup**: monthly salary and paid leaves of each staff.\n  2. **Attendance**: select the month and mark P / A / L / H for each day.\n  3. **Generate salary**: the system applies attendance and deductions and calculates the net salary. Print the slip and save the record. Salary cannot be generated for a month whose attendance is not saved; mark attendance first.\n  4. **Records**: old salaries, print and Excel.\n\n## 11. Reports\n\nPress **Reports** in the sidebar: the list of all reports opens right under it (on a phone, use the **Report** box at the top of the screen). Reports: Daily summary, **Business position & statement**, Market credit (shop wise and booker wise), Sales, Product wise sales, Booker performance, Recovery, Stock, Discount, Tax, Expenses, Profit & loss, Brand wise profit, Returns and Activity log.\n\nSet the filter, press **Generate report**, then \ud83d\udda8\ufe0f Print, \ud83d\udcca Excel or \ud83d\udcc4 PDF.\n\n**Business position & statement** shows, for the dates you choose: net profit, gross profit and discount given in the period, and as on the last date: cash in hand, bank / wallets, closing stock at cost, market credit (what shops owe), payable to suppliers, the money in the business cycle (cash + bank + stock + market credit \u2212 payable) and the capital invested by owners / investors. Below that is the **day-wise statement**: for every day, sales, recovery, returns, purchase, expenses, cash in, cash out, and the cash + bank balance and market credit at the end of the day, starting from the opening balance.\n\n## 12. Backup & day end\n\n- All data is stored in this browser / device. So always take a **daily backup**: **Full backup download**. If no backup has been taken for more than a day, a yellow reminder appears on the dashboard.\n- The Backup screen shows how big the data is and when the last backup was taken.\n- At the end of the day do **Day end**. The day's summary is saved and a backup downloads automatically.\n- **After day end that day is closed.** No new entry, edit or delete can be made up to that date (invoice, purchase, recovery, expense, return etc.). This way nobody can change old accounts.\n- To correct a mistake, the admin presses **Reopen last day end** and enters a reason. This is recorded in the activity log. After correcting, do the day end again.\n- On a new computer or if data is damaged, use **Restore from backup** with the old file.\n- Always take a backup before clearing browser history / data.\n\n## 13. Common problems\n\n- **Item is not being added**: stock is short. Make a purchase entry first.\n- **\"Day end is done\" message appears**: you are entering on an old date. Select today's date, or ask the admin to reopen the day end.\n- **A long invoice prints small**: the system shrinks it to fit on a half page. For very long invoices, ask the developer to set the invoice paper to full A4.\n- **A screen is not visible**: your user does not have permission for that screen. Ask the admin.\n- **Excel / PDF button not working**: turn on the internet, then refresh the page.\n- **Something was deleted by mistake**: restore the last backup (work done after it must be entered again).\n- **Forgot password**: the admin can set a new password from \"Users & access\".\n\n## Help assistant\n\nPress the round \ud83e\udd16 button at the bottom right on any screen. Ask in English or Roman Urdu, for example \"invoice kaise banayen\" or \"password bhool gaya\". It answers from this manual, has a button to open the right screen, and can tell you live things like today's sales, a product's stock or a shop's balance, within your own permissions. It works without internet.\n", "developer": "# Developer Manual \u2014 Fatima-Tech Distribution ERP\n\nThis manual is only for the developer (Fatima-Tech). It explains how to prepare the system for a new client. No setting needs to be changed in the code; everything is done from the **Developer control** screen. This screen is never visible to the admin or any other user.\n\n---\n\n## 1. First login\n\n- Username: `developer`\n- Password: `fatima@123`\n- Admin default: username `admin`, password `admin123`\n\nOn the first login the system asks for a new password. Always change both the developer and admin passwords before giving the file to a client.\n\nAfter login, **Developer control** is at the very bottom of the sidebar. It has 9 tabs.\n\n## 2. Company & branding\n\n- **App name**: shown on the browser tab and mobile icon.\n- **Company name, tagline, phone, email, NTN, address**: printed on the sidebar, login screen and every print.\n- **Logos**: upload the distributor's own logo and the principal company's logo.\n- **Letterhead**: upload the client's letterhead as an image or PDF. If a PDF is given, its first page becomes the image automatically.\n- **Login background**: the picture behind the login screen.\n- **Colours**: choose the main colour (buttons) and the sidebar colour to match the client's branding.\n- **Currency and date format**.\n- **Login heading, sub-line, developer credit line**.\n\n- **Default theme** and **Default day / night**: the look every user gets until they pick their own. Themes: Normal (Classic, Mint Fresh), Professional (Corporate Navy, Ledger Green, Executive Gold) and Gaming (Neon Arena, Inferno, Toxic Lime). Each theme has its own fonts, colours and layout style, and a day and night version. The Classic theme uses the main / sidebar colours set here.\n\nPress **Save branding** after every change.\n\n## 3. Print formats\n\nThe system has 11 types of print: sales invoice, purchase invoice, picklist, shop ledger, recovery receipt, return note, company claim, salary slip, all reports, daily summary and investor statement.\n\nSet each one separately:\n\n- **Print title** (for example \"SALES INVOICE\", \"BILL\", \"CASH MEMO\"). Leave blank for no title.\n- **Paper**: A4 full page, **2 copies on A4 \u2014 top / bottom**, **2 copies on A4 \u2014 side by side**, A5, or thermal 80mm. The sales invoice default is \"2 copies on A4 \u2014 top / bottom\".\n- **Copy names**: on 2-copy paper a name is printed in the corner above each copy. Default `Customer copy, Office copy`. Change it if needed (for example `Shop copy, Record copy`).\n- **Margins (mm)**: top, right, bottom, left. These apply from the edge of each page (and of each half on 2-copy paper). If the printer cuts the edges, increase the margin.\n- **Orientation**: portrait or landscape.\n- **Letterhead**: none / as top header / full page background. In background mode set the blank space at top and bottom in mm so the text does not overlap the letterhead design.\n- Whether to show **logo, principal logo, company name / address**.\n- **Font size, copies, footer note, signature lines** (comma separated, for example `Booker, Supply Man, Customer`).\n\nOn 2-copy paper a long invoice shrinks automatically to fit on a half page. If it still does not fit, the system gives a warning; for such a client set the invoice paper to \"A4 (full page)\".\n\nCheck the format with **Sample print**, then **Save format**. To apply one format to all, use **Apply this format to all prints** (each print keeps its own title).\n\n## 4. Modules on / off\n\nUntick any module the client does not need (for example investors, salary, claims). A disabled module is hidden from every user and its data stays safe. Turning it on again brings everything back.\n\n## 5. Business rules\n\n- **Tax %** on invoice.\n- **Prefix** for invoice, purchase and claim numbers, and the **next invoice number** (if coming from an old system, start from there).\n- Maximum days the delivery date can be moved ahead.\n- Default credit limit for a new shop.\n- Allow selling more than stock, block orders at credit limit, booker sees only own shops, recovery applied after admin approval.\n- Expense heads and product categories (comma separated).\n\n## 6. Data import\n\nTo load the client's old data into the system quickly:\n\n1. Press the **Products**, **Shops** or purchase items button.\n2. Give an Excel (.xlsx / .xls), CSV, PDF or image (JPG / PNG) file.\n3. The system detects the header row and columns automatically. Check the column for each field and change it if needed.\n4. Check the preview below and press **Import**.\n\nNotes:\n- If a product already exists (same name or code) it is updated, not created again.\n- Importing from an image needs internet (OCR). A clear, straight image reads better. Always check the data after import.\n- Download a blank Excel format from **Blank format (template)** and give it to the client to fill in and return.\n\n## 7. Users & passwords\n\nHere the developer can see and create all users, including the admin. If someone forgets their password, set a new one here. The developer's own username and password are also changed here.\n\nThe developer account is not visible on the admin's \"Users & access\" screen and the admin cannot change it.\n\n**Important:** keep the developer password safe. If you forget it, there is no reset button on the login screen; only a backup taken before the change, or another developer account, can get you back in.\n\n## 8. Cloud sync (Firebase)\n\nIf the client needs the same data on more than one mobile / computer:\n\n1. Create a project at firebase.google.com and turn on **Realtime Database**.\n2. In Project settings add a Web app and copy its config (apiKey, authDomain, databaseURL, projectId\u2026).\n3. Paste the config here, enter a unique client name in \"Data name\", set Sync **On** and press **Save & connect**.\n4. On the other device: open the same file, log in as developer and make the same setting (or restore the first device's backup).\n\nKeep access secure in the database rules. When sync is off, each device keeps its own data.\n\n## 8a. Licence / invoice limit\n\n- By default the system allows **200 invoices**. On the next invoice, POS stops and shows a \"Contact developer to purchase\" message with your phone, WhatsApp and email.\n- Enter your contact details and message in the **Licence / invoice limit** tab and press **Save licence**. Use **Preview message** to see what the client will see.\n- When the client pays, set **Unlimited invoices** to **On** and save. The client can then create unlimited invoices.\n- You can also change the free limit number here.\n- Old invoices can always be viewed, printed and edited; only new invoices are stopped. Deleting invoices does not free up the limit.\n- **Clear all transactions** resets the invoice count to 0 (for use after testing). The licence setting is not copied in the settings file (format library).\n\n## 9. Data tools\n\n- **Format library (settings file)**: all settings (branding, print formats, rules, modules) download in one file. Upload this file for a new client to apply the format instantly. Data and cloud config are not included.\n- **Full backup / restore**.\n- **Clear activity log**.\n- **Clear all transactions**: after testing, before going live. Products, shops, users and settings stay. A backup downloads automatically before clearing.\n- **Factory reset**: everything is erased and the developer login returns to default.\n\n## 10. How to hand over to a new client\n\n1. Open a fresh file, log in as developer and change the password.\n2. Set branding, logos and letterhead.\n3. Set the format of each print and check with sample print.\n4. Set modules and business rules.\n5. Import products and shops.\n6. Change the admin password and give it to the admin. The admin will create the other users.\n7. Test, then **Clear all transactions**.\n8. Keep the settings file (format library) safe with you.\n9. Give the client the Admin manual and stress taking a daily backup.\n\n## 11. Running like a mobile app\n\n- Put the file on any web hosting (for example GitHub Pages, Netlify or the client's website) and open the link in mobile Chrome.\n- From the Chrome menu (\u22ee) choose **Add to Home screen**. It opens full screen from the icon like an app.\n- On mobile there is a tab bar at the bottom, an app bar at the top, and the full menu from \u2630. Forms are in one or two columns, buttons are large.\n\n## 12. Technical notes\n\n- All data is in the browser's **IndexedDB** (`fatimatech_erp` database), which has hundreds of MB of space. Old localStorage data moves to IndexedDB automatically on first open. Each device / browser has separate data unless cloud sync is on.\n- The system asks the browser to keep the data \"persistent\" so the browser does not erase it on its own. A daily backup is still necessary.\n- Stock, ledger and account calculations are built once and remembered, and rebuilt on every save, so screens open fast even with thousands of invoices.\n- After day end, all entries up to that date are locked. The lock does not apply to the developer login (to fix mistakes), but such work is recorded in the activity log.\n- Passwords are saved as hashes.\n- Stock, shop balance, account balance and supplier due are recalculated from the records every time and are not stored separately. So edit / delete never upsets the accounts.\n- Excel / PDF / OCR libraries load from the internet. The rest of the system also works offline.\n- Images (logo, letterhead) are reduced in size before saving. Browser storage is about 5 MB, so do not use very large images.\n", "booker": "# Order Booker Manual\n\nThis manual is for the order booker. It shows how to book orders, see your shops and send recovery.\n\n---\n\n## 1. Login\n\n1. The admin gives you a username and password.\n2. On the login screen select **Order Booker** at the top, enter them and press **Sign In To Dashboard**. Untick **Keep me signed in** on a shared phone or computer.\n3. On the first login, set a new password. Do not tell it to anyone.\n4. To change it later, press your name at the top right, then **Change my password**.\n5. Press **Logout** from the same menu when you finish.\n\n## 2. Your dashboard\n\nYour dashboard shows only your own work:\n- **Sales today** and **Sales this month** of your own invoices.\n- **My shops** and the **Market credit** (total due) of your shops.\n- **Pending recovery approvals**: recoveries you sent that the admin has not approved yet.\n- **My advance / loan** taken from the company.\n- **Shops with credit due**: your shops that still owe money, biggest first.\n- **My invoices today**.\n\n## 3. Book an order (Order booking / POS)\n\n1. Select order date, delivery date and the **shop**. The shop's old balance and credit limit appear below it.\n2. Select payment: **Credit** or **Cash**.\n3. Type the product name or code in **Product** and pick it from the list. Below it you see **Available to book** (stock left after everyone's orders), the stock **in godown** and the rate.\n4. Enter **Cartons** and / or **Pieces**. For a discount, choose the type (% / Rs per piece / Rs total) and enter the value.\n5. Press **+ Add item**. Repeat for every product.\n6. Check the total and press **Save**.\n\nIf stock is short, the item is not added. If the shop goes over its credit limit, the system warns you (or stops the order if the admin has set that rule).\n\n## 4. Your invoices (Sales invoices)\n\nYou see only your own invoices. Search by date, shop or invoice number. The status shows **Paid**, **Due** or **Cancelled**.\n\n## 5. Market recovery\n\n1. Select the **shop**. The amount due fills in automatically; you can change it.\n2. Enter the amount **actually received**. Any short amount is worked out for you.\n3. Choose the payment method (Cash, bank, Easypaisa, JazzCash, cheque) and add a note if needed.\n4. Press **Send for approval**. The admin approves it, then it reaches the shop's account.\n\n## 6. Shops & routes\n\n- See your shops with route, phone and balance. A red balance means the shop is over its credit limit.\n- **\ud83d\udcd2 Ledger** opens the shop's full account: the **Bills ledger** (every bill and its items) and the **Payment statement** (every payment and which bill it went to).\n- **+ New shop** adds a shop. Credit limit and opening balance are set by the admin.\n\n## 7. Market credit report\n\nPress **Reports** in the sidebar, then **Market credit (shop wise)**. It shows only **your own shops** with the amount each one owes, biggest first. Filter by route, or untick to see shops with no credit too. Click a shop to open its bills ledger and payment statement.\n\n## 8. Day / night and theme\n\nPress \ud83c\udf19 / \u2600\ufe0f at the top for night or day mode. To change the look, open your name menu and choose **\ud83c\udfa8 Theme & day / night**.\n\n## 9. Common problems\n\n- **Item is not added**: stock is short. Tell the admin or store manager.\n- **\"Day end is done\" message**: you chose an old date. Choose today's date.\n- **A screen or button is missing**: you do not have that permission. Ask the admin.\n- **Forgot password**: ask the admin to set a new one.\n\n## Help assistant\n\nPress the round \ud83e\udd16 button at the bottom right on any screen. Ask in English or Roman Urdu, for example \"invoice kaise banayen\" or \"password bhool gaya\". It answers from this manual, has a button to open the right screen, and can tell you live things like today's sales, a product's stock or a shop's balance, within your own permissions. It works without internet.\n", "kpo": "# KPO Manual (Key Punch Operator)\n\nThis manual is for the KPO who enters the daily work into the system: orders, delivery dates, picklists, supply man cash, recoveries, returns and expenses, and who prints invoices and reports.\n\n---\n\n## 1. Login\n\n1. The admin gives you a username and password.\n2. On the login screen select **Data Entry** at the top, enter them and press **Sign In To Dashboard**. On the first login, set a new password. Untick **Keep me signed in** on a shared computer.\n3. Change your password later from your name menu (top right) \u2192 **Change my password**.\n4. Press **Logout** from the same menu when you finish.\n\n## 2. What you can and cannot do\n\n- You can **add new entries** on every screen you can open, and you can **print**.\n- By default you **cannot edit old entries**, **delete** or **cancel invoices**. Those buttons do not appear. If you need them, ask the admin to give you that right.\n- The dashboard shows the whole company's work for the day (profit and cash figures are for the admin only).\n\n## 3. Order booking / POS\n\n1. Select order date, delivery date, **booker**, **supply man** and **shop**.\n2. Select payment **Credit** or **Cash** (for cash choose the cash account).\n3. Add products: name, cartons / pieces, discount if any, then **+ Add item**. Below the product you see **Available to book**, the stock **in godown** and what is booked but not loaded yet. Godown stock goes down only when the picklist is saved.\n4. Press **Save** or **\ud83d\udda8\ufe0f Save & print**. The invoice prints as two copies on one A4 page (Customer copy and Office copy).\n\n## 4. Sales invoices\n\n- Find invoices by date, shop, booker or invoice number.\n- \ud83d\udda8\ufe0f prints one invoice. Tick several and press **Selected print** to print them together.\n\n## 5. Delivery dates\n\n- **Single invoice**: select the invoice, enter the new delivery date, press **Update**.\n- **Bulk**: select the order date and booker, tick the invoices, enter the new date and press **Apply to selected**.\n\n## 6. Picklist / load sheet\n\n1. Select **Delivery date** (or order date) and the date.\n2. Leave **All bookers** to see a separate picklist for each booker and the total vehicle load at the end. Or choose one booker / supply man.\n3. Press **\ud83d\udcbe Save & print**. Each booker gets a page and a picklist number; the last page is the total vehicle load.\n\n## 7. Supply man collection\n\nWhen a supply man brings cash from delivery: select the **supply man** and the **invoice**, enter **Cash received** and press **Save collection**. The rest stays on the shop's credit.\n\n## 8. Market recovery\n\nSelect the collector and shop, enter the amount due and the amount received, choose how to handle any short amount, the method and the account, then save. Recoveries need the admin's approval before they reach the accounts.\n\n## 9. Returns and expenses\n\n- **Returns \u2192 Item return**: shop, product, pieces, rate and reason. Choose whether the goods go back to stock.\n- **Returns \u2192 Credit stock return**: when a shop returns goods against its credit.\n- **Expenses**: date, head (fuel, rent\u2026), amount and account.\n\n## 10. Reports\n\nPress **Reports** in the sidebar and pick a report from the list under it (on a phone, use the **Report** box at the top): Daily summary, Business position & statement, Market credit, Sales, Product wise sales, Booker performance, Recovery, Stock, Discount, Tax, Expenses, Profit & loss, Brand wise profit, Returns, Activity log. Set the filter, press **Generate report**, then **\ud83d\udda8\ufe0f Print**.\n\nIn **Market credit (shop wise)**, click a shop to open its bills ledger and payment statement.\n\n## 11. Common problems\n\n- **Item is not added**: stock is short.\n- **\"Day end is done\"**: you are entering on a closed date. Use today's date or ask the admin.\n- **Edit or delete button missing**: you do not have that right. Ask the admin.\n- **Excel / PDF button missing**: ask the admin for the download right.\n\n## Help assistant\n\nPress the round \ud83e\udd16 button at the bottom right on any screen. Ask in English or Roman Urdu, for example \"invoice kaise banayen\" or \"password bhool gaya\". It answers from this manual, has a button to open the right screen, and can tell you live things like today's sales, a product's stock or a shop's balance, within your own permissions. It works without internet.\n", "storemanager": "# Store Manager Manual\n\nThis manual is for the store (godown) manager. It covers receiving stock, keeping stock correct, loading the vehicle, returns and company claims.\n\n---\n\n## 1. Login\n\n1. The admin gives you a username and password.\n2. On the login screen select **Store** at the top, enter them and press **Sign In To Dashboard**. On the first login, set a new password. Untick **Keep me signed in** on a shared computer.\n3. Change it later from your name menu \u2192 **Change my password**. Press **Logout** when you finish.\n\n## 2. Your dashboard\n\n- **Cartons to load today**: total cartons for today's deliveries.\n- **Deliveries today**, **Products**, **Out of stock**, **Low stock** (under 1 carton).\n- **Purchases received today** and **Pending company claims**.\n- **Today's vehicle load**: every product and how many cartons / pieces to load.\n- **Out of stock / low stock** list.\n\n## 3. Purchase entry (stock received)\n\n1. Enter the invoice date, **supplier** and the supplier's invoice number.\n2. For each product: name (an existing product fills its details), brand, carton packing, cartons, loose pieces, cost per carton, trade and retail price. Press **+ Add product**.\n3. If the supplier's bill is in Excel, PDF or a photo, press **\ud83d\udce5 Items from Excel / PDF / image** and check the columns before importing.\n4. Attach a photo of the bill if you have one.\n5. Press **\ud83d\udcbe Save purchase**. Stock goes up automatically.\n\n## 4. Products & stock\n\nLive stock of every product in cartons and pieces. Red = out of stock, yellow = less than one carton. Search by name, brand or code.\n\n**Stock in three parts:** **In godown** = goods physically in the godown (it goes down only when the picklist is saved). **Booked (not loaded)** = on invoices that are not on a picklist yet. **Available to book** = in godown \u2212 booked. When one booker books the last 10 pieces, every other booker sees 0 available straight away.\n\n## 5. Picklist / load sheet\n\n1. Select **Delivery date** and the date.\n2. Each booker's picklist shows the products and quantity to load; the end shows the **total vehicle load**.\n3. Press **\ud83d\udcbe Save picklist** to give it a number.\n\n## 6. Returns\n\n- **Item return**: shop, product, pieces, rate and reason. Choose **Good \u2014 back to stock** or **Damaged / expiry \u2014 not to stock**.\n- **Credit stock return**: goods a shop returns against its credit.\n\n## 7. Company claims\n\nFor damage, expiry, short supply or leakage: date, company, product, claim type, pieces and cost rate. Choose whether to deduct it from stock, then **Save claim**. The admin marks it received when the company pays.\n\n## 8. Stock report\n\nPress **Reports** in the sidebar, then **Stock report**. It shows every product's stock in cartons and pieces, cost per piece, trade price and stock value. Filter by brand.\n\n## 9. What you cannot do by default\n\nYou cannot print, download Excel / PDF, edit old entries or delete. If you need any of these, ask the admin.\n\n## 10. Common problems\n\n- **Stock looks wrong**: check that every purchase and return was entered, and that damaged returns were marked \"not to stock\".\n- **\"Day end is done\"**: you are entering on a closed date.\n- **A screen or button is missing**: ask the admin for the permission.\n\n## Help assistant\n\nPress the round \ud83e\udd16 button at the bottom right on any screen. Ask in English or Roman Urdu, for example \"invoice kaise banayen\" or \"password bhool gaya\". It answers from this manual, has a button to open the right screen, and can tell you live things like today's sales, a product's stock or a shop's balance, within your own permissions. It works without internet.\n"};
+function md(t){const L=String(t).split('\n');let h='',inL=false,inO=false,inT=0;const close=()=>{if(inL){h+='</ul>';inL=false}if(inO){h+='</ol>';inO=false}if(inT){h+='</tbody></table></div>';inT=0}};
   const il=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>');
-  L.forEach(l=>{let m;if(m=l.match(/^(#{1,3}) (.*)/)){close();h+=`<h${m[1].length}>${il(m[2])}</h${m[1].length}>`}else if(m=l.match(/^\s*[-*] (.*)/)){if(!inL){close();h+='<ul>';inL=true}h+=`<li>${il(m[1])}</li>`}else if(m=l.match(/^\s*\d+\. (.*)/)){if(!inO){close();h+='<ol>';inO=true}h+=`<li>${il(m[1])}</li>`}else if(l.trim()==='---'){close();h+='<hr>'}else if(l.trim()){close();h+=`<p>${il(l)}</p>`}else close()});close();return h}
+  const cells=l=>l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+  L.forEach(l=>{let m;if(/^\s*\|.*\|\s*$/.test(l)){if(/^\s*\|[\s:|-]+\|\s*$/.test(l))return;if(!inT){close();h+='<div class="tbl"><table><thead><tr>'+cells(l).map(c=>`<th>${il(c)}</th>`).join('')+'</tr></thead><tbody>';inT=1;return}h+='<tr>'+cells(l).map(c=>`<td>${il(c)}</td>`).join('')+'</tr>';return}
+    if(m=l.match(/^(#{1,3}) (.*)/)){close();h+=`<h${m[1].length}>${il(m[2])}</h${m[1].length}>`}else if(m=l.match(/^\s*[-*] (.*)/)){if(!inL){close();h+='<ul>';inL=true}h+=`<li>${il(m[1])}</li>`}else if(m=l.match(/^\s*\d+\. (.*)/)){if(!inO){close();h+='<ol>';inO=true}h+=`<li>${il(m[1])}</li>`}else if(l.trim()==='---'){close();h+='<hr>'}else if(l.trim()){close();h+=`<p>${il(l)}</p>`}else close()});close();return h}
 VIEWS.help=el=>{
-  const tabs=isDev()?[['admin','Admin manual'],['developer','Developer manual']]:[['admin','User manual']];
-  el.innerHTML=`<div class="tabs">${tabs.map((t,i)=>`<button data-mn="${t[0]}" class="${i?'':'on'}">${t[1]}</button>`).join('')}<button id="mnPr">🖨️ Print</button></div><div class="card manual" id="mnO"></div>`;
-  let cur='admin';const show=k=>{cur=k;$$('[data-mn]').forEach(b=>b.classList.toggle('on',b.dataset.mn===k));$('#mnO').innerHTML=md(MANUALS[k])};
-  $$('[data-mn]').forEach(b=>b.onclick=()=>show(b.dataset.mn));show('admin');
+  const ROLE_MAN={admin:'Admin manual',kpo:'KPO manual',booker:'Order booker manual',storemanager:'Store manager manual'};
+  const tabs=isDev()?[...Object.entries(ROLE_MAN),['developer','Developer manual']]:ME.role==='admin'?Object.entries(ROLE_MAN):[[MANUALS[ME.role]?ME.role:'admin',ROLE_MAN[ME.role]||'User manual']];
+  el.innerHTML=`<div class="tabs">${tabs.map((t,i)=>`<button data-mn="${t[0]}" class="${i?'':'on'}">${t[1]}</button>`).join('')}<button id="mnPr">🖨️ Print</button></div><div class="note" style="margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">🤖 <span>Have a question? Ask the <b>help assistant</b> in Roman Urdu or English.</span><button class="btn sm pri" id="mnAi">Ask the assistant</button></div><div class="card manual" id="mnO"></div>`;
+  $('#mnAi').onclick=()=>aiToggle(true);
+  let cur=tabs[0][0];const show=k=>{cur=k;$$('[data-mn]').forEach(b=>b.classList.toggle('on',b.dataset.mn===k));$('#mnO').innerHTML=md(MANUALS[k])};
+  $$('[data-mn]').forEach(b=>b.onclick=()=>show(b.dataset.mn));show(cur);
   $('#mnPr').onclick=()=>printDoc('report',`<div style="line-height:1.55">${md(MANUALS[cur])}</div>`,{title:''});
 };
 
@@ -2174,10 +2592,14 @@ VIEWS.devpanel=el=>{if(!isDev()){el.innerHTML='';return}
    ===================================================================== */
 (async function boot(){
   await loadDB();applyBranding();
-  $('#loginBtn').onclick=doLogin;$('#loginReset').onclick=resetPasswordDialog;$('#lp').onkeydown=e=>{if(e.key==='Enter')doLogin()};$('#lu').onkeydown=e=>{if(e.key==='Enter')$('#lp').focus()};
-  $('#lpToggle').onclick=()=>{const p=$('#lp');p.type=p.type==='password'?'text':'password';$('#lpToggle').textContent=p.type==='password'?'Show':'Hide'};
+  $('#loginBtn').onclick=doLogin;$('#lp').onkeydown=e=>{if(e.key==='Enter')doLogin()};$('#lu').onkeydown=e=>{if(e.key==='Enter')$('#lp').focus()};
+  $('#lpToggle').onclick=()=>{const p=$('#lp');p.type=p.type==='password'?'text':'password';const sh=p.type==='text';$('#lpToggle').innerHTML=sh?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';$('#lpToggle').setAttribute('aria-label',sh?'Hide password':'Show password')};
+  $$('#login [data-lrole]').forEach(b=>b.onclick=()=>{$$('#login [data-lrole]').forEach(x=>x.classList.toggle('on',x===b));lsSet('ft_login_role',b.dataset.lrole);$('#loginErr').textContent='';$('#lu').focus()});
+  (()=>{const r=lsGet('ft_login_role');const b=r&&$('#login [data-lrole="'+r+'"]');if(b)b.click()})();
+  $('#lgRemember').checked=lsGet('ft_remember')!=='0';
+  $('#aiFab').onclick=()=>aiToggle();$('#aiClose').onclick=()=>aiToggle(false);$('#aiForm').onsubmit=e=>{e.preventDefault();const v=$('#aiIn').value;$('#aiIn').value='';aiAsk(v)};
   $('#mClose').onclick=closeModal;$('#modalBg').onclick=e=>{if(e.target.id==='modalBg')closeModal()};
-  const sid=localStorage.getItem(SESSION_KEY);const u=sid&&DB.users.find(x=>x.id===sid&&x.active!==false);
+  const sid=localStorage.getItem(SESSION_KEY)||sessionStorage.getItem(SESSION_KEY);const u=sid&&DB.users.find(x=>x.id===sid&&x.active!==false&&!NO_LOGIN.includes(x.role));
   if(u){ME=u;startApp()}else $('#lu').focus();
   Cloud.init();
   if(BC)BC.onmessage=async e=>{if(!e.data||N(e.data.updated)<=N(DB.meta.updated))return;const raw=await IDB.get(LS_KEY)||localStorage.getItem(LS_KEY);if(!raw)return;DB=normalize(JSON.parse(raw));clearCache();if(ME){ME=DB.users.find(x=>x.id===ME.id)||ME;applyBranding();render()}};
