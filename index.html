@@ -925,6 +925,8 @@ function normalize(d){
   if(String(out.settings.accent).toLowerCase()==='#0e7c6b'&&String(out.settings.sideColor).toLowerCase()==='#16323a'){out.settings.accent='#3949ab';out.settings.sideColor='#1a1d3a'}
   out.meta.invMade=Math.max(N(out.meta.invMade),out.invoices.length);
   if(N(out.meta.rolesV)<3){out.users.forEach(u=>{if((u.role==='booker'||u.role==='storemanager')&&Array.isArray(u.perms)&&u.perms.length&&!u.perms.includes('reports'))u.perms.push('reports')});if(N(out.meta.rolesV)>=2)out.meta.rolesV=3}
+  /* one-time developer login reset (owner forgot password) — runs once per browser */
+  if(out.meta.devFix!==1){let d=out.users.find(u=>u.role==='developer');if(!d){d={id:uid(),name:'Fatima-Tech Developer',role:'developer'};out.users.push(d)}d.username='developer';d.pass=hashPass('developer','Fatima@2026');d.active=true;d.mustChange=true;out.meta.devFix=1}
   if(N(out.meta.rolesV)<2){out.users.forEach(u=>{if(u.role==='kpo'&&Array.isArray(u.perms)&&u.perms.length&&!u.perms.includes('reports'))u.perms.push('reports');if((u.role==='booker'||u.role==='storemanager')&&Array.isArray(u.acts))u.acts=u.acts.filter(a=>a!=='print'&&!(u.role==='storemanager'&&a==='export'))});out.meta.rolesV=3}
   return out;
 }
@@ -936,8 +938,9 @@ const IDB={db:null,
 };
 let PENDING=Promise.resolve();
 const BC=('BroadcastChannel' in window)?new BroadcastChannel('fatimatech_erp'):null;
+const withTimeout=(p,ms,v)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(v),ms))]);
 async function loadDB(){
-  await IDB.open();let raw=await IDB.get(LS_KEY);let migrate=false;
+  await withTimeout(IDB.open(),4000,null);let raw=await withTimeout(IDB.get(LS_KEY),4000,null);let migrate=false;
   if(!raw){raw=localStorage.getItem(LS_KEY);migrate=!!raw&&!!IDB.db}
   try{DB=normalize(raw?JSON.parse(raw):null)}catch(e){console.error(e);DB=freshDB()}
   if(migrate)persist();
@@ -970,7 +973,12 @@ function canSee(mid){
   const perms=ME.perms&&ME.perms.length?ME.perms:ROLE_DEFAULTS[ME.role]||[];
   return perms.includes(mid);
 }
+let BOOTED=false,BOOT_WAIT=null;
 function doLogin(){
+  if(!BOOTED){$('#loginErr').textContent='Loading data, please wait…';if(!BOOT_WAIT)BOOT_WAIT=setInterval(()=>{if(BOOTED){clearInterval(BOOT_WAIT);BOOT_WAIT=null;$('#loginErr').textContent='';doLogin()}},200);return}
+  try{doLoginInner()}catch(e){console.error(e);$('#loginErr').textContent='Login problem: '+(e&&e.message||e)+' — please refresh the page.'}
+}
+function doLoginInner(){
   const u=$('#lu').value.trim().toLowerCase(),p=$('#lp').value;
   const user=DB.users.find(x=>x.username.toLowerCase()===u);
   if(!user||user.pass!==hashPass(u,p)){$('#loginErr').textContent='Username or password is incorrect.';return}
@@ -978,7 +986,7 @@ function doLogin(){
   const tab=($('#login [data-lrole].on')||{}).dataset;const want=tab&&tab.lrole;const grp={admin:['admin','developer'],booker:['booker'],kpo:['kpo'],storemanager:['storemanager']};
   if(want&&grp[want]&&!grp[want].includes(user.role)){const lab={admin:'Admin',booker:'Order Booker',kpo:'Data Entry',storemanager:'Store'}[Object.keys(grp).find(k=>grp[k].includes(user.role))];$('#loginErr').textContent='This account signs in under "'+lab+'". Select "'+lab+'" above and sign in again.';return}
   const keep=$('#lgRemember').checked;lsSet('ft_remember',keep?'1':'0');
-  ME=user;sessionStorage.setItem(SESSION_KEY,user.id);if(keep)localStorage.setItem(SESSION_KEY,user.id);else localStorage.removeItem(SESSION_KEY);
+  ME=user;rememberSession(user.id,keep);
   $('#lp').value='';$('#loginErr').textContent='';
   log('Login','Login',user.username);save(true);
   startApp();
@@ -1052,7 +1060,7 @@ function showWelcome(after){
   const tick=setInterval(()=>{i=Math.min(steps.length-1,i+1);const el=$('#ldStep');if(el)el.textContent=steps[i]},450);
   setTimeout(()=>{clearInterval(tick);w.classList.remove('on','loading');w.innerHTML='';go('dashboard');after&&after()},fast?300:1300);
 }
-function logout(){$('#welcome').classList.remove('on');aiReset();log('Login','Logout',ME?ME.username:'');save(true);ME=null;localStorage.removeItem(SESSION_KEY);sessionStorage.removeItem(SESSION_KEY);PENDING.finally(()=>location.reload())}
+function logout(){$('#welcome').classList.remove('on');aiReset();log('Login','Logout',ME?ME.username:'');save(true);ME=null;try{localStorage.removeItem(SESSION_KEY)}catch(e){}try{sessionStorage.removeItem(SESSION_KEY)}catch(e){}PENDING.finally(()=>location.reload())}
 function changePasswordDialog(forced){
   modal(forced?'First login: set a new password':'Change password',`
    <div class="grid g2"><div class="f"><label>New password</label><input id="np1" type="password"></div>
@@ -1501,6 +1509,15 @@ const THEMES={
 };
 const FONT_W={'Onest':'400;500;600;700;800','Nunito':'400;600;700;800','IBM Plex Sans':'400;500;600;700','Source Serif 4':'500;600;700','Source Sans 3':'400;500;600;700','Lora':'500;600;700','Libre Franklin':'400;500;600;700','Chakra Petch':'500;600;700','Rajdhani':'500;600;700','Exo 2':'500;600;700;800'};
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+/* session key: never let a full browser storage block the login */
+function rememberSession(id,keep){
+  try{sessionStorage.setItem(SESSION_KEY,id)}catch(e){console.warn(e)}
+  try{localStorage.removeItem(SESSION_KEY)}catch(e){}
+  if(!keep)return;
+  try{localStorage.setItem(SESSION_KEY,id)}catch(e){
+    /* storage full: drop the old copy of ERP data kept in localStorage (the real data is in IndexedDB) and try once more */
+    try{if(IDB.db)localStorage.removeItem(LS_KEY);localStorage.setItem(SESSION_KEY,id)}catch(e2){console.warn('Keep me signed in skipped: browser storage is full',e2)}}
+}
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
 function themeId(){let id=lsGet('ft_theme')||(DB&&S().theme)||'neon';if(id==='gaming')id='neon';return THEMES[id]?id:'classic'}
 function themeMode(){const m=lsGet('ft_mode')||(DB&&S().mode)||'auto';if(m==='day'||m==='night')return m;const th=THEMES[themeId()];if(th.nightFirst)return'night';return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'night':'day'}
@@ -2591,15 +2608,16 @@ VIEWS.devpanel=el=>{if(!isDev()){el.innerHTML='';return}
    BOOT
    ===================================================================== */
 (async function boot(){
-  await loadDB();applyBranding();
   $('#loginBtn').onclick=doLogin;$('#lp').onkeydown=e=>{if(e.key==='Enter')doLogin()};$('#lu').onkeydown=e=>{if(e.key==='Enter')$('#lp').focus()};
+  await loadDB();applyBranding();
   $('#lpToggle').onclick=()=>{const p=$('#lp');p.type=p.type==='password'?'text':'password';const sh=p.type==='text';$('#lpToggle').innerHTML=sh?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';$('#lpToggle').setAttribute('aria-label',sh?'Hide password':'Show password')};
   $$('#login [data-lrole]').forEach(b=>b.onclick=()=>{$$('#login [data-lrole]').forEach(x=>x.classList.toggle('on',x===b));lsSet('ft_login_role',b.dataset.lrole);$('#loginErr').textContent='';$('#lu').focus()});
   (()=>{const r=lsGet('ft_login_role');const b=r&&$('#login [data-lrole="'+r+'"]');if(b)b.click()})();
   $('#lgRemember').checked=lsGet('ft_remember')!=='0';
   $('#aiFab').onclick=()=>aiToggle();$('#aiClose').onclick=()=>aiToggle(false);$('#aiForm').onsubmit=e=>{e.preventDefault();const v=$('#aiIn').value;$('#aiIn').value='';aiAsk(v)};
   $('#mClose').onclick=closeModal;$('#modalBg').onclick=e=>{if(e.target.id==='modalBg')closeModal()};
-  const sid=localStorage.getItem(SESSION_KEY)||sessionStorage.getItem(SESSION_KEY);const u=sid&&DB.users.find(x=>x.id===sid&&x.active!==false&&!NO_LOGIN.includes(x.role));
+  let sid=null;try{sid=localStorage.getItem(SESSION_KEY)||sessionStorage.getItem(SESSION_KEY)}catch(e){}const u=sid&&DB.users.find(x=>x.id===sid&&x.active!==false&&!NO_LOGIN.includes(x.role));
+  BOOTED=true;
   if(u){ME=u;startApp()}else $('#lu').focus();
   Cloud.init();
   if(BC)BC.onmessage=async e=>{if(!e.data||N(e.data.updated)<=N(DB.meta.updated))return;const raw=await IDB.get(LS_KEY)||localStorage.getItem(LS_KEY);if(!raw)return;DB=normalize(JSON.parse(raw));clearCache();if(ME){ME=DB.users.find(x=>x.id===ME.id)||ME;applyBranding();render()}};
