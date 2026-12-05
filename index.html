@@ -80,6 +80,8 @@ a{color:var(--accent)}
 .nav-group.closed .nav-ghead .nav-caret{transform:rotate(-90deg)}
 .nav-group.closed .nav-items{display:none}
 .nav-sub-head{padding:8px 12px 2px;font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--side-mute);font-weight:700}
+#refreshBtn.spin{animation:ftSpin .7s ease}
+@keyframes ftSpin{to{transform:rotate(360deg)}}
 .nav-group>span{display:block;padding:8px 12px 4px;font-size:11.5px;letter-spacing:.02em;color:var(--side-mute);font-weight:600}
 .nav-item{position:relative;display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--side-ink);text-align:left;padding:9px 12px;border-radius:10px;font-weight:500;cursor:pointer;font-size:13.5px}
 .nav-item:hover{background:var(--side-2)}
@@ -777,6 +779,7 @@ body.s-corp .hb-t,body.s-corp .hb-t i{border-radius:1px}
       <button class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
       <h2 id="pageTitle">Dashboard</h2>
       <span class="chip" id="bizDate">—</span>
+      <button class="mode-btn" id="refreshBtn" type="button" title="Refresh — taaza data load karein (double click: pura system reload)">⟳</button>
       <button class="mode-btn" data-mode-btn type="button">🌙</button>
       <button class="user-btn" id="userBtn"><span class="avatar" id="avatar">A</span><span class="un"><b id="uName">User</b> <small class="muted" id="uRole"></small></span></button>
       <div class="user-menu" id="userMenu">
@@ -1808,6 +1811,10 @@ document.addEventListener('click',e=>{
   if(e.target.closest('#userBtn')){$('#userMenu').classList.toggle('on');return}
   const a=e.target.closest('#userMenu [data-act]');if(a){$('#userMenu').classList.remove('on');a.dataset.act==='logout'?logout():a.dataset.act==='theme'?themePicker():changePasswordDialog(false);return}
   if(e.target.closest('[data-mode-btn]')){toggleMode();return}
+  if(e.target.closest('#refreshBtn')){const b=$('#refreshBtn');const now=Date.now();if(now-(b._t||0)<400){location.reload();return}b._t=now;b.classList.add('spin');setTimeout(()=>b.classList.remove('spin'),700);
+    if(window.Cloud&&Cloud.ready){if(Cloud.pending()){Cloud.push();render();toast('Refresh: pending changes cloud par bhej diye.')}else Cloud.pull()}
+    else{render();toast('Screen refresh ho gayi.')}
+    return}
   if(!e.target.closest('#userMenu'))$('#userMenu').classList.remove('on');
 });
 
