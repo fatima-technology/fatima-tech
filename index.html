@@ -82,11 +82,11 @@ a{color:var(--accent)}
 .nav-item.on::before{content:"";position:absolute;left:-8px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--saffron)}
 .nav-item i{font-style:normal;width:20px;text-align:center}
 .side-foot{padding:10px 16px 14px;font-size:11px;color:var(--side-mute);border-top:1px solid color-mix(in srgb,var(--side-head) 8%,transparent)}
-.side-sync{margin:0 10px 10px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--side-head) 14%,transparent);border-radius:12px;background:color-mix(in srgb,var(--side-2) 55%,transparent);font-size:12px;color:var(--side-ink)}
-.side-sync .ss-line{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.side-sync .ss-name{margin-top:3px;font-size:11px;color:var(--side-mute)}
-.side-sync .ss-btn{margin-top:8px;border:1px solid color-mix(in srgb,var(--side-head) 25%,transparent);background:color-mix(in srgb,var(--side-head) 10%,transparent);color:var(--side-ink);border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:600;cursor:pointer}
-.side-sync .ss-btn:hover{background:color-mix(in srgb,var(--side-head) 20%,transparent)}
+.sync-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#e5484d;vertical-align:2px;margin-left:2px;flex:none}.sync-dot.on{background:#2fbf71;box-shadow:0 0 7px rgba(47,191,113,.75)}.sync-dot.pend{background:#f5a623;box-shadow:0 0 7px rgba(245,166,35,.75)}.sync-dot.off{background:#e5484d;box-shadow:0 0 7px rgba(229,72,77,.55)}
+
+
+
+
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{height:var(--top-h);background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 20px;position:sticky;top:0;z-index:20}
 .top h2{font-size:18px;font-weight:700;letter-spacing:-.3px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -762,9 +762,8 @@ body.s-corp .hb-t,body.s-corp .hb-t i{border-radius:1px}
 <!-- APP -->
 <div id="app">
   <aside class="side">
-    <div class="side-brand"><img id="sideLogo" class="hidden" alt=""><div><b id="sideName">Distribution ERP</b><small id="sideTag">Sales &amp; Distribution</small></div></div>
+    <div class="side-brand"><img id="sideLogo" class="hidden" alt=""><div><b id="sideName">Distribution ERP</b> <span id="syncDot" class="sync-dot off" title="Cloud sync: not connected"></span><small id="sideTag">Sales &amp; Distribution</small></div></div>
     <nav id="nav"></nav>
-    <div class="side-sync" id="sideSync" hidden></div>
     <div class="side-foot" id="sideFoot">Developed by Fatima-Tech</div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -1275,9 +1274,13 @@ function pnl(from,to){
 }
 
 /* ---------- Cloud sync (Firebase, optional — developer panel se on hota hai) ---------- */
-const Cloud={ready:false,ref:null,pulling:false,_t:null,
+const Cloud={ready:false,ref:null,pulling:false,_t:null,_rt:null,_retry:0,
+  /* upload baqi hai ya nahi: syncedUpd = woh meta.updated jo aakhri kamyab upload mein gaya tha */
+  pending(){const fb=S().firebase;if(!fb||!fb.enabled)return false;if(DB.meta.syncedUpd)return N(DB.meta.updated)>N(DB.meta.syncedUpd);return !DB.meta.lastSyncUp||N(DB.meta.updated)>N(DB.meta.lastSyncUp)+2000},
+  state(){const fb=S().firebase;if(!fb||!fb.enabled)return'off';if(!this.ready)return'connecting';return this.pending()?'pending':'on'},
+  markSynced(){DB.meta.syncedUpd=N(DB.meta.updated);persist()},
   async init(){
-    const fb=S().firebase;if(!fb||!fb.enabled||!fb.config)return;
+    const fb=S().firebase;if(!fb||!fb.enabled||!fb.config){refreshSyncPill();return}
     try{
       const raw=fb.config.slice(fb.config.indexOf('{'),fb.config.lastIndexOf('}')+1);let cfg;try{cfg=JSON.parse(raw)}catch(e){cfg=(new Function('return ('+raw+')'))()}
       await loadScript('https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js');
@@ -1286,15 +1289,23 @@ const Cloud={ready:false,ref:null,pulling:false,_t:null,
       const path='ftErp/'+(fb.path||S().companyName||'default').toLowerCase().replace(/[^a-z0-9]+/g,'-');
       this.ref=firebase.database().ref(path);this.ready=true;
       const snap=await this.ref.once('value');const remote=snap.val();
-      if(remote&&remote.data){const r=JSON.parse(remote.data);if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();save(true);refreshSyncPill();if(ME){ME=DB.users.find(u=>u.id===ME.id)||ME;render()}}}
-      else this.push(true);
-      this.ref.on('value',s=>{const v=s.val();if(!v||!v.data||v.by===this.client)return;const r=JSON.parse(v.data);if(N(r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();save(true);if(ME){ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render()}}});
+      if(remote&&remote.data){const r=JSON.parse(remote.data);if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();save(true);this.markSynced();refreshSyncPill();if(ME){ME=DB.users.find(u=>u.id===ME.id)||ME;render()}}}
+      if(this.pending())this.push(true);
+      this.ref.on('value',s=>{const v=s.val();if(!v||!v.data||v.by===this.client)return;const r=JSON.parse(v.data);if(N(r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();save(true);this.markSynced();if(ME){ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render()}}});
+      refreshSyncPill();
       toast('Cloud sync connected');
-    }catch(e){console.error(e);toast('Cloud sync could not connect: '+e.message,true)}
+    }catch(e){console.error(e);refreshSyncPill();toast('Cloud sync could not connect: '+e.message,true)}
   },
   client:uid(),
-  push(now){if(!this.ready)return;clearTimeout(this._t);this._t=setTimeout(()=>{try{const pr=this.ref.set({data:JSON.stringify(DB),by:this.client,at:Date.now()});if(pr&&typeof pr.then==='function')pr.then(()=>{DB.meta.lastSyncUp=Date.now();save(true);refreshSyncPill();if(ME&&CUR==='dashboard')render()},e=>console.error(e))}catch(e){console.error(e)}},now?0:1200)}
+  push(now){if(!this.ready)return;clearTimeout(this._t);this._t=setTimeout(()=>{const upAt=N(DB.meta.updated);try{const pr=this.ref.set({data:JSON.stringify(DB),by:this.client,at:Date.now()});if(pr&&typeof pr.then==='function')pr.then(()=>{DB.meta.lastSyncUp=Date.now();DB.meta.syncedUpd=upAt;this._retry=0;persist();refreshSyncPill();if(ME&&CUR==='dashboard')render()},e=>{console.error(e);this.retry()})}catch(e){console.error(e);this.retry()}},now?0:1200)},
+  /* upload fail ho (internet kata waghera) to khud dobara koshish — user ko Upload nahi dabana */
+  retry(){if(!this.ready)return;const d=[5000,20000,60000][Math.min(this._retry,2)];this._retry++;clearTimeout(this._rt);this._rt=setTimeout(()=>{if(this.pending())this.push(true)},d)},
+  async pull(){if(!this.ready)return toast('Connect first.',true);try{const snap=await this.ref.once('value');const v=snap.val();if(!v||!v.data)return toast('Cloud par koi data nahi hai.',true);const r=JSON.parse(v.data);if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();save(true);this.markSynced();if(ME)ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render();toast('Cloud se naya data download ho gaya.')}else toast('Cloud ka data is device ke data se naya nahi hai.')}catch(e){console.error(e);toast('Download failed: '+e.message,true)}}
 };
+/* auto sync hifazat: har change save() se khud upload hota hai; ye 20s check aur
+   internet wapas ane ka listener kisi wajah se reh gaya upload khud poora kar dete hain */
+setInterval(()=>{if(Cloud.ready&&Cloud.pending())Cloud.push(true)},20000);
+window.addEventListener('online',()=>{if(Cloud.ready&&Cloud.pending())Cloud.push(true)});
 /* sync status: pill ka text aik hi jagah se banta hai taake login pill aur dashboard card hamesha asal halat dikhayen */
 function syncPillText(){const fb=S().firebase;if(!fb||!fb.enabled)return' Works offline';if(DB.meta&&DB.meta.lastSyncUp)return' \u2601 Synced \u00b7 '+timeText(new Date(DB.meta.lastSyncUp));return' Cloud sync'}
 function refreshSyncPill(){const p=$('#lgCloudPill');if(p&&p.lastChild)p.lastChild.textContent=syncPillText();renderSideSync()}
@@ -1851,19 +1862,15 @@ function dashFilterHTML(){const RG=dashRange(),cus=DASHF.preset==='custom';
    ${cus?inp('dfFrom',RG?RG.from:today(),'date')+inp('dfTo',RG?RG.to:today(),'date')+'<button class="btn sm pri" id="dfApply">Apply</button>':''}
    ${DASHF.preset!=='default'?'<button class="btn sm" id="dfReset">Reset</button>':''}
   </div>`}
-/* cloud sync status ab dashboard card ki jagah sidebar ke compact box mein hai;
-   halat pill (syncPillText) wali hi asal state se banti hai, jhooti 'Synced' nahi */
-function sideSyncHTML(){const fb=S().firebase||{};const up=DB.meta.lastSyncUp;
-  const nm=esc(fb.path||S().companyName||'default');
-  if(!fb.enabled)return`<div class="ss-line">\u2601\ufe0f Cloud sync off</div>`;
-  const btn=`<button class="ss-btn" id="sideUpload">\u2b06\ufe0f Upload now</button>`;
-  if(!Cloud.ready)return`<div class="ss-line">\u2601\ufe0f Not connected</div><div class="ss-name">Data: ${nm}</div>${btn}`;
-  if(!up)return`<div class="ss-line">\u2601\ufe0f Connected \u2014 upload baqi</div><div class="ss-name">Data: ${nm}</div>${btn}`;
-  return`<div class="ss-line">\u2601\ufe0f Synced \u00b7 ${timeText(new Date(up))}</div><div class="ss-name">Data: ${nm}</div>${btn}`}
-function renderSideSync(){const b=$('#sideSync');if(!b)return;
-  if(!ME||!isAdmin()){b.hidden=true;b.innerHTML='';return}
-  b.hidden=false;b.innerHTML=sideSyncHTML();
-  const u=$('#sideUpload');if(u)u.onclick=()=>{if(!Cloud.ready)return toast('Connect first.',true);Cloud.push(true);toast('Uploaded.')}}
+/* cloud sync ka chhota indicator company name ke sath sidebar brand mein hai:
+   green = connected + data sync, amber = upload baqi (khud ho jayega), red = not connected.
+   Poori sync settings Backup & day end screen mein hain. */
+function syncDotInfo(){const fb=S().firebase||{};
+  if(!fb.enabled)return{cls:'off',txt:'Cloud sync off hai — Backup & day end se on karein'};
+  if(!Cloud.ready)return{cls:'off',txt:'Cloud sync: not connected'};
+  if(Cloud.pending())return{cls:'pend',txt:'Cloud sync: connected — upload baqi hai, khud ho jayega'};
+  return{cls:'on',txt:'Cloud sync: connected — data sync hai'+(DB.meta.lastSyncUp?' · '+timeText(new Date(DB.meta.lastSyncUp)):'')}}
+function renderSideSync(){const d=$('#syncDot');if(!d)return;const i=syncDotInfo();d.className='sync-dot '+i.cls;d.title=i.txt}
 function wireDashFilter(){const p=$('#dfPreset');if(!p)return;
   p.onchange=()=>{const v=p.value;
     if(v==='custom'){const cur=dashRange();DASHF={preset:'custom',from:cur?cur.from:today(),to:cur?cur.to:today()}}
@@ -2631,12 +2638,16 @@ const backupName=tag=>(S().companyName||'erp').replace(/[^\w]+/g,'_')+'_'+(tag||
 function restoreFromFile(){pickFile('.json').then(async f=>{if(!f)return;try{const d=JSON.parse(await f.text());if(!d||d.meta?.app!=='fatimatech-erp')throw new Error('This is not a backup file of this system.');
   confirmBox('All current data will be replaced by this backup. Are you sure?',()=>{const meId=ME.id;DB=normalize(d);DB.meta.updated=Date.now();ME=DB.users.find(u=>u.id===meId)||DB.users.find(u=>u.role==='developer');log('Backup','Restored',f.name);save();applyBranding();render();toast('Data restored.')})}catch(e){toast(e.message,true)}})}
 VIEWS.backup=el=>{
-  const last=DB.dayEnds[DB.dayEnds.length-1];
+  const last=DB.dayEnds[DB.dayEnds.length-1];const fbB=S().firebase||{enabled:false,config:'',path:''};
   el.innerHTML=`<div class="grid g2"><div class="card"><h3>Backup & restore</h3><p class="muted">Keep at least one backup daily on a computer or Google Drive. All data is stored in this browser.</p><div class="row"><button class="btn pri" id="bkDl">📥 Full backup download</button><button class="btn" id="bkRs">📤 Restore from backup</button></div><p class="small muted mt" id="bkUse"></p><p class="small muted">Last backup: ${DB.meta.lastBackup?esc(new Date(DB.meta.lastBackup).toLocaleString()):'never'}</p></div>
    <div class="card"><h3>Day end (close the day)</h3><div class="grid">${F('Business date',inp('deD',today(),'date'))}${F('Note',inp('deN'))}</div><p class="small muted mt">${last?'Last day end: '+fmtDate(last.date)+' — '+esc(last.by):'No day end yet.'}</p><p class="small muted">After day end, no new entry, edit or delete is allowed up to that date.</p><div class="row mt"><button class="btn pri" id="deGo">🔒 Day end + backup</button>${last&&isAdmin()?'<button class="btn bad" id="deOpen">🔓 Reopen last day end</button>':''}</div></div></div>
+   <div class="card"><h3>\u2601\ufe0f Cloud sync (auto)</h3><p class="muted">Sync on ho to har entry aur change <b>khud</b> cloud par upload ho jata hai — Upload dabane ki zaroorat nahi. Koi upload reh jaye (internet kata, tab band) to system khud dobara koshish karta hai. Company name ke sath wala chhota dot: green = connected, red = not connected.</p><p class="small mt">${Cloud.ready?badge('Connected','ok'):badge(fbB.enabled?'Not connected':'Sync off','warn')} <span class="muted">Last upload: ${DB.meta.lastSyncUp?esc(new Date(DB.meta.lastSyncUp).toLocaleString()):'never'} \u2022 Last download: ${DB.meta.lastSyncDown?esc(new Date(DB.meta.lastSyncDown).toLocaleString()):'never'}</span></p><div class="grid mt">${F('Sync on',sel('bkOn',[{v:'1',t:'On'},{v:'0',t:'Off'}],fbB.enabled?'1':'0'))}${F('Data name (separate for each company)',inp('bkPath',fbB.path||'','text','placeholder="my-client-name"'))}${F('Firebase config',`<textarea id="bkCfg" rows="6" placeholder="{ apiKey: '...', authDomain: '...', databaseURL: '...', projectId: '...' }">${esc(fbB.config)}</textarea>`,'wide')}</div><div class="row mt"><button class="btn pri" id="bkSyncSave">\ud83d\udcbe Save & connect</button><button class="btn" id="bkPush">\u2b06\ufe0f Upload now</button><button class="btn" id="bkPull">\u2b07\ufe0f Download now</button></div></div>
    <div class="card"><h3>Day end history</h3>${table([{t:'Date'},{t:'By'},{t:'Time'},{t:'Sales',n:1},{t:'Recovery',n:1},{t:'Expenses',n:1},{t:'Cash + bank',n:1},{t:'Note'}],DB.dayEnds.slice().reverse().map(d=>[fmtDate(d.date),esc(d.by),esc(d.at),fmt(d.sales),fmt(d.recovery),fmt(d.exp),fmt(d.cash),esc(d.note||'')]))}</div>`;
   $('#bkDl').onclick=()=>{DB.meta.lastBackup=Date.now();downloadJSON(DB,backupName());log('Backup','Downloaded');save(true);render()};
   if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{const u=$('#bkUse');if(u)u.textContent='Data size: '+fmt(JSON.stringify(DB).length/1048576)+' MB • Browser storage used: '+fmt((e.usage||0)/1048576)+' MB / '+fmt((e.quota||0)/1048576)+' MB'});$('#bkRs').onclick=restoreFromFile;
+  $('#bkSyncSave').onclick=()=>{Object.assign(S().firebase,{enabled:V('bkOn')==='1',path:V('bkPath'),config:$('#bkCfg').value.trim()});save(true);toast('Saved. Reloading the page\u2026');setTimeout(()=>location.reload(),900)};
+  $('#bkPush').onclick=()=>{if(!Cloud.ready)return toast('Connect first.',true);Cloud.push(true);toast('Uploading\u2026')};
+  $('#bkPull').onclick=()=>Cloud.pull();
   $('#deGo').onclick=()=>{const d=V('deD');if(d>today())return toast('Day end cannot be done for a future date.',true);if(d<=lastClosed())return toast('Day end is already done up to '+fmtDate(lastClosed())+'.',true);const p=pnl(d,d);
     DB.meta.lastBackup=Date.now();DB.dayEnds.push({id:uid(),date:d,by:ME.username,at:nowStamp(),sales:p.sales,recovery:sum(approvedRec().filter(r=>(r.approvedDate||r.date)===d),r=>r.amount)+sum(DB.collections.filter(c=>c.date===d),c=>c.amount),exp:p.exp,cash:sum(DB.accounts,a=>accountBalance(a.id,d)),note:V('deN')});
     log('Backup','Day end',d);save();downloadJSON(DB,backupName('dayend_'+d));toast('Day end complete, backup downloaded.');render()};
@@ -2686,7 +2697,7 @@ Upar diye gaye 🌙 / ☀️ button se day aur night mode badalta hai. Poora the
 Ji haan. System **offline** chalta hai — order, invoice, stock, recovery sab kaam internet ke baghair hote hain aur data isi device mein save hota hai. Internet sirf Excel / PDF download aur cloud sync ke liye chahiye hota hai.
 
 ### Data kahan save hota hai? Doosre device par kaise milega?
-Data isi device ke browser mein save hota hai, kisi server par nahi jata. Doosre mobile / computer par data le jane ke do tareeqay hain: (1) is device se **Full backup download** karke doosre device par **Restore from backup** kar lein; (2) **Cloud sync** on ho to data khud sab devices par aik jaisa rehta hai — cloud sync developer panel se set hota hai.
+Data isi device ke browser mein save hota hai, kisi server par nahi jata. Doosre mobile / computer par data le jane ke do tareeqay hain: (1) is device se **Full backup download** karke doosre device par **Restore from backup** kar lein; (2) **Cloud sync** on ho to data khud sab devices par aik jaisa rehta hai — cloud sync Backup & day end screen se set hota hai — on ho to har change khud upload ho jata hai.
 
 ### Booker ko sirf apna data kyun dikhta hai?
 Har role ko sirf us ke kaam ki screens aur data milta hai. Booker ko apni shops, apni invoices aur apni shops ki credit report dikhti hai; company ki kul sale, profit aur cash admin ko dikhta hai. Kisi user ko zyada access chahiye to admin **Users & access** mein us ki extra screens aur reports tick kar sakta hai.
@@ -2775,12 +2786,8 @@ const DEV_TABS={
   const read=()=>({limit:Math.max(1,N(V('dlLim'))||200),unlimited:V('dlUn')==='1',devName:V('dlName'),phone:V('dlPh'),whatsapp:V('dlWa'),email:V('dlEm'),message:V('dlMsg')});
   $('#dlSave').onclick=()=>{const old=LIC().unlimited;DB.licence=read();log('Developer','Licence saved',DB.licence.unlimited?'Unlimited':'Limit '+DB.licence.limit,old!==DB.licence.unlimited?(DB.licence.unlimited?'Unlimited turned ON':'Unlimited turned OFF'):'');save();toast('Licence saved.');renderDev()};
   $('#dlPrev').onclick=()=>{const keep=DB.licence;DB.licence={...keep,...read()};showBuyDialog();DB.licence=keep}}],
- cloud:['Cloud sync',el=>{const fb=S().firebase;el.innerHTML=`<div class="card"><h3>Firebase cloud sync (same data on different mobiles / computers)</h3>
-   <p class="muted">Create a Realtime Database in the Firebase console and paste its config here. This setting is needed only once on each device (or restore a backup).</p>
-   <div class="grid">${F('Sync on',sel('dcOn',[{v:'1',t:'On'},{v:'0',t:'Off'}],fb.enabled?'1':'0'))}${F('Data name (separate for each company)',inp('dcPath',fb.path||'','text','placeholder="my-client-name"'))}${F('Firebase config',`<textarea id="dcCfg" rows="8" placeholder="{ apiKey: '...', authDomain: '...', databaseURL: '...', projectId: '...' }">${esc(fb.config)}</textarea>`,'wide')}</div>
-   <div class="row mt"><button class="btn pri" id="dcSave">💾 Save & connect</button><button class="btn" id="dcPush">⬆️ Upload now</button></div><p class="small mt">${Cloud.ready?badge('Connected','ok'):badge('Not connected','warn')}</p></div>`;
-  $('#dcSave').onclick=()=>{Object.assign(fb,{enabled:V('dcOn')==='1',path:V('dcPath'),config:$('#dcCfg').value.trim()});save(true);toast('Saved. Reloading the page…');setTimeout(()=>location.reload(),900)};
-  $('#dcPush').onclick=()=>{if(!Cloud.ready)return toast('Connect first.',true);Cloud.push(true);toast('Uploaded.')}}],
+ cloud:['Cloud sync',el=>{el.innerHTML=`<div class="card"><h3>Firebase cloud sync</h3><p class="muted">Cloud sync ki settings ab <b>Backup &amp; day end</b> screen mein hain — wahan se on/off, data name, config, upload aur download sab hota hai. Sync on ho to har change khud upload ho jata hai; company name ke sath wala dot halat dikhata hai (green = connected, red = not connected).</p><div class="row mt"><button class="btn pri" id="dcGoBk">Backup &amp; day end kholein</button></div><p class="small mt">${Cloud.ready?badge('Connected','ok'):badge('Not connected','warn')}</p></div>`;
+  $('#dcGoBk').onclick=()=>go('backup')}],
  data:['Data tools',el=>{el.innerHTML=`<div class="grid g2"><div class="card"><h3>Format library (settings file)</h3><p class="muted">Save all settings (branding, print formats, rules, modules) in one file. Upload this file for a new client to apply the same format instantly — data is not included.</p><div class="row"><button class="btn pri" id="dfEx">📥 Settings file download</button><button class="btn" id="dfIm">📤 Settings file upload</button></div></div>
    <div class="card"><h3>Backup</h3><div class="row"><button class="btn pri" id="dfBk">📥 Full backup</button><button class="btn" id="dfRs">📤 Restore</button></div></div>
    <div class="card"><h3>Reset (dangerous)</h3><p class="muted">Take a backup first.</p><div class="row"><button class="btn bad" id="dfAct">Clear activity log</button><button class="btn bad" id="dfTx">Clear all transactions (products, shops, users stay)</button><button class="btn bad" id="dfAll">Factory reset (everything)</button></div></div></div>`;
