@@ -19,6 +19,7 @@ function createWindow() {
   });
   // External links open in the normal browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url === 'about:blank' || url.startsWith('blob:')) return { action: 'allow' };
     if (!url.startsWith(LIVE_URL)) { shell.openExternal(url); return { action: 'deny' }; }
     return { action: 'allow' };
   });
