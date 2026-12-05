@@ -923,7 +923,7 @@ function freshDB(){return{
 }}
 
 /* ---------- storage ---------- */
-let DB=null;
+let DB=null,FRESH_DB=false;
 function deepMerge(base,over){if(Array.isArray(base))return Array.isArray(over)?over:base;if(base&&typeof base==='object'){const o={...base};if(over&&typeof over==='object')for(const k in over)o[k]=k in base?deepMerge(base[k],over[k]):over[k];return o}return over===undefined?base:over}
 function normalize(d){
   clearCache();
@@ -961,6 +961,7 @@ async function loadDB(){
   await withTimeout(IDB.open(),4000,null);let raw=await withTimeout(IDB.get(LS_KEY),4000,null);let migrate=false;
   if(!raw){raw=localStorage.getItem(LS_KEY);migrate=!!raw&&!!IDB.db}
   try{DB=normalize(raw?JSON.parse(raw):null)}catch(e){console.error(e);DB=freshDB()}
+  if(!raw)FRESH_DB=true;
   if(migrate)persist();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 }
@@ -1289,9 +1290,9 @@ const Cloud={ready:false,ref:null,pulling:false,_t:null,_rt:null,_retry:0,
       const path='ftErp/'+(fb.path||S().companyName||'default').toLowerCase().replace(/[^a-z0-9]+/g,'-');
       this.ref=firebase.database().ref(path);this.ready=true;
       const snap=await this.ref.once('value');const remote=snap.val();
-      if(remote&&remote.data){const r=JSON.parse(remote.data);if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();save(true);this.markSynced();refreshSyncPill();if(ME){ME=DB.users.find(u=>u.id===ME.id)||ME;render()}}}
+      if(remote&&remote.data){const r=JSON.parse(remote.data);if(FRESH_DB||N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();FRESH_DB=false;save(true);this.markSynced();refreshSyncPill();if(ME){ME=DB.users.find(u=>u.id===ME.id)||ME;render()}}}
       if(this.pending())this.push(true);
-      this.ref.on('value',s=>{const v=s.val();if(!v||!v.data||v.by===this.client)return;const r=JSON.parse(v.data);if(N(r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();save(true);this.markSynced();if(ME){ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render()}}});
+      this.ref.on('value',s=>{const v=s.val();if(!v||!v.data||v.by===this.client)return;const r=JSON.parse(v.data);if(N(r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();FRESH_DB=false;save(true);this.markSynced();if(ME){ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render()}}});
       refreshSyncPill();
       toast('Cloud sync connected');
     }catch(e){console.error(e);refreshSyncPill();toast('Cloud sync could not connect: '+e.message,true)}
@@ -1300,7 +1301,7 @@ const Cloud={ready:false,ref:null,pulling:false,_t:null,_rt:null,_retry:0,
   push(now){if(!this.ready)return;clearTimeout(this._t);this._t=setTimeout(()=>{const upAt=N(DB.meta.updated);try{const pr=this.ref.set({data:JSON.stringify(DB),by:this.client,at:Date.now()});if(pr&&typeof pr.then==='function')pr.then(()=>{DB.meta.lastSyncUp=Date.now();DB.meta.syncedUpd=upAt;this._retry=0;persist();refreshSyncPill();if(ME&&CUR==='dashboard')render()},e=>{console.error(e);this.retry()})}catch(e){console.error(e);this.retry()}},now?0:1200)},
   /* upload fail ho (internet kata waghera) to khud dobara koshish — user ko Upload nahi dabana */
   retry(){if(!this.ready)return;const d=[5000,20000,60000][Math.min(this._retry,2)];this._retry++;clearTimeout(this._rt);this._rt=setTimeout(()=>{if(this.pending())this.push(true)},d)},
-  async pull(){if(!this.ready)return toast('Connect first.',true);try{const snap=await this.ref.once('value');const v=snap.val();if(!v||!v.data)return toast('Cloud par koi data nahi hai.',true);const r=JSON.parse(v.data);if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();save(true);this.markSynced();if(ME)ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render();toast('Cloud se naya data download ho gaya.')}else toast('Cloud ka data is device ke data se naya nahi hai.')}catch(e){console.error(e);toast('Download failed: '+e.message,true)}}
+  async pull(){if(!this.ready)return toast('Connect first.',true);try{const snap=await this.ref.once('value');const v=snap.val();if(!v||!v.data)return toast('Cloud par koi data nahi hai.',true);const r=JSON.parse(v.data);if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();FRESH_DB=false;save(true);this.markSynced();if(ME)ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render();toast('Cloud se naya data download ho gaya.')}else toast('Cloud ka data is device ke data se naya nahi hai.')}catch(e){console.error(e);toast('Download failed: '+e.message,true)}}
 };
 /* auto sync hifazat: har change save() se khud upload hota hai; ye 20s check aur
    internet wapas ane ka listener kisi wajah se reh gaya upload khud poora kar dete hain */
@@ -2828,6 +2829,10 @@ VIEWS.devpanel=el=>{if(!isDev()){el.innerHTML='';return}
   let sid=null;try{sid=localStorage.getItem(SESSION_KEY)||sessionStorage.getItem(SESSION_KEY)}catch(e){}const u=sid&&DB.users.find(x=>x.id===sid&&x.active!==false&&!NO_LOGIN.includes(x.role));
   BOOTED=true;
   if(u){ME=u;startApp()}else $('#lu').focus();
+  /* App se pehli-dafa setup: start link ke #setup=<base64 {c:config,p:data-name}> se
+     cloud config khud save ho jati hai — nayi device par haath se setup nahi karna padta.
+     Hash foran saaf kar dete hain taake link kahin reh na jaye. */
+  try{const hm=location.hash.match(/#setup=([A-Za-z0-9+/=_-]+)/);if(hm){const sd=JSON.parse(decodeURIComponent(escape(atob(hm[1].replace(/-/g,'+').replace(/_/g,'/')))));if(sd&&sd.c){const fb=S().firebase;if(!fb.enabled||fb.config!==sd.c){Object.assign(fb,{enabled:true,config:sd.c,path:sd.p||fb.path||''});save(true)}}history.replaceState(null,'',location.pathname+location.search)}}catch(e){console.error(e)}
   Cloud.init();
   if(BC)BC.onmessage=async e=>{if(!e.data||N(e.data.updated)<=N(DB.meta.updated))return;const raw=await IDB.get(LS_KEY)||localStorage.getItem(LS_KEY);if(!raw)return;DB=normalize(JSON.parse(raw));clearCache();if(ME){ME=DB.users.find(x=>x.id===ME.id)||ME;applyBranding();render()}};
   tickClock();setInterval(tickClock,1000);setInterval(liveRefresh,30000);
