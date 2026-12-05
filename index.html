@@ -82,6 +82,11 @@ a{color:var(--accent)}
 .nav-item.on::before{content:"";position:absolute;left:-8px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--saffron)}
 .nav-item i{font-style:normal;width:20px;text-align:center}
 .side-foot{padding:10px 16px 14px;font-size:11px;color:var(--side-mute);border-top:1px solid color-mix(in srgb,var(--side-head) 8%,transparent)}
+.side-sync{margin:0 10px 10px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--side-head) 14%,transparent);border-radius:12px;background:color-mix(in srgb,var(--side-2) 55%,transparent);font-size:12px;color:var(--side-ink)}
+.side-sync .ss-line{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-sync .ss-name{margin-top:3px;font-size:11px;color:var(--side-mute)}
+.side-sync .ss-btn{margin-top:8px;border:1px solid color-mix(in srgb,var(--side-head) 25%,transparent);background:color-mix(in srgb,var(--side-head) 10%,transparent);color:var(--side-ink);border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:600;cursor:pointer}
+.side-sync .ss-btn:hover{background:color-mix(in srgb,var(--side-head) 20%,transparent)}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .top{height:var(--top-h);background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 20px;position:sticky;top:0;z-index:20}
 .top h2{font-size:18px;font-weight:700;letter-spacing:-.3px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -670,6 +675,11 @@ body.s-neon .nav-sub-item{border-radius:0}
 .dash-hello{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 4px}
 .dash-hello h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.4px}
 .dash-hello span{color:var(--mute);font-size:13px}
+.dash-filter{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin:0 0 12px}
+.dash-filter .df-show{margin-right:auto;font-size:12px;color:var(--mute)}
+.dash-filter select{width:auto;min-height:34px;padding:5px 9px;font-size:12.5px}
+.dash-filter input[type=date]{width:142px;min-height:34px;padding:5px 9px;font-size:12.5px}
+.dash-filter .btn{min-height:34px}
 #view[data-page=dashboard] .grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ch-grid2{margin-bottom:0}
 .ch-card{display:flex;flex-direction:column}
@@ -754,6 +764,7 @@ body.s-corp .hb-t,body.s-corp .hb-t i{border-radius:1px}
   <aside class="side">
     <div class="side-brand"><img id="sideLogo" class="hidden" alt=""><div><b id="sideName">Distribution ERP</b><small id="sideTag">Sales &amp; Distribution</small></div></div>
     <nav id="nav"></nav>
+    <div class="side-sync" id="sideSync" hidden></div>
     <div class="side-foot" id="sideFoot">Developed by Fatima-Tech</div>
   </aside>
   <div class="scrim" id="scrim"></div>
@@ -1286,7 +1297,7 @@ const Cloud={ready:false,ref:null,pulling:false,_t:null,
 };
 /* sync status: pill ka text aik hi jagah se banta hai taake login pill aur dashboard card hamesha asal halat dikhayen */
 function syncPillText(){const fb=S().firebase;if(!fb||!fb.enabled)return' Works offline';if(DB.meta&&DB.meta.lastSyncUp)return' \u2601 Synced \u00b7 '+timeText(new Date(DB.meta.lastSyncUp));return' Cloud sync'}
-function refreshSyncPill(){const p=$('#lgCloudPill');if(p&&p.lastChild)p.lastChild.textContent=syncPillText()}
+function refreshSyncPill(){const p=$('#lgCloudPill');if(p&&p.lastChild)p.lastChild.textContent=syncPillText();renderSideSync()}
 /* =====================================================================
    PRINT ENGINE — har print developer ke set kiye format se banta hai
    ===================================================================== */
@@ -1638,7 +1649,7 @@ function applyBranding(){
   $('#loginDev').textContent=s.devCredit||'';$('#loginDev2').textContent=s.devCredit||'';$('#loginCo').textContent=s.companyName||s.appName||'';if(s.tagline)$('#loginTag').textContent=s.tagline;$('#sideFoot').textContent=s.devCredit||'';
   const lb=$('#lgBrand');lb.classList.toggle('has-bg',!!s.loginBg);lb.style.setProperty('--lg-bg',s.loginBg?`url("${s.loginBg}")`:'none');
   ['#lgMiniCo','#lgFootCo'].forEach(q=>$(q).textContent=s.companyName||s.appName||'');$('#lgYear').textContent=new Date().getFullYear();
-  $('#lgCloudPill').lastChild.textContent=syncPillText();
+  $('#lgCloudPill').lastChild.textContent=syncPillText();renderSideSync();
   [['#loginLogoBig','#loginLogoFb'],['#loginLogo','#loginLogoFb2']].forEach(([q,f])=>{const im=$(q);if(s.logo){im.src=s.logo;im.classList.remove('hidden');$(f).classList.add('hidden')}else{im.classList.add('hidden');$(f).classList.remove('hidden')}});
   [['#sideLogo',s.logo]].forEach(([q,src])=>{const im=$(q);if(src){im.src=src;im.classList.remove('hidden')}else im.classList.add('hidden')});
   $('#sideName').textContent=s.companyName||s.appName;$('#sideTag').textContent=s.tagline||'';
@@ -1674,7 +1685,7 @@ function countUp(cards,onlyChanged){
 }
 function render(){
   if(!ME)return;if(!canSee(CUR))CUR=MODULES.find(m=>canSee(m.id)).id;
-  const m=MODULES.find(x=>x.id===CUR);$('#pageTitle').textContent=m.label;document.body.classList.toggle('no-print',!can('print'));document.body.classList.toggle('no-export',!can('export'));buildNav();
+  const m=MODULES.find(x=>x.id===CUR);$('#pageTitle').textContent=m.label;document.body.classList.toggle('no-print',!can('print'));document.body.classList.toggle('no-export',!can('export'));buildNav();renderSideSync();
   const v=$('#view');v.innerHTML='';v.dataset.page=CUR;try{(VIEWS[CUR]||(()=>v.innerHTML='<div class="card">Coming soon</div>'))(v)}catch(e){console.error(e);v.innerHTML=`<div class="card"><b>There was a problem on this screen:</b> ${esc(e.message)}</div>`}
   const anim=NAV_ANIM;NAV_ANIM=false;
   if(anim){v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');clearTimeout(render._t);render._t=setTimeout(()=>v.classList.remove('enter'),900)}
@@ -1833,23 +1844,26 @@ function dashRange(){if(DASHF.preset==='default')return null;const t=today();let
   else if(DASHF.preset==='month'){f=thisMonth()+'-01';to=t}
   else if(DASHF.preset==='custom'){f=DASHF.from;to=DASHF.to}
   return f&&to&&f<=to?{from:f,to}:null}
-function dashFilterHTML(){const RG=dashRange(),dis=DASHF.preset==='custom'?'':'disabled';
-  return`<div class="card"><h3>Date filter</h3><div class="row" style="align-items:flex-end">
-   ${F('Period',sel('dfPreset',[{v:'default',t:'Default view'},{v:'today',t:'Today'},{v:'yesterday',t:'Yesterday'},{v:'7d',t:'Last 7 days'},{v:'30d',t:'Last 30 days'},{v:'month',t:'This month'},{v:'custom',t:'Custom range'}],DASHF.preset))}
-   ${F('From',inp('dfFrom',RG?RG.from:today(),'date',dis))}
-   ${F('To',inp('dfTo',RG?RG.to:today(),'date',dis))}
-   <div class="f"><label>&nbsp;</label><button class="btn pri" id="dfApply" ${dis}>Apply</button></div>
-   ${DASHF.preset!=='default'?'<div class="f"><label>&nbsp;</label><button class="btn" id="dfReset">Reset</button></div>':''}
-   <div class="f"><label>&nbsp;</label><span class="small muted">${RG?'Showing: '+esc(fmtDate(RG.from))+' \u2013 '+esc(fmtDate(RG.to)):'Showing: today + this month (default)'}</span></div>
-  </div></div>`}
-function syncStatusHTML(){if(!isAdmin())return'';const fb=S().firebase||{};const up=DB.meta.lastSyncUp,dn=DB.meta.lastSyncDown;
-  const nm=esc(fb.path||S().companyName||'default'),when=ts=>fmtDate(dstr(new Date(ts)))+' '+timeText(new Date(ts));let body='',btn='';
-  if(!fb.enabled)body=`<p style="margin:0"><b>Cloud sync off hai</b> \u2014 data sirf is device par hai. Sync on karne ke liye Developer panel \u2192 Cloud sync mein config lagayen.</p>`;
-  else if(!Cloud.ready)body=`<p style="margin:0"><b>Cloud sync on hai, lekin abhi connected nahi.</b> Internet check karke page reload karein.</p><p class="small muted" style="margin:6px 0 0">Data name: ${nm}</p>`;
-  else{btn=`<div class="row mt"><button class="btn sm" id="dashUpload">\u2b06\ufe0f Upload now</button></div>`;
-    body=!up?`<p style="margin:0"><b>Connected</b> \u2014 pehla upload baqi hai.</p><p class="small muted" style="margin:6px 0 0">Data name: ${nm}</p>`
-      :`<p style="margin:0"><b>Data cloud se sync hai</b> \u2705</p><p class="small muted" style="margin:6px 0 0">Data name: ${nm} \u2022 Last upload: ${when(up)}${dn?' \u2022 Last download: '+when(dn):''}</p>`}
-  return`<div class="card"><h3>\u2601\ufe0f Cloud sync</h3>${body}${btn}</div>`}
+function dashFilterHTML(){const RG=dashRange(),cus=DASHF.preset==='custom';
+  return`<div class="dash-filter">
+   <span class="df-show">${RG?'Showing: '+esc(fmtDate(RG.from))+' \u2013 '+esc(fmtDate(RG.to)):'Showing: today + this month (default)'}</span>
+   ${sel('dfPreset',[{v:'default',t:'Default view'},{v:'today',t:'Today'},{v:'yesterday',t:'Yesterday'},{v:'7d',t:'Last 7 days'},{v:'30d',t:'Last 30 days'},{v:'month',t:'This month'},{v:'custom',t:'Custom range'}],DASHF.preset)}
+   ${cus?inp('dfFrom',RG?RG.from:today(),'date')+inp('dfTo',RG?RG.to:today(),'date')+'<button class="btn sm pri" id="dfApply">Apply</button>':''}
+   ${DASHF.preset!=='default'?'<button class="btn sm" id="dfReset">Reset</button>':''}
+  </div>`}
+/* cloud sync status ab dashboard card ki jagah sidebar ke compact box mein hai;
+   halat pill (syncPillText) wali hi asal state se banti hai, jhooti 'Synced' nahi */
+function sideSyncHTML(){const fb=S().firebase||{};const up=DB.meta.lastSyncUp;
+  const nm=esc(fb.path||S().companyName||'default');
+  if(!fb.enabled)return`<div class="ss-line">\u2601\ufe0f Cloud sync off</div>`;
+  const btn=`<button class="ss-btn" id="sideUpload">\u2b06\ufe0f Upload now</button>`;
+  if(!Cloud.ready)return`<div class="ss-line">\u2601\ufe0f Not connected</div><div class="ss-name">Data: ${nm}</div>${btn}`;
+  if(!up)return`<div class="ss-line">\u2601\ufe0f Connected \u2014 upload baqi</div><div class="ss-name">Data: ${nm}</div>${btn}`;
+  return`<div class="ss-line">\u2601\ufe0f Synced \u00b7 ${timeText(new Date(up))}</div><div class="ss-name">Data: ${nm}</div>${btn}`}
+function renderSideSync(){const b=$('#sideSync');if(!b)return;
+  if(!ME||!isAdmin()){b.hidden=true;b.innerHTML='';return}
+  b.hidden=false;b.innerHTML=sideSyncHTML();
+  const u=$('#sideUpload');if(u)u.onclick=()=>{if(!Cloud.ready)return toast('Connect first.',true);Cloud.push(true);toast('Uploaded.')}}
 function wireDashFilter(){const p=$('#dfPreset');if(!p)return;
   p.onchange=()=>{const v=p.value;
     if(v==='custom'){const cur=dashRange();DASHF={preset:'custom',from:cur?cur.from:today(),to:cur?cur.to:today()}}
@@ -1857,7 +1871,7 @@ function wireDashFilter(){const p=$('#dfPreset');if(!p)return;
     render()};
   const a=$('#dfApply');if(a)a.onclick=()=>{const f=V('dfFrom'),t2=V('dfTo');if(!f||!t2)return toast('From aur To, dono dates select karein.',true);if(f>t2)return toast('From date, To date se baad ki nahi ho sakti.',true);DASHF={preset:'custom',from:f,to:t2};render()};
   const r=$('#dfReset');if(r)r.onclick=()=>{DASHF={preset:'default',from:'',to:''};render()};
-  const u=$('#dashUpload');if(u)u.onclick=()=>{if(!Cloud.ready)return toast('Connect first.',true);Cloud.push(true);toast('Uploaded.')}}
+}
 VIEWS.dashboard=el=>{VIEWS._dash(el);
   try{const k=el.querySelector('.kpis');const html=dashCharts();if(k&&html)k.insertAdjacentHTML('afterend',html)}catch(e){console.error(e)}
   const d=new Date();el.insertAdjacentHTML('afterbegin',`<div class="dash-hello"><h2>${greeting(d.getHours())}, ${esc(String(ME.name||ME.username).split(' ')[0])}</h2><span>${DAYS[d.getDay()]}, ${fmtDate(today())}</span></div>`+LIVE_STRIP())};
@@ -1909,7 +1923,7 @@ VIEWS._dash=el=>{
   const todayRec=sum(approvedRec().filter(r=>(r.approvedDate||r.date)===t),r=>r.amount)+sum(DB.collections.filter(c=>c.date===t),c=>c.amount);
   const low=DB.products.map(p=>[p,stockOf(p.id)]).filter(x=>x[1]<=N(x[0].packing)).slice(0,12);
   const bkAge=DB.meta.lastBackup?(Date.now()-DB.meta.lastBackup)/86400000:999;
-  el.innerHTML=dashFilterHTML()+syncStatusHTML()+(bkAge>1&&canSee('backup')?`<div class="note" style="margin-bottom:12px;border-color:#e0b25a;background:#fdf6e7">⚠️ ${DB.meta.lastBackup?'Last backup was taken '+Math.floor(bkAge)+' day(s) ago.':'No backup has been taken yet.'} Data is stored only on this device. <button class="btn sm" data-go="backup">Take backup</button></div>`:'')+`<div class="kpis">
+  el.innerHTML=dashFilterHTML()+(bkAge>1&&canSee('backup')?`<div class="note" style="margin-bottom:12px;border-color:#e0b25a;background:#fdf6e7">⚠️ ${DB.meta.lastBackup?'Last backup was taken '+Math.floor(bkAge)+' day(s) ago.':'No backup has been taken yet.'} Data is stored only on this device. <button class="btn sm" data-go="backup">Take backup</button></div>`:'')+`<div class="kpis">
     <div class="kpi lead"><small>${RG?'Net sales (selected period)':'Net sales today'}</small><b>${money(RG?RP.sales:P.sales)}</b></div>
     <div class="kpi"><small>${RG?'Recovery (selected period)':'Recovery today'}</small><b>${money(RG?rngRec:todayRec)}</b></div>
     <div class="kpi"><small>Total market credit</small><b>${money(credit)}</b></div>
