@@ -27,6 +27,9 @@ jobs:
         run: |
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+      - name: Cloud setup payload (secret se)
+        env: { HT_CONFIG: ${{ secrets.HT_CONFIG }} }
+        run: node ci-setup.js
       - name: Icon tayar karo (icon.b64.txt se)
         run: node -e "const fs=require('fs');fs.mkdirSync('assets',{recursive:true});fs.writeFileSync('assets/icon.png',Buffer.from(fs.readFileSync('icon.b64.txt','utf8').trim(),'base64'))"
       - run: npm install

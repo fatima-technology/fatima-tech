@@ -17,6 +17,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - name: Cloud setup payload (secret se)
+        env: { HT_CONFIG: ${{ secrets.HT_CONFIG }} }
+        run: node ci-setup.js
       - name: Icon tayar karo (icon.b64.txt se)
         run: node -e "const fs=require('fs');fs.mkdirSync('build',{recursive:true});fs.writeFileSync('build/icon.png',Buffer.from(fs.readFileSync('icon.b64.txt','utf8').trim(),'base64'))"
       - run: npm install
