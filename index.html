@@ -855,6 +855,8 @@ const PRINT_TYPES={
   invoice:{label:'Sales invoice',title:'SALES INVOICE',paper:'A4dual'},
   purchase:{label:'Purchase invoice',title:'PURCHASE INVOICE',paper:'A4'},
   picklist:{label:'Picklist / load sheet',title:'PICKLIST & LOAD SHEET',paper:'A4'},
+  gin:{label:'Goods issue note (GIN)',title:'GOODS ISSUE NOTE',paper:'A4'},
+  grn:{label:'Goods received note (GRN)',title:'GOODS RECEIVED NOTE',paper:'A4'},
   ledger:{label:'Shop ledger',title:'SHOP LEDGER',paper:'A4'},
   recovery:{label:'Recovery receipt',title:'RECOVERY RECEIPT',paper:'A5'},
   returnSlip:{label:'Return / credit note',title:'RETURN NOTE',paper:'A5'},
@@ -871,6 +873,7 @@ const MODULES=[
   {id:'invoices',label:'Sales invoices',icon:'📄',group:'Sales'},
   {id:'delivery',label:'Delivery dates',icon:'📅',group:'Sales'},
   {id:'picklist',label:'Picklist / load sheet',icon:'🚚',group:'Sales'},
+  {id:'journey',label:'Journey plan',icon:'🗓️',group:'Sales'},
   {id:'returns',label:'Returns',icon:'🔄',group:'Sales'},
   {id:'claims',label:'Company claims',icon:'⚠️',group:'Sales'},
   {id:'schemes',label:'Scheme builder',icon:'🎁',group:'Sales'},
@@ -878,6 +881,7 @@ const MODULES=[
   {id:'purchases',label:'Purchase invoices',icon:'📑',group:'Purchase & stock'},
   {id:'suppliers',label:'Supplier dues',icon:'📒',group:'Purchase & stock'},
   {id:'products',label:'Products & stock',icon:'📦',group:'Purchase & stock'},
+  {id:'stocktake',label:'Stock taking & adjustment',icon:'📋',group:'Purchase & stock'},
   {id:'collection',label:'Supply man collection',icon:'💵',group:'Recovery'},
   {id:'recovery',label:'Market recovery',icon:'💰',group:'Recovery'},
   {id:'shops',label:'Shops & routes',icon:'🏪',group:'Customers'},
@@ -934,7 +938,7 @@ function freshDB(){return{
     {id:'u_dev',username:'developer',name:'Fatima-Tech Developer',role:'developer',pass:hashPass('developer','Fatima@2022'),active:true,mustChange:false},
     {id:'u_admin',username:'admin',name:'Admin',role:'admin',pass:hashPass('admin','admin'),active:true,mustChange:false,perms:ROLE_DEFAULTS.admin.slice()}
   ],
-  products:[],shops:[],invoices:[],purchases:[],supplierPayments:[],recoveries:[],collections:[],returns:[],claims:[],schemes:[],
+  products:[],shops:[],invoices:[],purchases:[],supplierPayments:[],recoveries:[],collections:[],returns:[],claims:[],schemes:[],jplans:[],stockAdj:[],
   expenses:[],accounts:[{id:'acc_cash',name:'Cash in hand',type:'cash',opening:0,openingDate:today()}],transfers:[],
   staffAdv:[],salarySetup:{},attendance:{},salaries:[],investors:[],investorTxns:[],activity:[],dayEnds:[],picklists:[],counters:{inv:0,pur:0,clm:0,pick:0},
   licence:{limit:200,unlimited:false,devName:'Fatima-Tech',phone:'',whatsapp:'',email:'',message:'Your free limit of invoices is complete. Please purchase the full version to continue.'}
@@ -1165,7 +1169,7 @@ function productPcs(p){return N(p.packing)||1}
 function splitPcs(p,pcs){const pk=productPcs(p);const neg=pcs<0;pcs=Math.abs(Math.round(pcs));const c=Math.floor(pcs/pk),l=pcs%pk;return (neg?'-':'')+c+' ctn'+(l?' + '+l+' pcs':'')}
 function stockMap(){if(CACHE.stock)return CACHE.stock;const m={};const add=(id,v)=>{m[id]=(m[id]||0)+N(v)};
   DB.products.forEach(p=>add(p.id,p.openingPcs));DB.purchases.forEach(pu=>pu.items.forEach(it=>add(it.productId,it.pcs)));
-  activeInv().forEach(iv=>iv.items.forEach(it=>add(it.productId,-soldQty(it))));DB.returns.forEach(r=>{if(r.toStock)add(r.productId,r.pcs)});DB.claims.forEach(c=>{if(c.deductStock)add(c.productId,-N(c.pcs))});
+  activeInv().forEach(iv=>iv.items.forEach(it=>add(it.productId,-soldQty(it))));DB.returns.forEach(r=>{if(r.toStock)add(r.productId,r.pcs)});DB.claims.forEach(c=>{if(c.deductStock)add(c.productId,-N(c.pcs))});DB.stockAdj.forEach(a=>add(a.productId,N(a.diff)));
   return CACHE.stock=m}
 /* booked = on invoices that are not on a picklist yet (goods still in the godown) */
 function bookedMap(){if(CACHE.booked)return CACHE.booked;const m={};activeInv().filter(i=>!i.picklist).forEach(i=>i.items.forEach(it=>m[it.productId]=(m[it.productId]||0)+soldQty(it)));return CACHE.booked=m}
@@ -2230,6 +2234,22 @@ const PL_COLS=[{t:'Product'},{t:'Brand'},{t:'Pack',n:1},{t:'Cartons',n:1},{t:'Lo
 const plRow=r=>[r.name,r.brand||'',r.packing,Math.floor(r.pcs/r.packing),r.pcs%r.packing,r.pcs,r.amount];
 const plFoot=rows=>['Total','','',sum(rows,r=>Math.floor(r.pcs/r.packing)),'',sum(rows,r=>r.pcs),sum(rows,r=>r.amount)];
 function plBookers(dateType,date,smId){const ids=[...new Set(activeInv().filter(i=>i[dateType]===date&&(!smId||i.supplymanId===smId)).map(i=>i.bookerId))];return ids.map(id=>({id,name:(byId('users',id)||{}).name||(activeInv().find(i=>i.bookerId===id)||{}).bookerName||'Booker'})).sort((a,b)=>a.name.localeCompare(b.name))}
+function ginBody(p){
+  const inv=DB.invoices.filter(i=>p.invoices.includes(i.no));const agg={};
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,packing:it.packing,pcs:0};a.pcs+=soldQty(it)}));
+  const rows=Object.values(agg).map(a=>[a.name,a.packing,splitPcs(a,a.pcs),a.pcs]);
+  const sm=(byId('users',p.smId)||{}).name||'';
+  return `<div class="meta"><div><b>GIN #:</b> ${esc(p.no)}</div><div><b>Date:</b> ${fmtDate(p.date)}</div><div><b>Booker:</b> ${esc(p.label)}</div>${sm?`<div><b>Supply man:</b> ${esc(sm)}</div>`:''}<div><b>Invoices:</b> ${p.invoices.length}</div></div>
+   <p class="small">Godown se goods issue kar diye gaye hain — neeche sign karke receive karein.</p>
+   ${tableHTMLPrint([{t:'Product'},{t:'Pack',n:1},{t:'Qty issued'},{t:'Total pcs',n:1}],rows,['Total','','',fmt(sum(rows,r=>r[3]))])}
+   <div class="meta" style="margin-top:26px"><div><b>Issued by (store):</b> ____________</div><div><b>Received by:</b> ____________</div></div>`;
+}
+function grnBody(p){
+  return `<div class="meta"><div><b>GRN #:</b> ${esc(p.no)}</div><div><b>Date:</b> ${fmtDate(p.date)}</div><div><b>Supplier:</b> ${esc(p.supplier)}</div>${p.ref?`<div><b>Supplier invoice #:</b> ${esc(p.ref)}</div>`:''}</div>
+   <p class="small">Neeche ka maal godown mein receive kar liya gaya hai.</p>
+   ${tableHTMLPrint([{t:'#'},{t:'Product'},{t:'Pack',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Total pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1}],p.items.map((it,ix)=>[ix+1,it.name,it.packing,it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount)]),['','Total','','','',fmt(sum(p.items,i=>i.pcs)),'',fmt(p.total)])}
+   <div class="meta" style="margin-top:26px"><div><b>Received by:</b> ____________</div><div><b>Checked by:</b> ____________</div></div>`;
+}
 function picklistPrintBody(p){
   const d=picklistData(p.dateType,p.date,p.bookerId,p.smId);const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
   const sms=[...new Set(d.inv.map(i=>i.supplyman).filter(Boolean))].join(', ');
@@ -2243,12 +2263,39 @@ function picklistTotalBody(dateType,date,smId,bookers){
    tableHTMLPrint(PL_COLS,d.rows.map(r=>fx(plRow(r))),fx(plFoot(d.rows)))+
    `<h4>Booker wise summary</h4>`+tableHTMLPrint([{t:'Booker'},{t:'Invoices',n:1},{t:'Cartons',n:1},{t:'Amount',n:1}],bookers.map(b=>{const x=picklistData(dateType,date,b.id,smId);return[b.name,x.inv.length,sum(x.rows,r=>Math.floor(r.pcs/r.packing)),fmt(sum(x.inv,i=>i.net))]}),['Total',d.inv.length,sum(d.rows,r=>Math.floor(r.pcs/r.packing)),fmt(sum(d.inv,i=>i.net))]);
 }
+let JP={bookerId:'',weekday:new Date().getDay()};
+const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function planOf(bookerId,weekday){return (DB.jplans||[]).find(p=>p.bookerId===bookerId&&N(p.weekday)===N(weekday))}
+function visitInfo(shopId,date){const sale=sum(activeInv().filter(i=>i.shopId===shopId&&i.date===date),i=>i.net);const rec=sum(approvedRec().filter(r=>r.shopId===shopId&&r.date===date),r=>N(r.amount)+N(r.adjust))+sum(DB.collections.filter(c=>c.shopId===shopId&&c.date===date),c=>c.amount);return{sale,rec,visited:sale>0||rec>0}}
+VIEWS.journey=el=>{
+  const bookers=usersByRole('booker');if(!JP.bookerId&&bookers[0])JP.bookerId=bookers[0].id;
+  el.innerHTML=`<div class="card"><h3>Journey plan — booker ka din-war route plan</h3>
+   <div class="grid">${F('Booker',sel('jpB',bookers.map(u=>({v:u.id,t:u.name||u.username})),JP.bookerId))}${F('Weekday (plan)',sel('jpW',WD.map((d,ix)=>({v:ix,t:d})),JP.weekday))}${F('Route filter',sel('jpR',[...new Set(DB.shops.filter(x=>x.bookerId===JP.bookerId).map(x=>x.route).filter(Boolean))],'','All routes'))}</div>
+   <div id="jpPlan" class="mt"></div>
+   <div class="row mt"><button class="btn pri" id="jpSave">💾 Plan save karein</button></div></div>
+   <div class="card"><h3>Visit monitoring</h3><div class="grid">${F('Date',inp('jpDate',today(),'date'))}</div><div id="jpToday" class="mt"></div></div>`;
+  const drawPlan=()=>{const plan=planOf(JP.bookerId,JP.weekday);const inPlan={};(plan?plan.items:[]).forEach(it=>inPlan[it.shopId]=it.seq);
+    const shops=DB.shops.filter(x=>x.bookerId===JP.bookerId&&(!V('jpR')||x.route===V('jpR')));
+    $('#jpPlan').innerHTML=shops.length?table([{t:'Plan mein?'},{t:'Seq',n:1},{t:'Shop'},{t:'Route'},{t:'Due',n:1},{t:'Last sale'}],shops.map((x,ix)=>[`<input type="checkbox" data-jpin="${x.id}" ${x.id in inPlan?'checked':''}>`,inp('jps_'+x.id,inPlan[x.id]!=null?inPlan[x.id]:ix+1,'number','style="width:64px"'),esc(x.name),esc(x.route||''),fmt(shopDue(x.id)),(activeInv().filter(i=>i.shopId===x.id).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0]||{}).date||'—'])):'<div class="empty">Is booker ki koi shop nahi hai.</div>'};
+  const drawToday=()=>{const d=V('jpDate');const wd=new Date(d+'T00:00:00').getDay();const plan=planOf(JP.bookerId,wd);
+    if(!plan||!plan.items.length){$('#jpToday').innerHTML=`<div class="empty">${fmtDate(d)} (${WD[wd]}) ke liye is booker ka plan nahi bana hua.</div>`;return}
+    const rows=plan.items.slice().sort((a,b)=>a.seq-b.seq).map(it=>{const sh=byId('shops',it.shopId);if(!sh)return null;const v=visitInfo(sh.id,d);return[it.seq,esc(sh.name),esc(sh.route||''),v.visited?badge('Visited','ok'):badge('Pending','warn'),fmt(v.sale),fmt(v.rec)]}).filter(Boolean);
+    const done=rows.filter(r=>String(r[3]).includes('Visited')).length;
+    $('#jpToday').innerHTML=`<p class="small muted"><b>${fmtDate(d)} (${WD[wd]})</b> — Plan: ${rows.length} shops • Visited: <b>${done}</b> • Sale: <b>${money(sum(rows,r=>parseFloat(String(r[4]).replace(/,/g,''))||0))}</b></p>`+table([{t:'Seq',n:1},{t:'Shop'},{t:'Route'},{t:'Status'},{t:'Sale',n:1},{t:'Recovery',n:1}],rows)};
+  $('#jpB').onchange=()=>{JP.bookerId=V('jpB');render()};
+  $('#jpW').onchange=()=>{JP.weekday=N(V('jpW'));drawPlan()};
+  $('#jpR').onchange=drawPlan;$('#jpDate').onchange=drawToday;
+  $('#jpSave').onclick=()=>{const items=[];$$('#jpPlan [data-jpin]').forEach(c=>{if(c.checked)items.push({shopId:c.dataset.jpin,seq:N(V('jps_'+c.dataset.jpin))||items.length+1})});items.sort((a,b)=>a.seq-b.seq);
+    let plan=planOf(JP.bookerId,JP.weekday);if(plan)plan.items=items;else{(DB.jplans=DB.jplans||[]).push({id:uid(),bookerId:JP.bookerId,weekday:JP.weekday,items})}
+    log('Journey','Journey plan saved',(byId('users',JP.bookerId)||{}).name||'',WD[JP.weekday]+' — '+items.length+' shops');save();toast('Plan save ho gaya — '+items.length+' shops.');drawPlan();drawToday()};
+  drawPlan();drawToday();
+};
 VIEWS.picklist=el=>{
   el.innerHTML=`<div class="card"><h3>Picklist / vehicle load sheet</h3><div class="grid">
    ${F('Date by',sel('plDT',[{v:'deliveryDate',t:'Delivery date'},{v:'date',t:'Order date'}],'deliveryDate'))}${F('Date',inp('plD',today(),'date'))}
    ${F('Booker',sel('plB',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),'','All bookers (separate per booker)'))}${F('Supply man',sel('plS',usersByRole('supplyman').map(u=>({v:u.id,t:u.name||u.username})),'','All'))}</div>
    <div class="row mt"><button class="btn pri" id="plGen">View picklist</button><button class="btn" id="plSave">💾 ${can('print')?'Save & print':'Save picklist'}</button></div><div id="plOut" class="mt"></div></div>
-   <div class="card"><h3>Saved picklists</h3>${table([{t:'#'},{t:'Date'},{t:'Booker'},{t:'Invoices',n:1},{t:'Amount',n:1},{t:'Time'},{t:''}],DB.picklists.slice().reverse().slice(0,150).map(p=>[esc(p.no),fmtDate(p.date),esc(p.label),p.invoices.length,fmt(p.amount),esc(p.at||''),`<button class="btn sm" data-ppl="${p.id}">🖨️</button>${can('delete')?` <button class="btn sm bad" data-dpl="${p.id}">🗑️</button>`:''}`]))}</div>`;
+   <div class="card"><h3>Saved picklists</h3>${table([{t:'#'},{t:'Date'},{t:'Booker'},{t:'Invoices',n:1},{t:'Amount',n:1},{t:'Time'},{t:''}],DB.picklists.slice().reverse().slice(0,150).map(p=>[esc(p.no),fmtDate(p.date),esc(p.label),p.invoices.length,fmt(p.amount),esc(p.at||''),`<button class="btn sm" data-ppl="${p.id}">🖨️</button> <button class="btn sm" data-gin="${p.id}">📋 GIN</button>${can('delete')?` <button class="btn sm bad" data-dpl="${p.id}">🗑️</button>`:''}`]))}</div>`;
   const targets=()=>V('plB')?[{id:V('plB'),name:(byId('users',V('plB'))||{}).name||''}]:plBookers(V('plDT'),V('plD'),V('plS'));
   const gen=()=>{const bks=targets();const fx=a=>a.map(v=>typeof v==='number'?fmt(v):esc(v));
     if(!bks.length){$('#plOut').innerHTML='<div class="empty">No invoices on this date.</div>';return bks}
@@ -2263,6 +2310,7 @@ VIEWS.picklist=el=>{
     const bodies=recs.map(picklistPrintBody);if(recs.length>1)bodies.push(picklistTotalBody(V('plDT'),V('plD'),smId,bks));
     if(can('print'))printDoc('picklist',bodies);toast(recs.length+' picklist(s) saved.');render()};
   $$('[data-ppl]').forEach(b=>b.onclick=()=>printDoc('picklist',picklistPrintBody(byId('picklists',b.dataset.ppl))));
+  $$('[data-gin]').forEach(b=>b.onclick=()=>printDoc('gin',ginBody(byId('picklists',b.dataset.gin))));
   $$('[data-dpl]').forEach(b=>b.onclick=()=>confirmBox('Delete this picklist? Its invoices go back to "booked, not loaded".',()=>{const pl=byId('picklists',b.dataset.dpl);if(pl)DB.invoices.forEach(i=>{if(i.picklist===pl.no)delete i.picklist});DB.picklists=DB.picklists.filter(p=>p.id!==b.dataset.dpl);log('Sales','Picklist deleted',pl?pl.no:'');save();render()}));
   gen();
 };
@@ -2413,8 +2461,9 @@ function purchaseBody(p){const due=r2(N(p.total)-N(p.paidNow));return`<div class
 VIEWS.purchases=el=>{
   el.innerHTML=`<div class="card"><h3>Purchase invoices</h3><div class="grid">${dateRange('pl',thisMonth()+'-01',today())}${F('Search',inp('plQ','','search'))}</div><div id="plO" class="mt"></div></div>`;
   const run=()=>{const q=V('plQ').toLowerCase();const l=DB.purchases.filter(p=>inRange(p.date,V('plFrom'),V('plTo'))&&(!q||(p.no+p.supplier+p.ref).toLowerCase().includes(q))).sort((a,b)=>b.date.localeCompare(a.date));
-    $('#plO').innerHTML=table([{t:'Purchase #'},{t:'Date'},{t:'Supplier'},{t:'Ref'},{t:'Items',n:1},{t:'Total',n:1},{t:'Paid',n:1},{t:'Due',n:1},{t:''}],l.map(p=>[esc(p.no),fmtDate(p.date),esc(p.supplier),esc(p.ref||''),p.items.length,fmt(p.total),fmt(p.paidNow),fmt(N(p.total)-N(p.paidNow)),`<div class="row"><button class="btn sm" data-pv="${p.id}">👁️</button><button class="btn sm" data-pp="${p.id}">🖨️</button>${p.attachment?`<button class="btn sm" data-pa="${p.id}">📎</button>`:''}${can('edit')?`<button class="btn sm" data-pe="${p.id}">✏️</button>`:''}${can('delete')?`<button class="btn sm bad" data-pd="${p.id}">🗑️</button>`:''}</div>`]),['','',l.length+' invoices','','',fmt(sum(l,p=>p.total)),fmt(sum(l,p=>p.paidNow)),fmt(sum(l,p=>N(p.total)-N(p.paidNow))),'']);
+    $('#plO').innerHTML=table([{t:'Purchase #'},{t:'Date'},{t:'Supplier'},{t:'Ref'},{t:'Items',n:1},{t:'Total',n:1},{t:'Paid',n:1},{t:'Due',n:1},{t:''}],l.map(p=>[esc(p.no),fmtDate(p.date),esc(p.supplier),esc(p.ref||''),p.items.length,fmt(p.total),fmt(p.paidNow),fmt(N(p.total)-N(p.paidNow)),`<div class="row"><button class="btn sm" data-pv="${p.id}">👁️</button><button class="btn sm" data-pp="${p.id}">🖨️</button><button class="btn sm" data-grn="${p.id}">📋 GRN</button>${p.attachment?`<button class="btn sm" data-pa="${p.id}">📎</button>`:''}${can('edit')?`<button class="btn sm" data-pe="${p.id}">✏️</button>`:''}${can('delete')?`<button class="btn sm bad" data-pd="${p.id}">🗑️</button>`:''}</div>`]),['','',l.length+' invoices','','',fmt(sum(l,p=>p.total)),fmt(sum(l,p=>p.paidNow)),fmt(sum(l,p=>N(p.total)-N(p.paidNow))),'']);
     $$('[data-pp]').forEach(b=>b.onclick=()=>printDoc('purchase',purchaseBody(byId('purchases',b.dataset.pp))));
+    $$('[data-grn]').forEach(b=>b.onclick=()=>printDoc('grn',grnBody(byId('purchases',b.dataset.grn))));
     $$('[data-pv]').forEach(b=>b.onclick=()=>printDoc('purchase',purchaseBody(byId('purchases',b.dataset.pv)),{view:true}));
     $$('[data-pa]').forEach(b=>b.onclick=()=>modal('Invoice attachment',`<img src="${byId('purchases',b.dataset.pa).attachment}" style="max-width:100%">`));
     $$('[data-pe]').forEach(b=>b.onclick=()=>{if(!can('edit'))return noRight('edit');const p=byId('purchases',b.dataset.pe);if(!guard(p.date))return;PUR={items:JSON.parse(JSON.stringify(p.items)),editId:p.id};go('purchase')});
@@ -2430,6 +2479,31 @@ VIEWS.suppliers=el=>{
   $$('[data-dsp]').forEach(b=>b.onclick=()=>guard((byId('supplierPayments',b.dataset.dsp)||{}).date)&&confirmBox('Delete this payment?',()=>{DB.supplierPayments=DB.supplierPayments.filter(x=>x.id!==b.dataset.dsp);save();render()}));
 };
 
+VIEWS.stocktake=el=>{
+  el.innerHTML=`<div class="card"><h3>Physical stock taking<span class="sp"></span><button class="btn sm" id="stPrint">🖨️ Blank count sheet</button></h3>
+   <div class="grid">${F('Date',inp('stDate',today(),'date'))}${F('Reason / note',inp('stWhy','','text','placeholder="Monthly count, damage check..."'),'wide')}${F('Search',inp('stQ','','search','placeholder="Product name"'))}</div>
+   <p class="small muted">System godown stock ke samne asal ginti (counted) likhein — farq khud banega. Sirf unhi products ki adjustment bane gi jin ki ginti likhi ho gi aur farq ho ga.</p>
+   <div id="stO" class="mt"></div>
+   <div class="row mt"><button class="btn pri" id="stSave">💾 Adjustments save karein</button></div></div>
+   <div class="card"><h3>Stock adjustments record</h3><div id="stAdj"></div></div>`;
+  const draw=()=>{const q=V('stQ').toLowerCase();const list=DB.products.filter(p=>!q||p.name.toLowerCase().includes(q));
+    $('#stO').innerHTML=table([{t:'Product'},{t:'Pack',n:1},{t:'System godown'},{t:'Counted ctn'},{t:'Counted pcs'},{t:'Difference'}],list.map(p=>{const gd=godownOf(p.id);return[esc(p.name),p.packing,splitPcs(p,gd),`<input type="number" min="0" data-stc="${p.id}" style="width:76px">`,`<input type="number" min="0" data-stp="${p.id}" style="width:76px">`,`<span data-std="${p.id}">—</span>`]}))};
+  const calc=pid=>{const p=byId('products',pid);if(!p)return;const cEl=$(`[data-stc="${pid}"]`),pEl=$(`[data-stp="${pid}"]`),dEl=$(`[data-std="${pid}"]`);if(!cEl||!pEl||!dEl)return;
+    if(cEl.value===''&&pEl.value===''){dEl.textContent='—';return}
+    const counted=N(cEl.value)*N(p.packing)+N(pEl.value);const diff=counted-godownOf(pid);
+    dEl.innerHTML=diff===0?badge('OK — farq nahi','ok'):diff>0?badge('+'+splitPcs(p,diff),'warn'):badge('−'+splitPcs(p,-diff),'bad')};
+  const drawAdj=()=>{$('#stAdj').innerHTML=table([{t:'Adj #'},{t:'Date'},{t:'Product'},{t:'System',n:1},{t:'Counted',n:1},{t:'Difference',n:1},{t:'Reason'},{t:'By'},{t:''}],DB.stockAdj.slice().reverse().map(a=>[esc(a.no),fmtDate(a.date),esc(a.productName),a.systemPcs,a.countedPcs,(a.diff>0?'+':'')+a.diff,esc(a.reason||''),esc(a.by||''),can('delete')?`<button class="btn sm bad" data-dsa="${a.id}">🗑️</button>`:'']))};
+  $('#stO').addEventListener('input',e=>{const t=e.target;const pid=t.dataset&&(t.dataset.stc||t.dataset.stp);if(pid)calc(pid)});
+  $('#stQ').oninput=draw;
+  $('#stPrint').onclick=()=>printDoc('report',tableHTMLPrint([{t:'Product'},{t:'Pack',n:1},{t:'System godown'},{t:'Counted ctn'},{t:'Counted pcs'},{t:'Sign'}],DB.products.map(p=>[p.name,p.packing,splitPcs(p,godownOf(p.id)),'','',''])),{title:'Stock count sheet',sub:'Date: '+fmtDate(V('stDate'))+' — ginti likh kar sign karein'});
+  $('#stSave').onclick=()=>{if(!guard(V('stDate')))return;let n=0;
+    DB.products.forEach(p=>{const cEl=$(`[data-stc="${p.id}"]`),pEl=$(`[data-stp="${p.id}"]`);if(!cEl||!pEl||(cEl.value===''&&pEl.value===''))return;const counted=N(cEl.value)*N(p.packing)+N(pEl.value);const sys=godownOf(p.id);const diff=counted-sys;if(diff===0)return;
+      DB.stockAdj.push({id:uid(),no:nextNo('adj','ADJ-'),date:V('stDate'),productId:p.id,productName:p.name,systemPcs:sys,countedPcs:counted,diff,reason:V('stWhy'),by:ME.username});n++});
+    if(!n)return toast('Koi farq wali adjustment nahi mili.',true);
+    log('Stock','Stock adjustment',n+' products',V('stWhy'));save();toast(n+' adjustments save ho gayin — stock update ho gaya.');render()};
+  draw();drawAdj();
+  $$('#stAdj [data-dsa]').forEach(b=>b.onclick=()=>confirmBox('Ye adjustment delete karein? Stock purani halat par wapas chala jayega.',()=>{DB.stockAdj=DB.stockAdj.filter(a=>a.id!==b.dataset.dsa);save();render()}));
+};
 /* ---------- PRODUCTS & STOCK ---------- */
 VIEWS.products=el=>{
   el.innerHTML=`<div class="card"><h3>Products<span class="sp"></span>${isAdmin()?'<button class="btn sm" id="prImp">📥 Import (Excel / PDF / image)</button><button class="btn sm pri" id="prNew">+ New product</button>':''}<button class="btn sm" id="prXls">📊 Excel</button><button class="btn sm" id="prPrint">🖨️</button></h3>
