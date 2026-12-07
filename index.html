@@ -873,6 +873,7 @@ const MODULES=[
   {id:'picklist',label:'Picklist / load sheet',icon:'🚚',group:'Sales'},
   {id:'returns',label:'Returns',icon:'🔄',group:'Sales'},
   {id:'claims',label:'Company claims',icon:'⚠️',group:'Sales'},
+  {id:'schemes',label:'Scheme builder',icon:'🎁',group:'Sales'},
   {id:'purchase',label:'Purchase entry',icon:'📥',group:'Purchase & stock'},
   {id:'purchases',label:'Purchase invoices',icon:'📑',group:'Purchase & stock'},
   {id:'suppliers',label:'Supplier dues',icon:'📒',group:'Purchase & stock'},
@@ -933,7 +934,7 @@ function freshDB(){return{
     {id:'u_dev',username:'developer',name:'Fatima-Tech Developer',role:'developer',pass:hashPass('developer','Fatima@2022'),active:true,mustChange:false},
     {id:'u_admin',username:'admin',name:'Admin',role:'admin',pass:hashPass('admin','admin'),active:true,mustChange:false,perms:ROLE_DEFAULTS.admin.slice()}
   ],
-  products:[],shops:[],invoices:[],purchases:[],supplierPayments:[],recoveries:[],collections:[],returns:[],claims:[],
+  products:[],shops:[],invoices:[],purchases:[],supplierPayments:[],recoveries:[],collections:[],returns:[],claims:[],schemes:[],
   expenses:[],accounts:[{id:'acc_cash',name:'Cash in hand',type:'cash',opening:0,openingDate:today()}],transfers:[],
   staffAdv:[],salarySetup:{},attendance:{},salaries:[],investors:[],investorTxns:[],activity:[],dayEnds:[],picklists:[],counters:{inv:0,pur:0,clm:0,pick:0},
   licence:{limit:200,unlimited:false,devName:'Fatima-Tech',phone:'',whatsapp:'',email:'',message:'Your free limit of invoices is complete. Please purchase the full version to continue.'}
@@ -1200,6 +1201,60 @@ function allLedgers(){
 function shopLedger(shopId,to){const L=allLedgers()[shopId]||[];return (to?L.filter(x=>!(x.date>to)):L).map(x=>({...x}))}
 function shopDue(shopId){const L=allLedgers()[shopId];return L&&L.length?L[L.length-1].bal:0}
 /* ---------- upgrades: price lists, monthly targets, credit aging ---------- */
+/* ---------- S&D upgrade phase 1: scheme builder + auto claims, knock-off ---------- */
+function activeSchemes(date){return (DB.schemes||[]).filter(s=>s.active!==false&&(!s.from||date>=s.from)&&(!s.to||date<=s.to))}
+function schemeMatch(s,it){if(s.scope==='brand')return (it.brand||'')===(s.brand||'');if(s.scope==='product')return it.productId===s.productId;return true}
+function applySchemes(items,date){
+  const applied=[];const gross0=sum(items,i=>i.gross);
+  activeSchemes(date).forEach(s=>{
+    const match=items.filter(it=>schemeMatch(s,it));if(!match.length)return;
+    if(s.type==='qty'){
+      const tot=sum(match,i=>i.pcs);const mult=Math.floor(tot/Math.max(1,N(s.buyQty)));if(mult<=0||N(s.freeQty)<=0)return;
+      const cand=match.filter(it=>!N(it.freePcs));if(!cand.length)return;
+      const tgt=cand[0];const free=mult*N(s.freeQty);tgt.freePcs=free;
+      applied.push({scheme:s,benefit:free+' pcs free ('+tgt.name+')',value:r2(free*costPerPc(tgt.productId)),freePcs:free,productId:tgt.productId});
+    }else if(s.type==='pct'){
+      const tot=sum(match,i=>i.pcs);if(tot<N(s.minQty||0))return;
+      let val=0;match.forEach(it=>{const d=r2(it.gross*N(s.pct)/100);if(d>0){it.schemeDisc=r2(N(it.schemeDisc)+d);it.disc=r2(it.disc+d);val+=d}});
+      if(val>0)applied.push({scheme:s,benefit:N(s.pct)+'% discount',value:r2(val)});
+    }else if(s.type==='bill'){
+      if(gross0<N(s.minAmt))return;
+      const big=items.slice().sort((a,b)=>b.gross-a.gross)[0];if(!big)return;
+      const d=Math.min(N(s.flatAmt),big.gross-N(big.disc));if(d<=0)return;
+      big.schemeDisc=r2(N(big.schemeDisc)+d);big.disc=r2(big.disc+d);
+      applied.push({scheme:s,benefit:'Rs '+fmt(d)+' bill discount',value:r2(d)});
+    }
+  });
+  return applied;
+}
+function schemePreview(items,date){return applySchemes(items.map(i=>({...i})),date)}
+function knockOff(shopId){
+  const sh=byId('shops',shopId);const chunks=[];
+  if(sh&&N(sh.opening)>0)chunks.push({date:sh.openingDate||'',no:'Opening balance',net:N(sh.opening),due:N(sh.opening)});
+  activeInv().filter(i=>i.shopId===shopId).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.no).localeCompare(String(b.no))).forEach(iv=>{const d=invDue(iv);if(d>0.004)chunks.push({date:iv.date,no:iv.no,net:N(iv.net),due:r2(d)})});
+  let pool=r2(sum(approvedRec().filter(r=>r.shopId===shopId),r=>N(r.amount)+N(r.adjust))+sum(DB.returns.filter(r=>r.shopId===shopId&&r.settle==='credit'),r=>N(r.amount)));
+  const rows=chunks.map(c=>{const a=Math.min(pool,c.due);pool=r2(pool-a);return{...c,allocated:r2(a),remaining:r2(c.due-a)}});
+  return{rows,advance:pool>0.004?r2(pool):0,totalDue:r2(sum(rows,r=>r.remaining))};
+}
+function showKnockOff(shopId){const sh=byId('shops',shopId);if(!sh)return;const k=knockOff(shopId);
+  modal('🎯 Knock-off — '+esc(sh.name),`<p class="small muted">Recovery aur credit returns ki raqam sab se purane bills par khud lagti hai (FIFO). Cash bills aur supply-man collection pehle hi un ke apne bill se minus ho chuke hain.</p>`+table([{t:'Date'},{t:'Bill'},{t:'Bill amount',n:1},{t:'Knocked off',n:1},{t:'Remaining',n:1},{t:'Status'}],k.rows.map(r=>[fmtDate(r.date),esc(r.no),fmt(r.net),fmt(r.allocated),fmt(r.remaining),r.remaining<=0.004?badge('Paid','ok'):r.allocated>0?badge('Partial','warn'):badge('Due','bad')]),['','Total','',fmt(sum(k.rows,x=>x.allocated)),fmt(k.totalDue),''])+(k.advance?`<p class="mt"><b>Advance:</b> ${money(k.advance)} — shop ke paas fazil raqam jama hai.</p>`:'')+`<p class="mt"><b>Total due (ledger):</b> ${money(shopDue(shopId))}</p>`,[{t:'Close',pri:1,fn:closeModal}]);}
+function editScheme(s){
+  const n=!s;s=s||{name:'',type:'qty',scope:'product',productId:'',brand:'',buyQty:0,freeQty:0,pct:0,minQty:0,minAmt:0,flatAmt:0,from:'',to:'',claimable:false,company:'',active:true};
+  modal(n?'New scheme':'Edit scheme',`<div class="grid">${F('Scheme name',inp('esN',s.name),'wide')}
+   ${F('Type',sel('esT',[{v:'qty',t:'Buy X, get Y free (pcs)'},{v:'pct',t:'% discount'},{v:'bill',t:'Bill amount par flat discount'}],s.type))}
+   ${F('Applies to',sel('esScope',[{v:'product',t:'One product'},{v:'brand',t:'Whole brand'},{v:'all',t:'All products'}],s.scope))}
+   ${F('Product',sel('esP',DB.products.map(p=>({v:p.id,t:p.name})),s.productId,'Select'))}
+   ${F('Brand',`<input id="esB" list="esBL" value="${esc(s.brand||'')}"><datalist id="esBL">${opt([...new Set(DB.products.map(p=>p.brand).filter(Boolean))])}</datalist>`)}
+   ${F('Buy qty (pcs)',inp('esBQ',s.buyQty,'number'))}${F('Free qty (pcs)',inp('esFQ',s.freeQty,'number'))}
+   ${F('Discount %',inp('esPct',s.pct,'number','step="0.01"'))}${F('Min qty for % (pcs)',inp('esMQ',s.minQty,'number'))}
+   ${F('Bill min amount',inp('esMA',s.minAmt,'number'))}${F('Flat discount (Rs)',inp('esFA',s.flatAmt,'number'))}
+   ${F('From date',inp('esFrom',s.from,'date'))}${F('To date',inp('esTo',s.to,'date'))}
+   ${F('Company (claim ke liye)',`<input id="esCo" list="esCoL" value="${esc(s.company||'')}"><datalist id="esCoL">${opt(supplierList())}</datalist>`)}
+   ${F('Options',`<label class="chip"><input type="checkbox" id="esClaim" ${s.claimable?'checked':''}> Claimable — auto claim bane</label> <label class="chip"><input type="checkbox" id="esAct" ${s.active!==false?'checked':''}> Active</label>`)}
+  </div>`,[{t:'Save',pri:1,fn:()=>{if(!V('esN'))return toast('Scheme ka naam likhein.',true);
+    Object.assign(s,{name:V('esN'),type:V('esT'),scope:V('esScope'),productId:V('esP'),brand:V('esB'),buyQty:N(V('esBQ')),freeQty:N(V('esFQ')),pct:N(V('esPct')),minQty:N(V('esMQ')),minAmt:N(V('esMA')),flatAmt:N(V('esFA')),from:V('esFrom'),to:V('esTo'),company:V('esCo'),claimable:$('#esClaim').checked,active:$('#esAct').checked});
+    if(n){s.id=uid();(DB.schemes=DB.schemes||[]).push(s)}log('Schemes',n?'Scheme created':'Scheme edited',s.name);save();closeModal();render()}}]);
+}
 function soldQty(it){return N(it.pcs)+N(it.freePcs)}
 function priceFor(p,shop){if(!p)return 0;const t=shop&&shop.priceType;if(t==='wholesale')return N(p.wholesalePc)||N(p.tradePc);if(t==='retail')return N(p.retailPc)||N(p.tradePc);return N(p.tradePc)}
 function bookerMonthSales(id,mo){mo=mo||thisMonth();return sum(activeInv().filter(i=>i.bookerId===id&&monthOf(i.date)===mo),i=>i.net)}
@@ -2018,6 +2073,7 @@ VIEWS.pos=el=>{
     <div class="prod-hint" id="pHint"></div>
     <div class="row mt"><button class="btn pri" id="pAdd">+ Add item (Enter)</button></div>
     <div class="totals" id="pTotals"></div>
+    <div class="prod-hint" id="pScheme"></div>
     <div class="row end mt"><button class="btn" id="pSave">💾 Save</button><button class="btn pri" id="pSavePrint">🖨️ Save & print</button></div>
    </div>`;
   const findP=()=>{const v=V('pProd').toLowerCase();return DB.products.find(p=>p.name.toLowerCase()===v||(p.sku&&p.sku.toLowerCase()===v))};
@@ -2046,7 +2102,7 @@ VIEWS.pos=el=>{
    <td><select id="pDType"><option value="pct">%</option><option value="pc">Rs/pc</option><option value="flat">Rs flat</option></select></td>
    <td><input id="pDVal" type="number" step="0.01"></td>
    <td class="amt" id="pDraftAmt">0</td><td></td></tr>`;
-  const drawTotals=()=>{const T=posItemTotals();$('#pTotals').innerHTML=`<span>Gross</span><b>${money(T.g)}</b><span>Discount</span><b>${money(T.d)}</b><span>Tax <input id="pTaxPct" type="number" step="0.01" min="0" value="${T.tp}" style="width:64px;padding:2px 5px;border:1px solid var(--line);border-radius:6px" title="Tax percent — is invoice par"> %</span><b>${money(T.tax)}</b><span class="big">Net total</span><b class="big">${money(T.net)}</b>`;const tpi=$('#pTaxPct');if(tpi)tpi.onchange=()=>{POS.taxPct=N(tpi.value);drawTotals()}};
+  const drawTotals=()=>{const ps=$('#pScheme');if(ps){const pv=!POS.editId&&POS.items.length?schemePreview(POS.items,V('pDate')):[];ps.innerHTML=pv.length?'🎁 Scheme lagegi: '+pv.map(a=>esc(a.scheme.name)+' — '+esc(a.benefit)).join(' • '):''}const T=posItemTotals();$('#pTotals').innerHTML=`<span>Gross</span><b>${money(T.g)}</b><span>Discount</span><b>${money(T.d)}</b><span>Tax <input id="pTaxPct" type="number" step="0.01" min="0" value="${T.tp}" style="width:64px;padding:2px 5px;border:1px solid var(--line);border-radius:6px" title="Tax percent — is invoice par"> %</span><b>${money(T.tax)}</b><span class="big">Net total</span><b class="big">${money(T.net)}</b>`;const tpi=$('#pTaxPct');if(tpi)tpi.onchange=()=>{POS.taxPct=N(tpi.value);drawTotals()}};
   const draw=()=>{$('#pGridBody').innerHTML=POS.items.map(rowHTML).join('')+draftHTML();wireDraft();drawTotals()};
   const draftAmt=()=>{const p=findP();const cell=$('#pDraftAmt');if(!cell)return;if(!p){cell.textContent='0';return}const pcs=N(V('pCtn'))*N(p.packing)+N(V('pPcs'));const rr=N(V('pRate'))||(V('pRatePer')==='ctn'?r2(priceFor(p,byId('shops',V('pShop')))*N(p.packing)):priceFor(p,byId('shops',V('pShop'))));const rate=V('pRatePer')==='ctn'?rr/N(p.packing):rr;const g=r2(pcs*rate);const dt=V('pDType'),dv=N(V('pDVal'));const d=r2(dt==='pct'?g*dv/100:dt==='pc'?pcs*dv:dv);cell.textContent=fmt(g-d);const pk=$('#pDraftPack');if(pk)pk.textContent=p.packing};
   function wireDraft(){
@@ -2095,13 +2151,15 @@ VIEWS.pos=el=>{
     if(!ed&&invLimitReached())return showBuyDialog();
     const shop=byId('shops',V('pShop'));if(!shop)return toast('Select a shop.',true);if(!guard(V('pDate'),ed&&ed.date))return;
     if(!POS.items.length){if(findP()&&(N(V('pCtn'))||N(V('pPcs')))){commitDraft();if(!POS.items.length)return}else return toast('Add at least one item.',true)}
+    const applied=ed?[]:applySchemes(POS.items,V('pDate'));
     const T=posItemTotals();const due=shopDue(shop.id)-(ed&&ed.shopId===shop.id?invDue(ed):0);
     if(V('pPay')==='credit'&&N(shop.creditLimit)&&due+T.net>N(shop.creditLimit)){if(S().creditLimitBlock)return toast('Credit limit exceeded. Order not saved.',true);if(!confirm('This exceeds the credit limit. Save anyway?'))return}
     const bk=byId('users',V('pBooker')),sm=byId('users',V('pSM'));
-    const rec={date:V('pDate'),deliveryDate:V('pDel')||V('pDate'),bookerId:V('pBooker'),bookerName:bk?bk.name||bk.username:'',supplymanId:V('pSM'),supplyman:sm?sm.name||sm.username:'',shopId:shop.id,shopName:shop.name,route:shop.route||'',payType:V('pPay'),accountId:V('pAcc')||'acc_cash',items:POS.items,gross:T.g,discount:T.d,tax:T.tax,taxPct:T.tp,net:T.net};
+    const rec={date:V('pDate'),deliveryDate:V('pDel')||V('pDate'),bookerId:V('pBooker'),bookerName:bk?bk.name||bk.username:'',supplymanId:V('pSM'),supplyman:sm?sm.name||sm.username:'',shopId:shop.id,shopName:shop.name,route:shop.route||'',payType:V('pPay'),accountId:V('pAcc')||'acc_cash',items:POS.items,schemes:applied.map(a=>a.scheme.name+' — '+a.benefit),gross:T.g,discount:T.d,tax:T.tax,taxPct:T.tp,net:T.net};
     let iv;if(ed){Object.assign(ed,rec,{editedBy:ME.username,editedAt:nowStamp()});iv=ed;log('Sales','Invoice edited',ed.no,money(T.net))}
     else{DB.meta.invMade=invUsed()+1;iv={id:uid(),no:nextNo('inv',S().invoicePrefix||'INV-'),status:'booked',createdBy:ME.username,createdAt:nowStamp(),...rec};DB.invoices.push(iv);log('Sales','Invoice created',iv.no,shop.name+' '+money(T.net))}
-    save();POS={items:[],editId:null};toast('Invoice '+iv.no+' saved.');if(print)printInvoice(iv);render();
+    applied.filter(a=>a.scheme.claimable&&a.value>0).forEach(a=>{DB.claims.push({id:uid(),no:nextNo('clm',S().claimPrefix||'CLM-'),date:rec.date,supplier:a.scheme.company||'Company',productId:a.productId||(iv.items[0]||{}).productId||'',productName:a.productId?((byId('products',a.productId)||{}).name||'Scheme'):'Scheme benefit',type:'Scheme',pcs:a.freePcs||0,rate:a.freePcs?r2(a.value/a.freePcs):0,amount:r2(a.value),deductStock:false,reason:'Auto claim — '+a.scheme.name+' on '+iv.no,auto:true,schemeId:a.scheme.id,invoiceNo:iv.no,status:'pending',by:ME.username})});
+    save();POS={items:[],editId:null};toast('Invoice '+iv.no+' saved.'+(applied.length?' 🎁 '+applied.map(a=>a.scheme.name).join(', '):''));if(print)printInvoice(iv);render();
   };
   $('#pSave').onclick=()=>saveInv(false);$('#pSavePrint').onclick=()=>saveInv(true);
   if($('#posCancelEdit'))$('#posCancelEdit').onclick=()=>{POS={items:[],editId:null};render()};
@@ -2245,7 +2303,7 @@ VIEWS.claims=el=>{
    ${F('Pieces',inp('cPcs','','number'))}${F('Cost rate / pc',inp('cRate','','number','step="0.01"'))}
    ${F('Deduct from stock?',sel('cDed',[{v:'0',t:'No (damaged goods already separated)'},{v:'1',t:'Yes, deduct from stock'}],'0'))}${F('Reason',inp('cWhy'),'wide')}</div>
    <div class="row mt"><button class="btn pri" id="cGo">Save claim</button></div></div>
-   <div class="card"><h3>Claims</h3>${table([{t:'Claim #'},{t:'Date'},{t:'Company'},{t:'Product'},{t:'Type'},{t:'Pcs',n:1},{t:'Amount',n:1},{t:'Status'},{t:''}],DB.claims.slice().reverse().map(c=>[esc(c.no),fmtDate(c.date),esc(c.supplier),esc(c.productName),c.type,c.pcs,fmt(c.amount),c.status==='received'?badge('Received '+fmt(c.receivedAmount),'ok'):badge('Pending','warn'),`<div class="row"><button class="btn sm" data-pc="${c.id}">🖨️</button>${c.status!=='received'&&isAdmin()?`<button class="btn sm" data-rc="${c.id}">✅ Received</button>`:''}${can('delete')?`<button class="btn sm bad" data-dc="${c.id}">🗑️</button>`:''}</div>`]))}</div>`;
+   <div class="card"><h3>Claims</h3>${table([{t:'Claim #'},{t:'Date'},{t:'Company'},{t:'Product'},{t:'Type'},{t:'Pcs',n:1},{t:'Amount',n:1},{t:'Status'},{t:''}],DB.claims.slice().reverse().map(c=>[esc(c.no),fmtDate(c.date),esc(c.supplier),esc(c.productName),esc(c.type)+(c.auto?' '+badge('Auto','info'):''),c.pcs,fmt(c.amount),c.status==='received'?badge('Received '+fmt(c.receivedAmount),'ok'):badge('Pending','warn'),`<div class="row"><button class="btn sm" data-pc="${c.id}">🖨️</button>${c.status!=='received'&&isAdmin()?`<button class="btn sm" data-rc="${c.id}">✅ Received</button>`:''}${can('delete')?`<button class="btn sm bad" data-dc="${c.id}">🗑️</button>`:''}</div>`]))}</div>`;
   $('#cProd').onchange=()=>{const p=byId('products',V('cProd'));if(p)$('#cRate').value=r2(costPerPc(p.id))};
   $('#cGo').onclick=()=>{const p=byId('products',V('cProd'));if(!p||!V('cSup'))return toast('Select a company and a product.',true);const pcs=N(V('cPcs'));if(pcs<=0)return toast('Enter pieces.',true);if(!guard(V('cDate')))return;
     const c={id:uid(),no:nextNo('clm',S().claimPrefix||'CLM-'),date:V('cDate'),supplier:V('cSup'),productId:p.id,productName:p.name,type:V('cType'),pcs,rate:N(V('cRate')),amount:r2(pcs*N(V('cRate'))),deductStock:V('cDed')==='1',reason:V('cWhy'),status:'pending',by:ME.username};
@@ -2254,6 +2312,18 @@ VIEWS.claims=el=>{
   $$('[data-rc]').forEach(b=>b.onclick=()=>{const c=byId('claims',b.dataset.rc);modal('Claim received: '+c.no,`<div class="grid">${F('Received amount',inp('crAmt',c.amount,'number'))}${F('Date',inp('crDate',today(),'date'))}${F('Account',sel('crAcc',accOptions(),'acc_cash'))}</div>`,[{t:'Save',pri:1,fn:()=>{if(!guard(V('crDate')))return;c.status='received';c.receivedAmount=N(V('crAmt'));c.receivedDate=V('crDate');c.accountId=V('crAcc');log('Claims','Claim received',c.no,money(c.receivedAmount));save();closeModal();render()}}])});
   $$('[data-dc]').forEach(b=>b.onclick=()=>guard((byId('claims',b.dataset.dc)||{}).date)&&confirmBox('Delete this claim?',()=>{DB.claims=DB.claims.filter(c=>c.id!==b.dataset.dc);save();render()}));
 };
+VIEWS.schemes=el=>{
+  el.innerHTML=`<div class="card"><h3>Scheme builder<span class="sp"></span>${isAdmin()?'<button class="btn sm pri" id="scNew">+ New scheme</button>':''}</h3>
+  <p class="small muted">Company ki schemes yahan banao — sale save hote waqt khud lag jayengi. Claimable scheme ka claim company ke naam par khud ban jayega (Claims screen mein Auto badge ke sath).</p>
+  <div id="scO" class="mt"></div></div>`;
+  const desc=s=>s.type==='qty'?`Buy ${s.buyQty} pcs → ${s.freeQty} free`:s.type==='pct'?`${s.pct}% off${N(s.minQty)?' (min '+s.minQty+' pcs)':''}`:`Bill ≥ Rs ${fmt(s.minAmt)} → Rs ${fmt(s.flatAmt)} off`;
+  const scope=s=>s.scope==='product'?((byId('products',s.productId)||{}).name||'Product'):s.scope==='brand'?('Brand: '+esc(s.brand||'')):'All products';
+  $('#scO').innerHTML=table([{t:'Scheme'},{t:'Type'},{t:'Applies to'},{t:'Benefit'},{t:'Period'},{t:'Claim'},{t:'Status'},{t:''}],(DB.schemes||[]).map(s=>[esc(s.name),s.type==='qty'?'Qty free':s.type==='pct'?'% discount':'Bill discount',scope(s),desc(s),(s.from?fmtDate(s.from):'—')+' to '+(s.to?fmtDate(s.to):'—'),s.claimable?('🏢 '+esc(s.company||'Company')):'—',s.active!==false?badge('Active','ok'):badge('Off','bad'),can('edit')?`<div class="row"><button class="btn sm" data-se2="${s.id}">✏️</button>${can('delete')?`<button class="btn sm bad" data-sd="${s.id}">🗑️</button>`:''}</div>`:'']));
+  $$('#scO [data-se2]').forEach(b=>b.onclick=()=>editScheme(byId('schemes',b.dataset.se2)));
+  $$('#scO [data-sd]').forEach(b=>b.onclick=()=>confirmBox('Delete this scheme?',()=>{DB.schemes=DB.schemes.filter(x=>x.id!==b.dataset.sd);save();render()}));
+  if($('#scNew'))$('#scNew').onclick=()=>editScheme(null);
+};
+
 /* =====================================================================
    PURCHASE
    ===================================================================== */
@@ -2456,8 +2526,8 @@ VIEWS.shops=el=>{
   el.innerHTML=`<div class="card"><h3>Shops & routes<span class="sp"></span>${isAdmin()||ME.role==='kpo'?'<button class="btn sm" id="shImp">📥 Import (Excel / PDF / image)</button>':''}<button class="btn sm pri" id="shNew">+ New shop</button></h3>
    <div class="grid">${F('Search',inp('shQ','','search'))}${F('Route',sel('shR',[...new Set(shops.map(s=>s.route).filter(Boolean))].sort(),'','All routes'))}${isAdmin()?F('Booker',sel('shB',bookers.map(u=>({v:u.id,t:u.name||u.username})),'','All')):''}</div><div id="shO" class="mt"></div></div>`;
   const run=()=>{const q=V('shQ').toLowerCase();const l=shops.filter(s=>(!q||[s.name,s.owner,s.phone].join(' ').toLowerCase().includes(q))&&(!V('shR')||s.route===V('shR'))&&(!V('shB')||s.bookerId===V('shB')));
-    $('#shO').innerHTML=table([{t:'Shop'},{t:'Owner'},{t:'Phone'},{t:'Route'},{t:'Segment'},{t:'Booker'},{t:'Limit',n:1},{t:'Balance',n:1},{t:''}],l.map(s=>{const d=shopDue(s.id);return[esc(s.name),esc(s.owner||''),esc(s.phone||''),esc(s.route||''),badge(s.segment||'Regular',(s.segment==='Platinum'?'info':s.segment==='Gold'?'warn':'')),esc((byId('users',s.bookerId)||{}).name||''),fmt(s.creditLimit),`<span class="${N(s.creditLimit)&&d>N(s.creditLimit)?'badge bad':''}">${fmt(d)}</span>`,`<div class="row"><button class="btn sm" data-sl="${s.id}">📒 Ledger</button>${can('edit')&&(isAdmin()||ME.role==='kpo'||s.bookerId===ME.id)?`<button class="btn sm" data-se="${s.id}">✏️</button>`:''}</div>`]}),['',l.length+' shops','','','','','',fmt(sum(l,s=>shopDue(s.id))),'']);
-    $$('[data-sl]').forEach(b=>b.onclick=()=>showLedger(b.dataset.sl));$$('[data-se]').forEach(b=>b.onclick=()=>editShop(byId('shops',b.dataset.se)))};
+    $('#shO').innerHTML=table([{t:'Shop'},{t:'Owner'},{t:'Phone'},{t:'Route'},{t:'Segment'},{t:'Booker'},{t:'Limit',n:1},{t:'Balance',n:1},{t:''}],l.map(s=>{const d=shopDue(s.id);return[esc(s.name),esc(s.owner||''),esc(s.phone||''),esc(s.route||''),badge(s.segment||'Regular',(s.segment==='Platinum'?'info':s.segment==='Gold'?'warn':'')),esc((byId('users',s.bookerId)||{}).name||''),fmt(s.creditLimit),`<span class="${N(s.creditLimit)&&d>N(s.creditLimit)?'badge bad':''}">${fmt(d)}</span>`,`<div class="row"><button class="btn sm" data-sl="${s.id}">📒 Ledger</button><button class="btn sm" data-ko="${s.id}">🎯 Knock-off</button>${can('edit')&&(isAdmin()||ME.role==='kpo'||s.bookerId===ME.id)?`<button class="btn sm" data-se="${s.id}">✏️</button>`:''}</div>`]}),['',l.length+' shops','','','','','',fmt(sum(l,s=>shopDue(s.id))),'']);
+    $$('[data-sl]').forEach(b=>b.onclick=()=>showLedger(b.dataset.sl));$$('[data-ko]').forEach(b=>b.onclick=()=>showKnockOff(b.dataset.ko));$$('[data-se]').forEach(b=>b.onclick=()=>editShop(byId('shops',b.dataset.se)))};
   ['shQ','shR','shB'].forEach(i=>$('#'+i)&&($('#'+i).oninput=run));run();
   $('#shNew').onclick=()=>editShop(null);if($('#shImp'))$('#shImp').onclick=()=>openImport('shops');
 };
@@ -2711,6 +2781,19 @@ const REPORTS={
   aging:{t:'Credit aging',b:()=>{const l=DB.shops.map(s=>[s,agingOf(s.id)]).filter(x=>x[1].total>0.5).sort((a,b)=>b[1].total-a[1].total);
     return{cols:[{t:'Shop'},{t:'Segment'},{t:'Total due',n:1},{t:'0-30 days',n:1},{t:'31-60 days',n:1},{t:'61-90 days',n:1},{t:'90+ days',n:1},{t:'Oldest open'}],rows:l.map(([s,a])=>[s.name,s.segment||'Regular',a.total,a.buckets['0-30'],a.buckets['31-60'],a.buckets['61-90'],a.buckets['90+'],a.oldest?fmtDate(a.oldest):'—']),foot:['Total','',sum(l,x=>x[1].total),sum(l,x=>x[1].buckets['0-30']),sum(l,x=>x[1].buckets['31-60']),sum(l,x=>x[1].buckets['61-90']),sum(l,x=>x[1].buckets['90+']),''],
     cards:[['Total market credit',money(sum(l,x=>x[1].total))],['90+ days (old dues)',money(sum(l,x=>x[1].buckets['90+']))]]}}},
+  roi:{t:'Return on investment (ROI)',b:(from,to)=>{const p=pnl(from,to);const upto=d=>!to||String(d||'')<=to;
+    const st={};const add=(id,v)=>{st[id]=(st[id]||0)+N(v)};DB.products.forEach(x=>add(x.id,x.openingPcs));DB.purchases.filter(x=>upto(x.date)).forEach(x=>x.items.forEach(it=>add(it.productId,it.pcs)));activeInv().filter(x=>upto(x.date)).forEach(x=>x.items.forEach(it=>add(it.productId,-soldQty(it))));DB.returns.filter(x=>x.toStock&&upto(x.date)).forEach(x=>add(x.productId,x.pcs));DB.claims.filter(x=>x.deductStock&&upto(x.date)).forEach(x=>add(x.productId,-N(x.pcs)));
+    const stockVal=sum(DB.products,x=>Math.max(0,st[x.id]||0)*costPerPc(x.id));
+    const credit=sum(DB.shops,sh=>{const L=shopLedger(sh.id,to);return Math.max(0,L.length?L[L.length-1].bal:0)});
+    const cashBank=sum(DB.accounts,a=>accountBalance(a.id,to));
+    const payable=sum(supplierList(),sn=>Math.max(0,sum(DB.purchases.filter(x=>x.supplier===sn&&upto(x.date)),x=>N(x.total)-N(x.paidNow))-sum(DB.supplierPayments.filter(x=>x.supplier===sn&&upto(x.date)),x=>x.amount)));
+    const invest=r2(stockVal+credit+cashBank-payable);
+    const days=from&&to?Math.max(1,Math.round((new Date(to+'T00:00:00')-new Date(from+'T00:00:00'))/86400000)+1):30;
+    const roiPct=invest>0?r2(p.net/invest*100):0;const monthly=r2(roiPct*30/days);const annual=r2(monthly*12);
+    return{cards:[['Net investment',money(invest)],['Net profit (period)',money(p.net)],['ROI (period)',roiPct+'%'],['ROI (monthly avg)',monthly+'%'],['ROI (annualized)',annual+'%']],
+     cols:[{t:'Item'},{t:'Amount',n:1},{t:'How it is worked out'}],
+     rows:[['Closing stock (at cost)',r2(stockVal),'Godown stock as on '+fmtDate(to)],['Market credit',r2(credit),'Shops ka total due'],['Cash + bank',r2(cashBank),'Saare accounts ka balance'],['Less: supplier payable',r2(-payable),'Company ko dena hai'],['Net investment',invest,'Stock + credit + cash − payable'],['Net profit (period)',p.net,'P&L report se — period ka'],['Expenses (period)',p.exp,'P&L report se'],['Salaries (period)',p.sal,'P&L report se']],
+     sub:'ROI = Net profit ÷ Net investment × 100 • S&D style distributor ROI • Period: '+(from?fmtDate(from):'Start')+' to '+fmtDate(to)}}},
   targets:{t:'Target vs achievement',f:()=>F('Month',inp('rMo',thisMonth(),'month')),b:()=>{const mo=V('rMo')||thisMonth();const rows=[];
     usersByRole('booker').forEach(u=>{const tg=N(u.targetMonthly),ac=bookerMonthSales(u.id,mo);if(tg>0||ac>0)rows.push([u.name||u.username,'Booker',tg,r2(ac),tg>0?Math.round(ac/tg*100):0,r2(Math.max(0,tg-ac))])});
     DB.shops.forEach(s=>{const tg=N(s.targetMonthly),ac=shopMonthSales(s.id,mo);if(tg>0||ac>0)rows.push([s.name,'Shop',tg,r2(ac),tg>0?Math.round(ac/tg*100):0,r2(Math.max(0,tg-ac))])});
@@ -2720,7 +2803,7 @@ const REPORTS={
   activity:{t:'Activity log',f:()=>dateRange('r',addDays(today(),-7),today())+F('User',sel('rU',visibleActUsers().map(u=>u.username),'','All')),b:()=>{const l=visibleActivity().filter(a=>inRange(a.at.slice(0,10),V('rFrom'),V('rTo'))&&(!V('rU')||a.user===V('rU')));return{cols:[{t:'Time'},{t:'User'},{t:'Module'},{t:'Action'},{t:'Record'},{t:'Detail'}],rows:l.map(a=>[a.at,a.user,a.module,a.action,a.record,a.details]),sub:'Privacy: developer ki activity sirf developer ko nazar aati hai.'}}}
 };
 /* Reports ki professional groups — sidebar links aur picker dono mein yahi tartib */
-const REPORT_GROUPS={daily:'Money & Credit',position:'Money & Credit',credit:'Money & Credit',creditBooker:'Money & Credit',statement:'Money & Credit',expenses:'Money & Credit',aging:'Money & Credit',sales:'Sales & Recovery',productSales:'Sales & Recovery',booker:'Sales & Recovery',recovery:'Sales & Recovery',discount:'Sales & Recovery',tax:'Sales & Recovery',stock:'Stock',returns:'Stock',pnl:'Profit',brand:'Profit',commission:'Profit',targets:'Profit',activity:'System'};
+const REPORT_GROUPS={daily:'Money & Credit',position:'Money & Credit',credit:'Money & Credit',creditBooker:'Money & Credit',statement:'Money & Credit',expenses:'Money & Credit',aging:'Money & Credit',sales:'Sales & Recovery',productSales:'Sales & Recovery',booker:'Sales & Recovery',recovery:'Sales & Recovery',discount:'Sales & Recovery',tax:'Sales & Recovery',stock:'Stock',returns:'Stock',pnl:'Profit',brand:'Profit',commission:'Profit',targets:'Profit',roi:'Profit',activity:'System'};
 const REPORT_GROUP_ORDER=['Sales & Recovery','Stock','Money & Credit','Profit','System'];
 function reportNavItems(){const es=Object.entries(REPORTS).filter(([k])=>canReport(k));return REPORT_GROUP_ORDER.map(g=>{const gi=es.filter(([k])=>(REPORT_GROUPS[k]||'System')===g);if(!gi.length)return'';return`<div class="nav-sub-head">${esc(g)}</div>`+gi.map(([k,r])=>`<button class="nav-sub-item${CUR==='reports'&&k===REP_CUR?' on':''}" data-rp="${k}">${esc(r.t)}</button>`).join('')}).join('')}
 /* Business position + Business statement are one report: position on top, day-wise statement below */
