@@ -81,6 +81,15 @@ a{color:var(--accent)}
 .nav-group.closed .nav-items{display:none}
 .nav-sub-head{padding:8px 12px 2px;font-size:10px;letter-spacing:.09em;text-transform:uppercase;color:var(--side-mute);font-weight:700}
 #refreshBtn.spin{animation:ftSpin .7s ease}
+.pgrid-wrap{overflow-x:auto;margin:0 -4px;padding:0 4px}
+.pgrid{width:100%;border-collapse:collapse;min-width:780px}
+.pgrid th{font-size:11px;text-align:left;padding:6px 5px;color:var(--muted);border-bottom:2px solid var(--line);white-space:nowrap}
+.pgrid td{padding:3px 3px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:13px}
+.pgrid input,.pgrid select{width:100%;padding:6px 7px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:inherit;font:inherit;font-size:13px}
+.pgrid input[type=number]{text-align:right}
+.pgrid td.g-prod{min-width:168px}
+.pgrid td.amt{font-weight:700;text-align:right;white-space:nowrap}
+.pgrid tr.draft td{background:color-mix(in srgb,var(--accent,#0e7a5f) 7%,transparent)}
 @keyframes ftSpin{to{transform:rotate(360deg)}}
 .nav-group>span{display:block;padding:8px 12px 4px;font-size:11.5px;letter-spacing:.02em;color:var(--side-mute);font-weight:600}
 .nav-item{position:relative;display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--side-ink);text-align:left;padding:9px 12px;border-radius:10px;font-weight:500;cursor:pointer;font-size:13.5px}
@@ -2003,37 +2012,55 @@ VIEWS.pos=el=>{
     ${F('Payment',sel('pPay',[{v:'credit',t:'Credit'},{v:'cash',t:'Cash'}],ed?ed.payType:'credit'))}
     ${F('Cash account',sel('pAcc',accOptions(),ed?ed.accountId:'acc_cash'))}
    </div><div class="prod-hint" id="pShopInfo"></div></div>
-   <div class="card"><h3>Add products</h3>
-    <div class="grid">
-     ${F('Product',`<input id="pProd" list="pProdList" placeholder="Type name or code"><datalist id="pProdList">${DB.products.map(p=>`<option value="${esc(p.name)}">${esc([p.sku,p.brand].filter(Boolean).join(' • '))}</option>`).join('')}</datalist>`,'wide')}
-     ${F('Cartons',inp('pCtn','','number','min="0" inputmode="numeric"'))}
-     ${F('Pieces',inp('pPcs','','number','min="0" inputmode="numeric"'))}
-     ${F('Trade price',inp('pRate','','number','step="0.01" inputmode="decimal"'))}${F('Rate per',sel('pRatePer',[{v:'pc',t:'Per piece'},{v:'ctn',t:'Per carton'}],'pc'))}
-     ${F('Discount type',sel('pDType',[{v:'pct',t:'% percent'},{v:'pc',t:'Rs per piece'},{v:'flat',t:'Rs total'}],'pct'))}
-     ${F('Discount',inp('pDVal','','number','step="0.01" inputmode="decimal"'))}
-    </div><div class="prod-hint" id="pHint"></div>
-    <div class="row mt"><button class="btn pri" id="pAdd">+ Add item</button></div>
-    <div class="mt" id="pItems"></div>
+   <div class="card"><h3>Products <span class="small muted">— grid entry: row bharein, Enter dabane se nayi row</span></h3>
+    <div class="pgrid-wrap"><table class="pgrid"><thead><tr><th>#</th><th>Product</th><th>Pack</th><th>Ctn</th><th>Pcs</th><th>Rate</th><th>Per</th><th>Disc type</th><th>Discount</th><th>Amount</th><th></th></tr></thead><tbody id="pGridBody"></tbody></table></div>
+    <datalist id="pProdList">${DB.products.map(p=>`<option value="${esc(p.name)}">${esc([p.sku,p.brand].filter(Boolean).join(' • '))}</option>`).join('')}</datalist>
+    <div class="prod-hint" id="pHint"></div>
+    <div class="row mt"><button class="btn pri" id="pAdd">+ Add item (Enter)</button></div>
     <div class="totals" id="pTotals"></div>
     <div class="row end mt"><button class="btn" id="pSave">💾 Save</button><button class="btn pri" id="pSavePrint">🖨️ Save & print</button></div>
    </div>`;
   const findP=()=>{const v=V('pProd').toLowerCase();return DB.products.find(p=>p.name.toLowerCase()===v||(p.sku&&p.sku.toLowerCase()===v))};
   const fillRate=()=>{const p=findP();if(!p)return;const pc=priceFor(p,byId('shops',V('pShop')));const r=$('#pRate');r.dataset.apc=pc;r.dataset.actn=r2(pc*N(p.packing));r.dataset.t='';r.value=V('pRatePer')==='ctn'?r.dataset.actn:(pc||'')};
-  $('#pRate').addEventListener('input',()=>{$('#pRate').dataset.t='1'});
-  $('#pRatePer').onchange=()=>{const p=findP(),cur=N(V('pRate'));if(!p||!cur)return;$('#pRate').value=V('pRatePer')==='ctn'?r2(cur*N(p.packing)):r2(cur/N(p.packing));$('#pRate').dataset.t='1'};
-  $('#pCtn').oninput=()=>{const r=$('#pRate');if(r.dataset.t||V('pRatePer')==='ctn')return;if(N(V('pCtn'))>0&&!N(V('pPcs'))&&N(r.value)===N(r.dataset.apc||-1)){$('#pRatePer').value='ctn';r.value=r.dataset.actn}};
-  $('#pPcs').oninput=()=>{const r=$('#pRate');if(r.dataset.t||V('pRatePer')==='pc')return;if(N(V('pPcs'))>0&&N(r.value)===N(r.dataset.actn||-1)){$('#pRatePer').value='pc';r.value=r.dataset.apc}};
   const shopInfo=()=>{const sh=byId('shops',V('pShop'));$('#pShopInfo').innerHTML=sh?`Outstanding: <b>${money(shopDue(sh.id)-(ed&&ed.shopId===sh.id?invDue(ed):0))}</b>${N(sh.creditLimit)?' • Credit limit: '+money(sh.creditLimit):''}${sh.phone?' • '+esc(sh.phone):''}`:''};
   $('#pShop').onchange=()=>{const sh=byId('shops',V('pShop'));if(sh&&sh.bookerId&&ME.role!=='booker'&&$('#pBooker').tagName==='SELECT')$('#pBooker').value=sh.bookerId;const p=findP();if(p)fillRate();shopInfo()};shopInfo();
-  $('#pProd').oninput=()=>{const p=findP();if(!p){$('#pHint').textContent='';return}
-    const inCart=sum(POS.items.filter(i=>i.productId===p.id),i=>soldQty(i));const st=stockOf(p.id,POS.editId)-inCart;
-    fillRate();const bk=bookedOf(p.id,POS.editId)+inCart,gd=st+bk;$('#pHint').innerHTML=`Available to book: <b>${splitPcs(p,st)}</b> (${fmt(st)} pcs) • In godown: ${splitPcs(p,gd)}${bk>0?' • Booked, not loaded: '+splitPcs(p,bk):''} • Packing ${p.packing} • Trade/ctn ${money(N(p.tradePc)*N(p.packing))} • Retail/pc ${money(p.retailPc)}`};
-  const draw=()=>{
-    $('#pItems').innerHTML=table([{t:'Product'},{t:'Qty'},{t:'Rate',n:1},{t:'Discount',n:1},{t:'Total',n:1},{t:''}],POS.items.map((it,ix)=>[esc(it.name),splitPcs({packing:it.packing},it.pcs)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''),(it.rateBasis==='ctn'&&it.rateCtn?fmt(it.rateCtn)+' /ctn':fmt(it.rate)+' /pc'),fmt(it.disc),fmt(it.gross-it.disc),`<button class="btn sm bad" data-rm="${ix}">✕</button>`]));
-    $$('#pItems [data-rm]').forEach(b=>b.onclick=()=>{POS.items.splice(+b.dataset.rm,1);draw()});
-    const T=posItemTotals();$('#pTotals').innerHTML=`<span>Gross</span><b>${money(T.g)}</b><span>Discount</span><b>${money(T.d)}</b><span>Tax <input id="pTaxPct" type="number" step="0.01" min="0" value="${T.tp}" style="width:64px;padding:2px 5px;border:1px solid var(--line);border-radius:6px" title="Tax percent — is invoice par"> %</span><b>${money(T.tax)}</b><span class="big">Net total</span><b class="big">${money(T.net)}</b>`;const tpi=$('#pTaxPct');if(tpi)tpi.onchange=()=>{POS.taxPct=N(tpi.value);draw()};
-  };
-  $('#pAdd').onclick=()=>{
+  const rowCtn=it=>Math.floor(it.pcs/it.packing),rowRem=it=>it.pcs%it.packing;
+  const rowHTML=(it,ix)=>`<tr><td>${ix+1}</td>
+   <td class="g-prod"><input data-ix="${ix}" data-f="name" list="pProdList" value="${esc(it.name)}"></td>
+   <td class="g-pack">${it.packing}</td>
+   <td><input data-ix="${ix}" data-f="ctn" type="number" min="0" value="${rowCtn(it)}"></td>
+   <td><input data-ix="${ix}" data-f="pcs" type="number" min="0" value="${rowRem(it)}"></td>
+   <td><input data-ix="${ix}" data-f="rate" type="number" step="0.01" value="${it.rateBasis==='ctn'&&it.rateCtn?it.rateCtn:it.rate}"></td>
+   <td><select data-ix="${ix}" data-f="per"><option value="pc"${it.rateBasis!=='ctn'?' selected':''}>/pc</option><option value="ctn"${it.rateBasis==='ctn'?' selected':''}>/ctn</option></select></td>
+   <td><select data-ix="${ix}" data-f="dt"><option value="pct"${it.discType==='pct'?' selected':''}>%</option><option value="pc"${it.discType==='pc'?' selected':''}>Rs/pc</option><option value="flat"${it.discType==='flat'?' selected':''}>Rs flat</option></select></td>
+   <td><input data-ix="${ix}" data-f="dv" type="number" step="0.01" value="${it.discVal||''}"></td>
+   <td class="amt" data-amt="${ix}">${fmt(it.gross-it.disc)}${N(it.freePcs)?`<br><small class="muted">+${N(it.freePcs)} free</small>`:''}</td>
+   <td><button class="btn sm bad" data-rm="${ix}">✕</button></td></tr>`;
+  const draftHTML=()=>`<tr class="draft"><td>${POS.items.length+1}</td>
+   <td class="g-prod"><input id="pProd" list="pProdList" placeholder="Product name ya code likhein"></td>
+   <td class="g-pack" id="pDraftPack">—</td>
+   <td><input id="pCtn" type="number" min="0"></td>
+   <td><input id="pPcs" type="number" min="0"></td>
+   <td><input id="pRate" type="number" step="0.01"></td>
+   <td><select id="pRatePer"><option value="pc">/pc</option><option value="ctn">/ctn</option></select></td>
+   <td><select id="pDType"><option value="pct">%</option><option value="pc">Rs/pc</option><option value="flat">Rs flat</option></select></td>
+   <td><input id="pDVal" type="number" step="0.01"></td>
+   <td class="amt" id="pDraftAmt">0</td><td></td></tr>`;
+  const drawTotals=()=>{const T=posItemTotals();$('#pTotals').innerHTML=`<span>Gross</span><b>${money(T.g)}</b><span>Discount</span><b>${money(T.d)}</b><span>Tax <input id="pTaxPct" type="number" step="0.01" min="0" value="${T.tp}" style="width:64px;padding:2px 5px;border:1px solid var(--line);border-radius:6px" title="Tax percent — is invoice par"> %</span><b>${money(T.tax)}</b><span class="big">Net total</span><b class="big">${money(T.net)}</b>`;const tpi=$('#pTaxPct');if(tpi)tpi.onchange=()=>{POS.taxPct=N(tpi.value);drawTotals()}};
+  const draw=()=>{$('#pGridBody').innerHTML=POS.items.map(rowHTML).join('')+draftHTML();wireDraft();drawTotals()};
+  const draftAmt=()=>{const p=findP();const cell=$('#pDraftAmt');if(!cell)return;if(!p){cell.textContent='0';return}const pcs=N(V('pCtn'))*N(p.packing)+N(V('pPcs'));const rr=N(V('pRate'))||(V('pRatePer')==='ctn'?r2(priceFor(p,byId('shops',V('pShop')))*N(p.packing)):priceFor(p,byId('shops',V('pShop'))));const rate=V('pRatePer')==='ctn'?rr/N(p.packing):rr;const g=r2(pcs*rate);const dt=V('pDType'),dv=N(V('pDVal'));const d=r2(dt==='pct'?g*dv/100:dt==='pc'?pcs*dv:dv);cell.textContent=fmt(g-d);const pk=$('#pDraftPack');if(pk)pk.textContent=p.packing};
+  function wireDraft(){
+    $('#pRate').addEventListener('input',()=>{$('#pRate').dataset.t='1';draftAmt()});
+    $('#pRatePer').onchange=()=>{const p=findP(),cur=N(V('pRate'));if(p&&cur){$('#pRate').value=V('pRatePer')==='ctn'?r2(cur*N(p.packing)):r2(cur/N(p.packing));$('#pRate').dataset.t='1'}draftAmt()};
+    $('#pCtn').oninput=()=>{const r=$('#pRate');if(!r.dataset.t&&V('pRatePer')!=='ctn'&&N(V('pCtn'))>0&&!N(V('pPcs'))&&N(r.value)===N(r.dataset.apc||-1)){$('#pRatePer').value='ctn';r.value=r.dataset.actn}draftAmt()};
+    $('#pPcs').oninput=()=>{const r=$('#pRate');if(!r.dataset.t&&V('pRatePer')!=='pc'&&N(V('pPcs'))>0&&N(r.value)===N(r.dataset.actn||-1)){$('#pRatePer').value='pc';r.value=r.dataset.apc}draftAmt()};
+    $('#pProd').oninput=()=>{const p=findP();if(!p){$('#pHint').textContent='';draftAmt();return}
+      const inCart=sum(POS.items.filter(i=>i.productId===p.id),i=>soldQty(i));const st=stockOf(p.id,POS.editId)-inCart;
+      fillRate();const bk=bookedOf(p.id,POS.editId)+inCart,gd=st+bk;$('#pHint').innerHTML=`Available to book: <b>${splitPcs(p,st)}</b> (${fmt(st)} pcs) • In godown: ${splitPcs(p,gd)}${bk>0?' • Booked, not loaded: '+splitPcs(p,bk):''} • Packing ${p.packing} • Trade/ctn ${money(N(p.tradePc)*N(p.packing))} • Retail/pc ${money(p.retailPc)}`;draftAmt()};
+    ['pDType','pDVal'].forEach(id=>$('#'+id).addEventListener('input',draftAmt));
+    $('#pDType').addEventListener('change',draftAmt);
+  }
+  const commitDraft=()=>{
     const p=findP();if(!p)return toast('Select a product from the list.',true);
     const pcs=N(V('pCtn'))*N(p.packing)+N(V('pPcs'));if(pcs<=0)return toast('Enter cartons or pieces.',true);
     const freePcs=N(p.schemeBuy)>0?Math.floor(pcs/N(p.schemeBuy))*N(p.schemeFree):0;
@@ -2042,11 +2069,32 @@ VIEWS.pos=el=>{
     const rateRaw=N(V('pRate'))||(V('pRatePer')==='ctn'?r2(priceFor(p,byId('shops',V('pShop')))*N(p.packing)):priceFor(p,byId('shops',V('pShop'))));const rate=V('pRatePer')==='ctn'?r2(rateRaw/N(p.packing)):rateRaw;const gross=r2(pcs*rate);const dt=V('pDType'),dv=N(V('pDVal'));
     const disc=r2(dt==='pct'?gross*dv/100:dt==='pc'?pcs*dv:dv);
     POS.items.push({productId:p.id,name:p.name,brand:p.brand||'',packing:N(p.packing),pcs,freePcs,rate,rateBasis:V('pRatePer'),rateCtn:r2(rate*N(p.packing)),retail:N(p.retailPc),gross,discType:dt,discVal:dv,disc,cost:r2(costPerPc(p.id))});
-    ['pProd','pCtn','pPcs','pRate','pDVal'].forEach(i=>$('#'+i).value='');$('#pHint').textContent='';$('#pProd').focus();$('#pRate').dataset.t='';draw();
+    $('#pHint').textContent='';draw();const np=$('#pProd');if(np)np.focus();
   };
+  $('#pAdd').onclick=commitDraft;
+  const upd=(ix,f,val)=>{const it=POS.items[ix];if(!it)return;const p=byId('products',it.productId);
+    if(f==='name'){const np=DB.products.find(x=>x.name.toLowerCase()===String(val).toLowerCase()||(x.sku&&x.sku.toLowerCase()===String(val).toLowerCase()));if(np&&np.id!==it.productId){it.productId=np.id;it.name=np.name;it.brand=np.brand||'';it.packing=N(np.packing);it.retail=N(np.retailPc);it.cost=r2(costPerPc(np.id));const pc=priceFor(np,byId('shops',V('pShop')));it.rate=pc;it.rateBasis='pc';it.rateCtn=r2(pc*it.packing)}}
+    else if(f==='ctn')it.pcs=N(val)*it.packing+rowRem(it);
+    else if(f==='pcs')it.pcs=rowCtn(it)*it.packing+N(val);
+    else if(f==='rate'){if(it.rateBasis==='ctn'){it.rateCtn=N(val);it.rate=r2(N(val)/it.packing)}else it.rate=N(val)}
+    else if(f==='per'){it.rateBasis=val;it.rateCtn=r2(it.rate*it.packing)}
+    else if(f==='dt')it.discType=val;
+    else if(f==='dv')it.discVal=N(val);
+    const pr=byId('products',it.productId);it.freePcs=N(pr&&pr.schemeBuy)>0?Math.floor(it.pcs/N(pr.schemeBuy))*N(pr.schemeFree):0;
+    it.gross=r2(it.pcs*it.rate);it.disc=r2(it.discType==='pct'?it.gross*N(it.discVal)/100:it.discType==='pc'?it.pcs*N(it.discVal):N(it.discVal));
+    const cell=$(`#pGridBody [data-amt="${ix}"]`);if(cell)cell.innerHTML=fmt(it.gross-it.disc)+(N(it.freePcs)?`<br><small class="muted">+${N(it.freePcs)} free</small>`:'');
+    if(f==='per'){const ri=$(`#pGridBody [data-ix="${ix}"][data-f="rate"]`);if(ri)ri.value=it.rateBasis==='ctn'?it.rateCtn:it.rate}
+    if(f==='name')draw();
+    drawTotals();};
+  const grid=$('#pGridBody');
+  grid.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.ix!==undefined&&t.dataset.f&&t.dataset.f!=='name')upd(+t.dataset.ix,t.dataset.f,t.value)});
+  grid.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.ix!==undefined&&t.dataset.f){if(t.dataset.f==='name'||t.tagName==='SELECT')upd(+t.dataset.ix,t.dataset.f,t.value)}});
+  grid.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){POS.items.splice(+b.dataset.rm,1);draw()}});
+  el.querySelector('.pgrid').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const tr=e.target.closest&&e.target.closest('tr');if(!tr||!grid.contains(tr))return;e.preventDefault();if(tr.classList.contains('draft')){if(findP()&&(N(V('pCtn'))||N(V('pPcs'))))commitDraft()}else{const nx=tr.nextElementSibling;const inp=nx&&nx.querySelector('input');if(inp)inp.focus()}});
   const saveInv=print=>{
     if(!ed&&invLimitReached())return showBuyDialog();
-    const shop=byId('shops',V('pShop'));if(!shop)return toast('Select a shop.',true);if(!guard(V('pDate'),ed&&ed.date))return;if(!POS.items.length)return toast('Add at least one item.',true);
+    const shop=byId('shops',V('pShop'));if(!shop)return toast('Select a shop.',true);if(!guard(V('pDate'),ed&&ed.date))return;
+    if(!POS.items.length){if(findP()&&(N(V('pCtn'))||N(V('pPcs')))){commitDraft();if(!POS.items.length)return}else return toast('Add at least one item.',true)}
     const T=posItemTotals();const due=shopDue(shop.id)-(ed&&ed.shopId===shop.id?invDue(ed):0);
     if(V('pPay')==='credit'&&N(shop.creditLimit)&&due+T.net>N(shop.creditLimit)){if(S().creditLimitBlock)return toast('Credit limit exceeded. Order not saved.',true);if(!confirm('This exceeds the credit limit. Save anyway?'))return}
     const bk=byId('users',V('pBooker')),sm=byId('users',V('pSM'));
@@ -2220,26 +2268,64 @@ VIEWS.purchase=el=>{
     ${F('Category',`<input id="puCat" list="puCatL" value="${esc(ed?ed.category:'')}"><datalist id="puCatL">${opt(S().productCategories.split(',').map(x=>x.trim()).filter(Boolean))}</datalist>`)}
     ${F('Payment now',inp('puPaid',ed?ed.paidNow:0,'number'))}${F('Payment account',sel('puAcc',accOptions(),ed?ed.accountId:'acc_cash'))}
     ${F('Invoice image',`<input id="puAtt" type="file" accept="image/*">`)}</div></div>
-   <div class="card"><h3>Products</h3><div class="grid">
-    ${F('Product',`<input id="puProd" list="puProdL" placeholder="Select existing or type a new name"><datalist id="puProdL">${opt(DB.products.map(p=>p.name))}</datalist>`,'wide')}
-    ${F('Brand',inp('puBrand'))}${F('Carton packing (pcs)',inp('puPack','','number'))}${F('Cartons',inp('puCtn','','number'))}${F('Loose pcs',inp('puPcs','','number'))}
-    ${F('Cost / carton',inp('puCost','','number','step="0.01"'))}${F('Trade price / pc',inp('puTP','','number','step="0.01"'))}${F('Retail price / pc',inp('puRP','','number','step="0.01"'))}
-    ${F('Product image',`<input id="puImg" type="file" accept="image/*">`)}</div>
-    <div class="row mt"><button class="btn pri" id="puAdd">+ Add product</button></div>
-    <div class="mt" id="puItems"></div><div class="totals" id="puTot"></div>
+   <div class="card"><h3>Products <span class="small muted">— grid entry: row bharein, Enter dabane se nayi row</span></h3>
+    <div class="pgrid-wrap"><table class="pgrid"><thead><tr><th>#</th><th>Product</th><th>Brand</th><th>Pack</th><th>Ctn</th><th>Loose</th><th>Cost/ctn</th><th>Trade/pc</th><th>Retail/pc</th><th>Amount</th><th></th></tr></thead><tbody id="puGridBody"></tbody></table></div>
+    <datalist id="puProdL">${opt(DB.products.map(p=>p.name))}</datalist>
+    <div class="row mt"><button class="btn pri" id="puAdd">+ Add product (Enter)</button></div>
+    <div class="totals" id="puTot"></div>
     <div class="row end mt"><button class="btn pri" id="puSave">💾 Save purchase</button></div></div>`;
-  $('#puProd').oninput=()=>{const p=DB.products.find(x=>x.name.toLowerCase()===V('puProd').toLowerCase());if(p){$('#puBrand').value=p.brand||'';$('#puPack').value=p.packing||'';$('#puCost').value=p.costCtn||'';$('#puTP').value=p.tradePc||'';$('#puRP').value=p.retailPc||''}};
-  const draw=()=>{$('#puItems').innerHTML=table([{t:'Product'},{t:'Brand'},{t:'Pack',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Total pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1},{t:''}],PUR.items.map((it,i)=>[esc(it.name),esc(it.brand),it.packing,it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount),`<button class="btn sm bad" data-rmp="${i}">✕</button>`]));
-    $$('[data-rmp]').forEach(b=>b.onclick=()=>{PUR.items.splice(+b.dataset.rmp,1);draw()});
-    const t=sum(PUR.items,i=>i.amount);$('#puTot').innerHTML=`<span class="big">Total</span><b class="big">${money(t)}</b><span>Due</span><b>${money(t-N(V('puPaid')))}</b>`};
-  $('#puPaid').oninput=draw;
-  $('#puAdd').onclick=async()=>{const name=V('puProd');if(!name)return toast('Enter the product name.',true);const pk=N(V('puPack'));if(pk<=0)return toast('Enter carton packing.',true);
+  const rowHTML=(it,ix)=>`<tr><td>${ix+1}</td>
+   <td class="g-prod"><input data-ix="${ix}" data-f="name" list="puProdL" value="${esc(it.name)}"></td>
+   <td><input data-ix="${ix}" data-f="brand" value="${esc(it.brand||'')}"></td>
+   <td><input data-ix="${ix}" data-f="pack" type="number" min="1" value="${it.packing}"></td>
+   <td><input data-ix="${ix}" data-f="ctn" type="number" min="0" value="${it.ctn}"></td>
+   <td><input data-ix="${ix}" data-f="loose" type="number" min="0" value="${it.loose}"></td>
+   <td><input data-ix="${ix}" data-f="cost" type="number" step="0.01" value="${it.costCtn}"></td>
+   <td><input data-ix="${ix}" data-f="tp" type="number" step="0.01" value="${it.tradePc||''}"></td>
+   <td><input data-ix="${ix}" data-f="rp" type="number" step="0.01" value="${it.retailPc||''}"></td>
+   <td class="amt" data-amt="${ix}">${fmt(it.amount)}</td>
+   <td><button class="btn sm bad" data-rmp="${ix}">✕</button></td></tr>`;
+  const draftHTML=()=>`<tr class="draft"><td>${PUR.items.length+1}</td>
+   <td class="g-prod"><input id="puProd" list="puProdL" placeholder="Product select karein ya naya naam likhein"></td>
+   <td><input id="puBrand"></td>
+   <td><input id="puPack" type="number" min="1"></td>
+   <td><input id="puCtn" type="number" min="0"></td>
+   <td><input id="puPcs" type="number" min="0"></td>
+   <td><input id="puCost" type="number" step="0.01"></td>
+   <td><input id="puTP" type="number" step="0.01"></td>
+   <td><input id="puRP" type="number" step="0.01"></td>
+   <td class="amt" id="puDraftAmt">0</td><td></td></tr>
+   <tr class="draft"><td></td><td colspan="10"><input id="puImg" type="file" accept="image/*" style="max-width:260px"> <span class="small muted">Product image (sirf nayi row ke liye)</span></td></tr>`;
+  const drawTotals=()=>{const t=sum(PUR.items,i=>i.amount);$('#puTot').innerHTML=`<span class="big">Total</span><b class="big">${money(t)}</b><span>Due</span><b>${money(t-N(V('puPaid')))}</b>`};
+  const draw=()=>{$('#puGridBody').innerHTML=PUR.items.map(rowHTML).join('')+draftHTML();wireDraft();drawTotals()};
+  const draftAmt=()=>{const cell=$('#puDraftAmt');if(!cell)return;const pk=N(V('puPack'))||0,tot=N(V('puCtn'))*pk+N(V('puPcs'));cell.textContent=pk?fmt(r2(tot*N(V('puCost'))/pk)):'0'};
+  function wireDraft(){
+    $('#puProd').oninput=()=>{const p=DB.products.find(x=>x.name.toLowerCase()===V('puProd').toLowerCase());if(p){$('#puBrand').value=p.brand||'';$('#puPack').value=p.packing||'';$('#puCost').value=p.costCtn||'';$('#puTP').value=p.tradePc||'';$('#puRP').value=p.retailPc||''}draftAmt()};
+    ['puPack','puCtn','puPcs','puCost'].forEach(id=>$('#'+id).addEventListener('input',draftAmt));
+  }
+  const commitDraft=async()=>{const name=V('puProd');if(!name)return toast('Enter the product name.',true);const pk=N(V('puPack'));if(pk<=0)return toast('Enter carton packing.',true);
     if(N(V('puCtn'))+N(V('puPcs'))<=0)return toast('Enter quantity.',true);
     const p=upsertProduct({name,brand:V('puBrand'),category:V('puCat')||undefined,packing:pk,costCtn:V('puCost'),tradePc:V('puTP')||r2(N(V('puCost'))/pk),retailPc:V('puRP')});
-    const f=$('#puImg').files[0];if(f)p.image=await readImage(f,160,.75);
-    PUR.items.push(purItemFrom(p,V('puCtn'),V('puPcs'),N(V('puCost'))));['puProd','puBrand','puPack','puCtn','puPcs','puCost','puTP','puRP','puImg'].forEach(i=>$('#'+i).value='');draw()};
+    const f=$('#puImg')&&$('#puImg').files[0];if(f)p.image=await readImage(f,160,.75);
+    PUR.items.push(purItemFrom(p,V('puCtn'),V('puPcs'),N(V('puCost'))));draw();const np=$('#puProd');if(np)np.focus()};
+  $('#puAdd').onclick=commitDraft;
+  $('#puPaid').oninput=drawTotals;
+  const upd=(ix,f,val)=>{const it=PUR.items[ix];if(!it)return;
+    if(f==='name')it.name=val;else if(f==='brand')it.brand=val;
+    else if(f==='pack')it.packing=Math.max(1,N(val)||1);
+    else if(f==='ctn')it.ctn=N(val);else if(f==='loose')it.loose=N(val);
+    else if(f==='cost')it.costCtn=N(val);else if(f==='tp')it.tradePc=N(val);else if(f==='rp')it.retailPc=N(val);
+    it.pcs=it.ctn*it.packing+it.loose;it.amount=r2(it.pcs*it.costCtn/it.packing);
+    const cell=$(`#puGridBody [data-amt="${ix}"]`);if(cell)cell.textContent=fmt(it.amount);
+    if(f==='pack'){draw()}drawTotals();};
+  const grid=$('#puGridBody');
+  grid.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.ix!==undefined&&t.dataset.f&&t.dataset.f!=='name')upd(+t.dataset.ix,t.dataset.f,t.value)});
+  grid.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.ix!==undefined&&t.dataset.f==='name')upd(+t.dataset.ix,'name',t.value)});
+  grid.addEventListener('click',e=>{const b=e.target.closest('[data-rmp]');if(b){PUR.items.splice(+b.dataset.rmp,1);draw()}});
+  el.querySelector('.pgrid').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const tr=e.target.closest&&e.target.closest('tr');if(!tr||!grid.contains(tr))return;e.preventDefault();if(tr.classList.contains('draft')){if(V('puProd')&&(N(V('puCtn'))||N(V('puPcs'))))commitDraft()}else{const nx=tr.nextElementSibling;const inp=nx&&nx.querySelector('input');if(inp)inp.focus()}});
   $('#puImp').onclick=()=>openImport('purchaseItems',()=>{});
-  $('#puSave').onclick=async()=>{if(!V('puSup'))return toast('Enter the supplier name.',true);if(!guard(V('puDate'),ed&&ed.date))return;if(!PUR.items.length)return toast('Add products.',true);
+  $('#puSave').onclick=async()=>{if(!V('puSup'))return toast('Enter the supplier name.',true);if(!guard(V('puDate'),ed&&ed.date))return;
+    if(!PUR.items.length){if(V('puProd')&&(N(V('puCtn'))||N(V('puPcs')))){await commitDraft();if(!PUR.items.length)return}else return toast('Add products.',true)}
     const total=r2(sum(PUR.items,i=>i.amount));const f=$('#puAtt').files[0];
     const rec={date:V('puDate'),supplier:V('puSup'),ref:V('puRef'),category:V('puCat'),items:PUR.items,total,paidNow:N(V('puPaid')),accountId:V('puAcc')};
     if(f)rec.attachment=await readImage(f,1100,.7);
