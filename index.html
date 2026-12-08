@@ -1426,6 +1426,17 @@ const Cloud={ready:false,ref:null,pulling:false,_t:null,_rt:null,_retry:0,
   retry(){if(!this.ready)return;const d=[5000,20000,60000][Math.min(this._retry,2)];this._retry++;clearTimeout(this._rt);this._rt=setTimeout(()=>{if(this.pending())this.push(true)},d)},
   async pull(){if(!this.ready)return toast('Connect first.',true);try{const snap=await this.ref.once('value');const v=snap.val();if(!v||!v.data)return toast('Cloud par koi data nahi hai.',true);const r=JSON.parse(v.data);if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();FRESH_DB=false;save(true);this.markSynced();if(ME)ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render();toast('Cloud se naya data download ho gaya.')}else toast('Cloud ka data is device ke data se naya nahi hai.')}catch(e){console.error(e);toast('Download failed: '+e.message,true)}}
 };
+async function syncNow(){
+  if(!window.Cloud||!Cloud.ready){toast('Cloud sync abhi connected nahi hai — thodi der baad dobara try karein.',true);return false}
+  toast('🔄 Sync ho raha hai — taza data liya ja raha hai...');
+  try{
+    const before=N(DB.meta.updated);
+    await Cloud.pull();
+    if(Cloud.pending()){Cloud.push(true);toast('✅ Sync mukammal — aap ka naya data cloud par bhej diya gaya.')}
+    else if(N(DB.meta.updated)!==before)toast('✅ Sync mukammal — taza stock aur data aa gaya.');
+    return true;
+  }catch(e){console.error(e);toast('Sync fail ho gaya: '+e.message,true);return false}
+}
 /* auto sync hifazat: har change save() se khud upload hota hai; ye 20s check aur
    internet wapas ane ka listener kisi wajah se reh gaya upload khud poora kar dete hain */
 setInterval(()=>{if(Cloud.ready&&Cloud.pending())Cloud.push(true)},20000);
@@ -2024,7 +2035,8 @@ function wireDashFilter(){const p=$('#dfPreset');if(!p)return;
 }
 VIEWS.dashboard=el=>{VIEWS._dash(el);
   try{const k=el.querySelector('.kpis');const html=dashCharts();if(k&&html)k.insertAdjacentHTML('afterend',html)}catch(e){console.error(e)}
-  const d=new Date();el.insertAdjacentHTML('afterbegin',`<div class="dash-hello"><h2>${greeting(d.getHours())}, ${esc(String(ME.name||ME.username).split(' ')[0])}</h2><span>${DAYS[d.getDay()]}, ${fmtDate(today())}</span></div>`+LIVE_STRIP())};
+  const d=new Date();el.insertAdjacentHTML('afterbegin',`<div class="dash-hello"><h2>${greeting(d.getHours())}, ${esc(String(ME.name||ME.username).split(' ')[0])}</h2><span>${DAYS[d.getDay()]}, ${fmtDate(today())}</span></div>`+LIVE_STRIP());
+  if(ME.role==='booker'){const hh=el.querySelector('.dash-hello');if(hh){hh.insertAdjacentHTML('afterend',`<div class="card" style="margin-bottom:14px"><h3>🔄 Subah ka sync</h3><p class="small muted">Booking shuru karne se pehle sync karein — office ke godown ka taza stock aap ke paas aa jayega.${DB.meta.lastSyncDown?' Aakhri download: <b>'+esc(new Date(DB.meta.lastSyncDown).toLocaleString())+'</b>.':''}</p><div class="row mt"><button class="btn pri" id="dashSync">🔄 Abhi sync karein</button></div></div>`);const dsb=el.querySelector('#dashSync');if(dsb)dsb.onclick=()=>syncNow()}}};
 VIEWS._dash=el=>{
   const t=today();
   const t0=today();
@@ -2123,7 +2135,7 @@ VIEWS.pos=el=>{
     <div class="pgrid-wrap"><table class="pgrid"><thead><tr><th>#</th><th>Product</th><th>Pack</th><th>Live stock</th><th>Ctn</th><th>Pcs</th><th>Rate</th><th>Per</th><th>Disc type</th><th>Discount</th><th>Amount</th><th></th></tr></thead><tbody id="pGridBody"></tbody></table></div>
     <datalist id="pProdList">${DB.products.map(p=>`<option value="${esc(p.name)}">${esc([p.sku,p.brand].filter(Boolean).join(' • '))}</option>`).join('')}</datalist>
     <div class="prod-hint" id="pHint"></div>
-    <div class="row mt"><button class="btn pri" id="pAdd">+ Add item (Enter)</button></div>
+    <div class="row mt"><button class="btn pri" id="pAdd">+ Add item (Enter)</button><button class="btn" id="pSync">🔄 Sync — taza stock lein</button></div>
     <div class="totals" id="pTotals"></div>
     <div class="prod-hint" id="pScheme"></div>
     <div class="row end mt"><button class="btn" id="pSave">💾 Save</button><button class="btn pri" id="pSavePrint">🖨️ Save & print</button></div>
@@ -2187,6 +2199,7 @@ VIEWS.pos=el=>{
     $('#pHint').textContent='';draw();const np=$('#pProd');if(np)np.focus();
   };
   $('#pAdd').onclick=commitDraft;
+  $('#pSync').onclick=async()=>{await syncNow();refreshStock();shopInfo()};
   const upd=(ix,f,val)=>{const it=POS.items[ix];if(!it)return;const p=byId('products',it.productId);
     if(f==='name'){const np=DB.products.find(x=>x.name.toLowerCase()===String(val).toLowerCase()||(x.sku&&x.sku.toLowerCase()===String(val).toLowerCase()));if(np&&np.id!==it.productId){it.productId=np.id;it.name=np.name;it.brand=np.brand||'';it.packing=N(np.packing);it.retail=N(np.retailPc);it.cost=r2(costPerPc(np.id));const pc=priceFor(np,byId('shops',V('pShop')));it.rate=pc;it.rateBasis='pc';it.rateCtn=r2(pc*it.packing)}}
     else if(f==='ctn')it.pcs=N(val)*it.packing+rowRem(it);
@@ -2206,19 +2219,40 @@ VIEWS.pos=el=>{
   grid.addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.ix!==undefined&&t.dataset.f){if(t.dataset.f==='name'||t.tagName==='SELECT')upd(+t.dataset.ix,t.dataset.f,t.value)}});
   grid.addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){POS.items.splice(+b.dataset.rm,1);draw()}});
   el.querySelector('.pgrid').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const tr=e.target.closest&&e.target.closest('tr');if(!tr||!grid.contains(tr))return;e.preventDefault();if(tr.classList.contains('draft')){if(findP()&&(N(V('pCtn'))||N(V('pPcs'))))commitDraft()}else{const nx=tr.nextElementSibling;const inp=nx&&nx.querySelector('input');if(inp)inp.focus()}});
-  const saveInv=print=>{
-    if(!ed&&invLimitReached())return showBuyDialog();
-    const shop=byId('shops',V('pShop'));if(!shop)return toast('Select a shop.',true);if(!guard(V('pDate'),ed&&ed.date))return;
+  /* Save se pehle cloud ka taza data (agar is device se naya ho) le aao, taake doosre
+     booker ki abhi ki booking bhi stock check mein shamil ho jaye */
+  const freshSync=async()=>{
+    try{
+      if(!window.Cloud||!Cloud.ready||!Cloud.ref)return;
+      const snap=await Cloud.ref.once('value');const v=snap&&snap.val();
+      if(v&&v.data&&v.by!==Cloud.client){const r=JSON.parse(v.data);
+        if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();FRESH_DB=false;save(true);Cloud.markSynced();if(ME)ME=DB.users.find(u=>u.id===ME.id)||ME}}
+    }catch(e){console.error(e)}
+  };
+  /* Cart ka kul stock fresh hisaab se check — zyada ho to save rok do */
+  const stockBlock=()=>{
+    if(S().allowNegativeStock)return null;
+    const wh=V('pWH');const byP={};POS.items.forEach(it=>byP[it.productId]=(byP[it.productId]||0)+soldQty(it));
+    for(const pid in byP){const st=whStockOf(pid,wh,POS.editId);if(byP[pid]>st){const p=byId('products',pid)||{name:pid,packing:1};return p.name+': sirf '+splitPcs(p,st)+' available hai, aap ne '+splitPcs(p,byP[pid])+' punch kiya hai.'}}
+    return null;
+  };
+  const saveInv=async print=>{
+    let edNow=ed;
+    if(!edNow&&invLimitReached())return showBuyDialog();
+    const shop=byId('shops',V('pShop'));if(!shop)return toast('Select a shop.',true);if(!guard(V('pDate'),edNow&&edNow.date))return;
     if(!POS.items.length){if(findP()&&(N(V('pCtn'))||N(V('pPcs')))){commitDraft();if(!POS.items.length)return}else return toast('Add at least one item.',true)}
-    const applied=ed?[]:applySchemes(POS.items,V('pDate'));
-    const T=posItemTotals();const due=shopDue(shop.id)-(ed&&ed.shopId===shop.id?invDue(ed):0);
+    await freshSync();
+    if(edNow){edNow=byId('invoices',POS.editId);if(!edNow)return toast('Ye invoice doosri device se change ya delete ho chuki hai — save nahi ho sakta.',true)}
+    const blk=stockBlock();if(blk){refreshStock();shopInfo();return toast('Stock fresh check — booking save nahi hui. '+blk+' Qty kam karke dobara save karein.',true)}
+    const applied=edNow?[]:applySchemes(POS.items,V('pDate'));
+    const T=posItemTotals();const due=shopDue(shop.id)-(edNow&&edNow.shopId===shop.id?invDue(edNow):0);
     if(V('pPay')==='credit'&&N(shop.creditLimit)&&due+T.net>N(shop.creditLimit)){if(S().creditLimitBlock)return toast('Credit limit exceeded. Order not saved.',true);if(!confirm('This exceeds the credit limit. Save anyway?'))return}
     const bk=byId('users',V('pBooker')),sm=byId('users',V('pSM'));
     const rec={date:V('pDate'),deliveryDate:V('pDel')||V('pDate'),bookerId:V('pBooker'),bookerName:bk?bk.name||bk.username:'',supplymanId:V('pSM'),supplyman:sm?sm.name||sm.username:'',shopId:shop.id,shopName:shop.name,route:shop.route||'',payType:V('pPay'),accountId:V('pAcc')||'acc_cash',whId:V('pWH'),items:POS.items,schemes:applied.map(a=>a.scheme.name+' — '+a.benefit),gross:T.g,discount:T.d,tax:T.tax,taxPct:T.tp,net:T.net};
-    let iv;if(ed){Object.assign(ed,rec,{editedBy:ME.username,editedAt:nowStamp()});iv=ed;log('Sales','Invoice edited',ed.no,money(T.net))}
+    let iv;if(edNow){Object.assign(edNow,rec,{editedBy:ME.username,editedAt:nowStamp()});iv=edNow;log('Sales','Invoice edited',edNow.no,money(T.net))}
     else{DB.meta.invMade=invUsed()+1;iv={id:uid(),no:nextNo('inv',S().invoicePrefix||'INV-'),status:'booked',createdBy:ME.username,createdAt:nowStamp(),...rec};DB.invoices.push(iv);log('Sales','Invoice created',iv.no,shop.name+' '+money(T.net))}
     applied.filter(a=>a.scheme.claimable&&a.value>0).forEach(a=>{DB.claims.push({id:uid(),no:nextNo('clm',S().claimPrefix||'CLM-'),date:rec.date,supplier:a.scheme.company||'Company',productId:a.productId||(iv.items[0]||{}).productId||'',productName:a.productId?((byId('products',a.productId)||{}).name||'Scheme'):'Scheme benefit',type:'Scheme',pcs:a.freePcs||0,rate:a.freePcs?r2(a.value/a.freePcs):0,amount:r2(a.value),deductStock:false,reason:'Auto claim — '+a.scheme.name+' on '+iv.no,auto:true,schemeId:a.scheme.id,invoiceNo:iv.no,status:'pending',by:ME.username})});
-    save();POS={items:[],editId:null};toast('Invoice '+iv.no+' saved.'+(applied.length?' 🎁 '+applied.map(a=>a.scheme.name).join(', '):''));if(print)printInvoice(iv);render();
+    save();if(window.Cloud&&Cloud.ready&&Cloud.pending())Cloud.push(true);POS={items:[],editId:null};toast('Invoice '+iv.no+' saved.'+(applied.length?' 🎁 '+applied.map(a=>a.scheme.name).join(', '):''));if(print)printInvoice(iv);render();
   };
   $('#pSave').onclick=()=>saveInv(false);$('#pSavePrint').onclick=()=>saveInv(true);
   if($('#posCancelEdit'))$('#posCancelEdit').onclick=()=>{POS={items:[],editId:null};render()};
@@ -2889,12 +2923,12 @@ const REPORTS={
     const rows=[...l.map(r=>[fmtDate(r.date),'Recovery',r.shopName,r.collector,r.method,r.amount,r.short]),...(V('rS')==='approved'?c.map(x=>[fmtDate(x.date),'Supply man',x.shopName,x.supplyman,'Cash',x.amount,0]):[])];
     return{cols:[{t:'Date'},{t:'Type'},{t:'Shop'},{t:'Collector'},{t:'Method'},{t:'Amount',n:1},{t:'Short',n:1}],rows,foot:['Total','','','','',sum(rows,r=>r[5]),sum(rows,r=>r[6])]}}},
   stock:{t:'Stock report',f:()=>F('Brand',sel('rBr',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))],'','All'))+dateRange('r'),b:()=>{const from=V('rFrom')||'0000-00-00',to=V('rTo')||today();
-    const at=(pid,d)=>{const p=byId('products',pid);let x=N(p?p.openingPcs:0);DB.purchases.forEach(pu=>{if(pu.date<=d)pu.items.forEach(it=>{if(it.productId===pid)x+=N(it.pcs)})});activeInv().forEach(iv=>{if(iv.date<=d)iv.items.forEach(it=>{if(it.productId===pid)x-=soldQty(it)})});DB.returns.forEach(r=>{if(r.toStock&&r.date<=d&&r.productId===pid)x+=N(r.pcs)});DB.claims.forEach(c=>{if(c.deductStock&&c.date<=d&&c.productId===pid)x-=N(c.pcs)});return x};
+    const at=(pid,d)=>{const p=byId('products',pid);let x=N(p?p.openingPcs:0);DB.purchases.forEach(pu=>{if(pu.date<=d)pu.items.forEach(it=>{if(it.productId===pid)x+=N(it.pcs)})});activeInv().forEach(iv=>{if(iv.date<=d&&iv.picklist)iv.items.forEach(it=>{if(it.productId===pid)x-=soldQty(it)})});DB.returns.forEach(r=>{if(r.toStock&&r.date<=d&&r.productId===pid)x+=N(r.pcs)});DB.claims.forEach(c=>{if(c.deductStock&&c.date<=d&&c.productId===pid)x-=N(c.pcs)});return x};
     const inR=d=>d>=from&&d<=to;
     const l=DB.products.filter(p=>!V('rBr')||p.brand===V('rBr')).map(p=>{const op=from==='0000-00-00'?N(p.openingPcs):at(p.id,addDays(from,-1));
-      let pur=0,sold=0,ret=0,clm=0;DB.purchases.forEach(pu=>{if(inR(pu.date))pu.items.forEach(it=>{if(it.productId===p.id)pur+=N(it.pcs)})});activeInv().forEach(iv=>{if(inR(iv.date))iv.items.forEach(it=>{if(it.productId===p.id)sold+=soldQty(it)})});DB.returns.forEach(r=>{if(r.toStock&&inR(r.date)&&r.productId===p.id)ret+=N(r.pcs)});DB.claims.forEach(c=>{if(c.deductStock&&inR(c.date)&&c.productId===p.id)clm+=N(c.pcs)});
-      const cl=at(p.id,to),c=costPerPc(p.id);return[p.name,p.brand||'',p.packing,op,pur,sold,ret,clm,cl,r2(c),r2(c*N(p.packing)),N(p.tradePc),r2(N(p.tradePc)*N(p.packing)),r2(Math.max(0,cl)*c),r2(Math.max(0,cl)*N(p.tradePc)),r2(Math.max(0,cl)*(N(p.tradePc)-c))]});
-    return{cols:[{t:'Product'},{t:'Brand'},{t:'Pack',n:1},{t:'Opening pcs',n:1},{t:'Purchased pcs',n:1},{t:'Sold pcs',n:1},{t:'Returned pcs',n:1},{t:'Claim ded. pcs',n:1},{t:'Closing pcs',n:1},{t:'Cost/pc',n:1},{t:'Cost/ctn',n:1},{t:'Trade/pc',n:1},{t:'Trade/ctn',n:1},{t:'Closing value (cost)',n:1},{t:'Stock value (sale)',n:1},{t:'Potential profit',n:1}],rows:l,foot:['Total','','',sum(l,r=>r[3]),sum(l,r=>r[4]),sum(l,r=>r[5]),sum(l,r=>r[6]),sum(l,r=>r[7]),sum(l,r=>r[8]),'','','','',sum(l,r=>r[13]),sum(l,r=>r[14]),sum(l,r=>r[15])],cards:[['Total stock value (sale)',money(sum(l,r=>r[14]))],['Total potential profit',money(sum(l,r=>r[15]))]],sub:'Opening = From date se pehle ka stock, Closing = To date tak ka hisaab. Sold mein free pieces bhi shamil hain. Purani dates dekhne ke liye From/To badal dein.'}}},
+      let pur=0,sold=0,booked=0,ret=0,clm=0;DB.purchases.forEach(pu=>{if(inR(pu.date))pu.items.forEach(it=>{if(it.productId===p.id)pur+=N(it.pcs)})});activeInv().forEach(iv=>{if(inR(iv.date))iv.items.forEach(it=>{if(it.productId===p.id){if(iv.picklist)sold+=soldQty(it);else booked+=soldQty(it)}})});DB.returns.forEach(r=>{if(r.toStock&&inR(r.date)&&r.productId===p.id)ret+=N(r.pcs)});DB.claims.forEach(c=>{if(c.deductStock&&inR(c.date)&&c.productId===p.id)clm+=N(c.pcs)});
+      const cl=at(p.id,to),c=costPerPc(p.id);const bkTo=sum(activeInv().filter(iv=>iv.date<=to&&!iv.picklist),iv=>sum(iv.items.filter(it=>it.productId===p.id),it=>soldQty(it)));const av=cl-bkTo;return[p.name,p.brand||'',p.packing,op,pur,sold,booked,ret,clm,cl,av,r2(c),r2(c*N(p.packing)),N(p.tradePc),r2(N(p.tradePc)*N(p.packing)),r2(Math.max(0,cl)*c),r2(Math.max(0,cl)*N(p.tradePc)),r2(Math.max(0,cl)*(N(p.tradePc)-c))]});
+    return{cols:[{t:'Product'},{t:'Brand'},{t:'Pack',n:1},{t:'Opening pcs',n:1},{t:'Purchased pcs',n:1},{t:'Sold pcs (picked)',n:1},{t:'Booked pcs',n:1},{t:'Returned pcs',n:1},{t:'Claim ded. pcs',n:1},{t:'Closing pcs (godown)',n:1},{t:'Available pcs',n:1},{t:'Cost/pc',n:1},{t:'Cost/ctn',n:1},{t:'Trade/pc',n:1},{t:'Trade/ctn',n:1},{t:'Closing value (cost)',n:1},{t:'Stock value (sale)',n:1},{t:'Potential profit',n:1}],rows:l,foot:['Total','','',sum(l,r=>r[3]),sum(l,r=>r[4]),sum(l,r=>r[5]),sum(l,r=>r[6]),sum(l,r=>r[7]),sum(l,r=>r[8]),sum(l,r=>r[9]),sum(l,r=>r[10]),'','','','',sum(l,r=>r[15]),sum(l,r=>r[16]),sum(l,r=>r[17])],cards:[['Total stock value (sale)',money(sum(l,r=>r[16]))],['Total potential profit',money(sum(l,r=>r[17]))]],sub:'Godown model: stock sirf picklist banne par minus hota hai. Sold (picked) = picklist wali sale, Booked = abhi picklist ki muntazir booking, Closing = godown mein asal stock, Available = Closing − Booked (nayi booking ke liye). Free pieces bhi shamil hain.'}}},
   discount:{t:'Discount report',f:()=>dateRange('r'),b:()=>{const l=activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))&&N(i.discount)>0);return{cols:[{t:'Inv #'},{t:'Date'},{t:'Shop'},{t:'Booker'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Net',n:1}],rows:l.map(i=>[i.no,fmtDate(i.date),i.shopName,i.bookerName,i.gross,i.discount,i.net]),foot:['Total','','','',sum(l,i=>i.gross),sum(l,i=>i.discount),sum(l,i=>i.net)],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Sirf wo invoices jin par discount diya gaya.',ids:l.map(i=>i.id),html:'<p class="small muted">Kisi bhi row par click karein — invoice screen par khul jayegi (View), wahi se print bhi ho jayegi.</p>',a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids||!R.ids[i])return;tr.classList.add('clk');tr.title='View invoice';tr.onclick=()=>{const iv=byId('invoices',R.ids[i]);if(iv)printDoc('invoice',invoiceBody(iv),{view:true})}})}}},
   tax:{t:'Shop wise tax',f:()=>dateRange('r'),b:()=>{const a={};activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))).forEach(i=>{const x=a[i.shopId]=a[i.shopId]||{n:i.shopName,c:0,s:0,t:0,id:i.shopId};x.c++;x.s+=N(i.net);x.t+=N(i.tax)});const l=Object.values(a);return{cols:[{t:'Shop'},{t:'Invoices',n:1},{t:'Sales',n:1},{t:'Tax',n:1}],rows:l.map(x=>[x.n,x.c,x.s,x.t]),foot:['Total',sum(l,x=>x.c),sum(l,x=>x.s),sum(l,x=>x.t)],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Tax wohi hai jo invoices par lagaya gaya tha.',ids:l.map(x=>x.id),html:'<p class="small muted">Kisi bhi row par click karein — dukaan ka ledger khul jayega.</p>',a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids||!R.ids[i])return;tr.classList.add('clk');tr.title='Open ledger';tr.onclick=()=>showLedger(R.ids[i])})}}},
   expenses:{t:'Expense report',f:()=>dateRange('r')+F('Head',sel('rH',[...new Set(DB.expenses.map(e=>e.head))],'','All')),b:()=>{const l=DB.expenses.filter(e=>inRange(e.date,V('rFrom'),V('rTo'))&&(!V('rH')||e.head===V('rH')));const h={};l.forEach(e=>h[e.head]=(h[e.head]||0)+N(e.amount));
