@@ -91,6 +91,9 @@ a{color:var(--accent)}
 .pgrid td.g-stock{min-width:126px;white-space:nowrap;line-height:1.25}
 .pgrid td.amt{font-weight:700;text-align:right;white-space:nowrap}
 .pgrid tr.draft td{background:color-mix(in srgb,var(--accent,#0e7a5f) 7%,transparent)}
+.due-bar{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--warn,#a86108) 13%,transparent);border:1px solid color-mix(in srgb,var(--warn,#a86108) 45%,transparent);font-size:14px;line-height:1.45}
+.due-bar.ok{background:color-mix(in srgb,var(--accent,#0e7a5f) 11%,transparent);border-color:color-mix(in srgb,var(--accent,#0e7a5f) 40%,transparent)}
+.due-bar .due-amt{font-size:18px;font-weight:800}
 @keyframes ftSpin{to{transform:rotate(360deg)}}
 .nav-group>span{display:block;padding:8px 12px 4px;font-size:11.5px;letter-spacing:.02em;color:var(--side-mute);font-weight:600}
 .nav-item{position:relative;display:flex;gap:10px;align-items:center;width:100%;border:0;background:none;color:var(--side-ink);text-align:left;padding:9px 12px;border-radius:10px;font-weight:500;cursor:pointer;font-size:13.5px}
@@ -2139,6 +2142,7 @@ VIEWS.pos=el=>{
     ${F('Warehouse / godown',sel('pWH',whOptions(),ed?ed.whId||MAIN_WH:MAIN_WH))}
    </div><div class="prod-hint" id="pShopInfo"></div></div>
    <div class="card"><h3>Products <span class="small muted">— grid entry: row bharein, Enter dabane se nayi row</span></h3>
+    <div id="pDueBar"></div>
     <div class="pgrid-wrap"><table class="pgrid"><thead><tr><th>#</th><th>Product</th><th>Pack</th><th>Live stock</th><th>Ctn</th><th>Pcs</th><th>Rate</th><th>Per</th><th>Disc type</th><th>Discount</th><th>Amount</th><th></th></tr></thead><tbody id="pGridBody"></tbody></table></div>
     <datalist id="pProdList">${DB.products.map(p=>`<option value="${esc(p.name)}">${esc([p.sku,p.brand].filter(Boolean).join(' • '))}</option>`).join('')}</datalist>
     <div class="prod-hint" id="pHint"></div>
@@ -2149,9 +2153,12 @@ VIEWS.pos=el=>{
    </div>`;
   const findP=()=>{const v=V('pProd').toLowerCase();return DB.products.find(p=>p.name.toLowerCase()===v||(p.sku&&p.sku.toLowerCase()===v))};
   const fillRate=()=>{const p=findP();if(!p)return;const pc=priceFor(p,byId('shops',V('pShop')));const r=$('#pRate');r.dataset.apc=pc;r.dataset.actn=r2(pc*N(p.packing));r.dataset.t='';r.value=V('pRatePer')==='ctn'?r.dataset.actn:(pc||'')};
-  const shopInfo=()=>{const sh=byId('shops',V('pShop'));$('#pShopInfo').innerHTML=sh?`Outstanding: <b>${money(shopDue(sh.id)-(ed&&ed.shopId===sh.id?invDue(ed):0))}</b>${N(sh.creditLimit)?' • Credit limit: '+money(sh.creditLimit):''}${sh.phone?' • '+esc(sh.phone):''}`:''};
+  const shopInfo=()=>{const sh=byId('shops',V('pShop'));$('#pShopInfo').innerHTML=sh?`Outstanding: <b>${money(shopDue(sh.id)-(ed&&ed.shopId===sh.id?invDue(ed):0))}</b>${N(sh.creditLimit)?' • Credit limit: '+money(sh.creditLimit):''}${sh.phone?' • '+esc(sh.phone):''}`:'';dueBar()};
+  const dueBar=()=>{const bar=$('#pDueBar');if(!bar)return;const sh=byId('shops',V('pShop'));if(!sh){bar.innerHTML='';return}const due=shopDue(sh.id)-(ed&&ed.shopId===sh.id?invDue(ed):0);const T=posItemTotals();const after=V('pPay')==='credit'?r2(due+T.net):due;
+    bar.innerHTML=`<div class="due-bar ${due<=0?'ok':''}">💰 <b>${esc(sh.name)}</b> ka due: <span class="due-amt">${money(due)}</span>${T.net>0?` • Is bill ${money(T.net)} ke baad kul due: <b>${money(after)}</b>`:''}${sh.phone?` • 📞 ${esc(sh.phone)}`:''}<br><small class="muted">Shop walay se recovery ki baat isi due ke mutabiq karein.</small></div>`};
   $('#pWH').onchange=()=>{const pi=$('#pProd');if(pi&&pi.value)pi.dispatchEvent(new Event('input'));refreshStock()};
   $('#pShop').onchange=()=>{const sh=byId('shops',V('pShop'));if(sh&&sh.bookerId&&ME.role!=='booker'&&$('#pBooker').tagName==='SELECT')$('#pBooker').value=sh.bookerId;const p=findP();if(p)fillRate();shopInfo()};shopInfo();
+  $('#pPay').addEventListener('change',dueBar);
   const rowCtn=it=>Math.floor(it.pcs/it.packing),rowRem=it=>it.pcs%it.packing;
   const stockHTML=(p,before,after)=>{if(!p)return '—';const cls=after<0?'bad':after===0?'warn':after<N(p.packing)?'warn':'ok';const main=after<0?'Short '+splitPcs(p,-after):splitPcs(p,after)+' baqi';return badge(main,cls)+`<br><small class="muted">Available: ${splitPcs(p,before)} (${fmt(before)} pcs)</small>`};
   const rowStockHTML=(it,ix)=>{const p=byId('products',it.productId)||it;const others=sum(POS.items.filter((x,xi)=>xi!==ix&&x.productId===it.productId),x=>soldQty(x));const before=whStockOf(it.productId,V('pWH'),POS.editId)-others;return stockHTML(p,before,before-soldQty(it))};
@@ -2180,7 +2187,7 @@ VIEWS.pos=el=>{
    <td><select id="pDType"><option value="pct">%</option><option value="pc">Rs/pc</option><option value="flat">Rs flat</option></select></td>
    <td><input id="pDVal" type="number" step="0.01"></td>
    <td class="amt" id="pDraftAmt">0</td><td></td></tr>`;
-  const drawTotals=()=>{const ps=$('#pScheme');if(ps){const pv=!POS.editId&&POS.items.length?schemePreview(POS.items,V('pDate')):[];ps.innerHTML=pv.length?'🎁 Scheme lagegi: '+pv.map(a=>esc(a.scheme.name)+' — '+esc(a.benefit)).join(' • '):''}const T=posItemTotals();$('#pTotals').innerHTML=`<span>Gross</span><b>${money(T.g)}</b><span>Discount</span><b>${money(T.d)}</b><span>Tax <input id="pTaxPct" type="number" step="0.01" min="0" value="${T.tp}" style="width:64px;padding:2px 5px;border:1px solid var(--line);border-radius:6px" title="Tax percent — is invoice par"> %</span><b>${money(T.tax)}</b><span class="big">Net total</span><b class="big">${money(T.net)}</b>`;const tpi=$('#pTaxPct');if(tpi)tpi.onchange=()=>{POS.taxPct=N(tpi.value);drawTotals()}};
+  const drawTotals=()=>{dueBar();const ps=$('#pScheme');if(ps){const pv=!POS.editId&&POS.items.length?schemePreview(POS.items,V('pDate')):[];ps.innerHTML=pv.length?'🎁 Scheme lagegi: '+pv.map(a=>esc(a.scheme.name)+' — '+esc(a.benefit)).join(' • '):''}const T=posItemTotals();$('#pTotals').innerHTML=`<span>Gross</span><b>${money(T.g)}</b><span>Discount</span><b>${money(T.d)}</b><span>Tax <input id="pTaxPct" type="number" step="0.01" min="0" value="${T.tp}" style="width:64px;padding:2px 5px;border:1px solid var(--line);border-radius:6px" title="Tax percent — is invoice par"> %</span><b>${money(T.tax)}</b><span class="big">Net total</span><b class="big">${money(T.net)}</b>`;const tpi=$('#pTaxPct');if(tpi)tpi.onchange=()=>{POS.taxPct=N(tpi.value);drawTotals()}};
   const draw=()=>{$('#pGridBody').innerHTML=POS.items.map(rowHTML).join('')+draftHTML();wireDraft();refreshStock();drawTotals()};
   const draftAmt=()=>{const p=findP();const cell=$('#pDraftAmt');if(!cell)return;if(!p){cell.textContent='0';return}const pcs=N(V('pCtn'))*N(p.packing)+N(V('pPcs'));const rr=N(V('pRate'))||(V('pRatePer')==='ctn'?r2(priceFor(p,byId('shops',V('pShop')))*N(p.packing)):priceFor(p,byId('shops',V('pShop'))));const rate=V('pRatePer')==='ctn'?rr/N(p.packing):rr;const g=r2(pcs*rate);const dt=V('pDType'),dv=N(V('pDVal'));const d=r2(dt==='pct'?g*dv/100:dt==='pc'?pcs*dv:dv);cell.textContent=fmt(g-d);const pk=$('#pDraftPack');if(pk)pk.textContent=p.packing;refreshStock()};
   function wireDraft(){
