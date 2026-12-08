@@ -1427,7 +1427,14 @@ const Cloud={ready:false,ref:null,pulling:false,_t:null,_rt:null,_retry:0,
   async pull(){if(!this.ready)return toast('Connect first.',true);try{const snap=await this.ref.once('value');const v=snap.val();if(!v||!v.data)return toast('Cloud par koi data nahi hai.',true);const r=JSON.parse(v.data);if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();FRESH_DB=false;save(true);this.markSynced();if(ME)ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render();toast('Cloud se naya data download ho gaya.')}else toast('Cloud ka data is device ke data se naya nahi hai.')}catch(e){console.error(e);toast('Download failed: '+e.message,true)}}
 };
 async function syncNow(){
-  if(!window.Cloud||!Cloud.ready){toast('Cloud sync abhi connected nahi hai — thodi der baad dobara try karein.',true);return false}
+  if(typeof Cloud==='undefined'){toast('Cloud sync is device par available nahi hai.',true);return false}
+  const fb0=S().firebase;if(!fb0||!fb0.enabled){toast('Cloud sync is system mein on nahi hai.',true);return false}
+  if(!Cloud.ready){
+    toast('🔄 Cloud se connect ho raha hai — chand seconds intezar karein...');
+    for(let i=0;i<15&&!Cloud.ready;i++)await new Promise(r=>setTimeout(r,1000));
+    if(!Cloud.ready&&!Cloud._initing){Cloud._initing=true;try{await Cloud.init()}catch(e){console.error(e)}Cloud._initing=false}
+    if(!Cloud.ready){toast('Cloud sync connect nahi ho saka — internet check karke dobara try karein.',true);return false}
+  }
   toast('🔄 Sync ho raha hai — taza data liya ja raha hai...');
   try{
     const before=N(DB.meta.updated);
@@ -1439,8 +1446,8 @@ async function syncNow(){
 }
 /* auto sync hifazat: har change save() se khud upload hota hai; ye 20s check aur
    internet wapas ane ka listener kisi wajah se reh gaya upload khud poora kar dete hain */
-setInterval(()=>{if(Cloud.ready&&Cloud.pending())Cloud.push(true)},20000);
-window.addEventListener('online',()=>{if(Cloud.ready&&Cloud.pending())Cloud.push(true)});
+setInterval(()=>{const fb=S().firebase;if(fb&&fb.enabled&&!Cloud.ready&&!Cloud._initing){Cloud._initing=true;Cloud.init().finally(()=>Cloud._initing=false)}else if(Cloud.ready&&Cloud.pending())Cloud.push(true)},20000);
+window.addEventListener('online',()=>{const fb=S().firebase;if(fb&&fb.enabled&&!Cloud.ready&&!Cloud._initing){Cloud._initing=true;Cloud.init().finally(()=>Cloud._initing=false)}else if(Cloud.ready&&Cloud.pending())Cloud.push(true)});
 /* sync status: pill ka text aik hi jagah se banta hai taake login pill aur dashboard card hamesha asal halat dikhayen */
 function syncPillText(){const fb=S().firebase;if(!fb||!fb.enabled)return' Works offline';if(DB.meta&&DB.meta.lastSyncUp)return' \u2601 Synced \u00b7 '+timeText(new Date(DB.meta.lastSyncUp));return' Cloud sync'}
 function refreshSyncPill(){const p=$('#lgCloudPill');if(p&&p.lastChild)p.lastChild.textContent=syncPillText();renderSideSync()}
@@ -1938,7 +1945,7 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('#userMenu [data-act]');if(a){$('#userMenu').classList.remove('on');a.dataset.act==='logout'?logout():a.dataset.act==='theme'?themePicker():changePasswordDialog(false);return}
   if(e.target.closest('[data-mode-btn]')){toggleMode();return}
   if(e.target.closest('#refreshBtn')){const b=$('#refreshBtn');const now=Date.now();if(now-(b._t||0)<400){location.reload();return}b._t=now;b.classList.add('spin');setTimeout(()=>b.classList.remove('spin'),700);
-    if(window.Cloud&&Cloud.ready){if(Cloud.pending()){Cloud.push();render();toast('Refresh: pending changes cloud par bhej diye.')}else Cloud.pull()}
+    if(typeof Cloud!=='undefined'&&Cloud.ready){if(Cloud.pending()){Cloud.push();render();toast('Refresh: pending changes cloud par bhej diye.')}else Cloud.pull()}
     else{render();toast('Screen refresh ho gayi.')}
     return}
   if(!e.target.closest('#userMenu'))$('#userMenu').classList.remove('on');
@@ -2223,7 +2230,7 @@ VIEWS.pos=el=>{
      booker ki abhi ki booking bhi stock check mein shamil ho jaye */
   const freshSync=async()=>{
     try{
-      if(!window.Cloud||!Cloud.ready||!Cloud.ref)return;
+      if(typeof Cloud==='undefined'||!Cloud.ready||!Cloud.ref)return;
       const snap=await Cloud.ref.once('value');const v=snap&&snap.val();
       if(v&&v.data&&v.by!==Cloud.client){const r=JSON.parse(v.data);
         if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();FRESH_DB=false;save(true);Cloud.markSynced();if(ME)ME=DB.users.find(u=>u.id===ME.id)||ME}}
@@ -2252,7 +2259,7 @@ VIEWS.pos=el=>{
     let iv;if(edNow){Object.assign(edNow,rec,{editedBy:ME.username,editedAt:nowStamp()});iv=edNow;log('Sales','Invoice edited',edNow.no,money(T.net))}
     else{DB.meta.invMade=invUsed()+1;iv={id:uid(),no:nextNo('inv',S().invoicePrefix||'INV-'),status:'booked',createdBy:ME.username,createdAt:nowStamp(),...rec};DB.invoices.push(iv);log('Sales','Invoice created',iv.no,shop.name+' '+money(T.net))}
     applied.filter(a=>a.scheme.claimable&&a.value>0).forEach(a=>{DB.claims.push({id:uid(),no:nextNo('clm',S().claimPrefix||'CLM-'),date:rec.date,supplier:a.scheme.company||'Company',productId:a.productId||(iv.items[0]||{}).productId||'',productName:a.productId?((byId('products',a.productId)||{}).name||'Scheme'):'Scheme benefit',type:'Scheme',pcs:a.freePcs||0,rate:a.freePcs?r2(a.value/a.freePcs):0,amount:r2(a.value),deductStock:false,reason:'Auto claim — '+a.scheme.name+' on '+iv.no,auto:true,schemeId:a.scheme.id,invoiceNo:iv.no,status:'pending',by:ME.username})});
-    save();if(window.Cloud&&Cloud.ready&&Cloud.pending())Cloud.push(true);POS={items:[],editId:null};toast('Invoice '+iv.no+' saved.'+(applied.length?' 🎁 '+applied.map(a=>a.scheme.name).join(', '):''));if(print)printInvoice(iv);render();
+    save();if(typeof Cloud!=='undefined'&&Cloud.ready&&Cloud.pending())Cloud.push(true);POS={items:[],editId:null};toast('Invoice '+iv.no+' saved.'+(applied.length?' 🎁 '+applied.map(a=>a.scheme.name).join(', '):''));if(print)printInvoice(iv);render();
   };
   $('#pSave').onclick=()=>saveInv(false);$('#pSavePrint').onclick=()=>saveInv(true);
   if($('#posCancelEdit'))$('#posCancelEdit').onclick=()=>{POS={items:[],editId:null};render()};
