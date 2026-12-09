@@ -3873,6 +3873,53 @@ VIEWS.devpanel=el=>{if(!isDev()){el.innerHTML='';return}
 @media print{#ftTopBtn{display:none!important}}
 
 </style>
+<style id="ftMobileEase">
+/* ---------- MOBILE EASE — phone par parhna aur tap karna asan ----------
+   Sirf screen ke liye polish hai; print / PDF aur desktop (>900px) layout
+   ko haath nahi lagta. Rang theme ke apne variables se ate hain. */
+@media screen and (max-width:900px){
+
+  /* Tables: lambi list mein header upar aur totals neeche chipke rahen.
+     Us ke liye .tbl ke andar ki scroll chahiye — mobile par max-height
+     none tha, is liye sticky header wahan kaam hi nahi karta tha. */
+  .tbl{max-height:66vh}
+  .tbl table{font-size:13.5px}
+  .tbl th,.tbl td{padding:11px 10px;line-height:1.35}
+  .tbl td.n{font-weight:600}
+  .tbl td:first-child{min-width:104px;white-space:normal}
+
+  /* Card ke title ke sath wale buttons phone par agli line mein saaf ayen */
+  .card>h3{column-gap:8px;row-gap:8px}
+  .card>h3 .sp{flex-basis:100%;height:0}
+  .card>h3 .btn{min-height:40px}
+
+  /* Badges aur tabs parhne / tap karne ke size ke */
+  .badge{padding:4px 10px;font-size:12px}
+  .tabs button{padding:10px 16px;min-height:40px}
+
+  /* Reports ke toolbar (Excel / PDF / Print) aur pager ke tap size bare */
+  .dtbtns .btn,.dtfoot .btn{min-height:40px}
+  .dtlen select{min-height:40px}
+
+  /* Neeche wali patti: chalte hue tab par halka pill, icon thora bara */
+  .bottom-nav button i{font-size:22px}
+  .bottom-nav button.on{background:color-mix(in srgb,var(--accent) 13%,transparent);border-radius:14px;margin:6px 5px;height:calc(var(--nav-h) - 12px)}
+
+  /* POS / purchase: totals neeche chipka rahe taake bill ka kul hamesha
+     nazar ke samne ho, aur grid ke inputs ungli ke size ke hon */
+  #pTotals,#puTot{position:sticky;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));z-index:5;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -8px 18px rgba(0,0,0,.07);margin:14px -14px 2px;padding:10px 14px}
+  .pgrid input,.pgrid select{min-height:42px;font-size:14px;padding:8px 7px}
+  .pgrid td{padding:5px 3px}
+}
+@media screen and (max-width:560px){
+  /* Chhote phone par form ke fields aik column mein — har label ke neeche
+     us ka apna input, dabne ka koi chance nahi. Modal (bottom sheet) ke
+     andar bhi yahi chalega kyun ke classes wahi hain.
+     Note: .kpis jaan boojh kar 2 column hi rakhi hai. */
+  .grid,.grid.g2,.grid.g3,.grid.g4{grid-template-columns:1fr}
+  #view[data-page="pos"] .row .btn,#view[data-page="purchase"] .row .btn{flex:1 1 140px}
+}
+</style>
 <script>
 /* FT ERP Polish: back-to-top button (screen only, sits above the help-assistant fab) */
 (function(){try{var b=document.createElement('button');b.id='ftTopBtn';b.type='button';b.setAttribute('aria-label','Back to top');b.title='Back to top';b.textContent='↑';document.body.appendChild(b);var upd=function(){b.classList.toggle('on',(window.scrollY||document.documentElement.scrollTop)>400)};window.addEventListener('scroll',upd,{passive:true});upd();b.addEventListener('click',function(){var r=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;window.scrollTo({top:0,behavior:r?'auto':'smooth'})})}catch(e){}})();
