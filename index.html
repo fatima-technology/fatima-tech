@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <meta name="theme-color" content="#1a1d3a">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%230e7a5f'/><text x='32' y='40' font-family='Arial,Helvetica,sans-serif' font-size='27' font-weight='bold' fill='%23ffffff' text-anchor='middle'>FT</text><rect x='15' y='47' width='34' height='5' rx='2.5' fill='%23e8a33d'/></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
 <meta name="mobile-web-app-capable" content="yes">
@@ -151,13 +152,13 @@ input[readonly]{background:var(--soft)}
 .small{font-size:12px}
 .tbl{overflow:auto;border:1px solid var(--line);border-radius:var(--r);max-height:70vh}
 .dtwrap{margin-top:2px}
-.dtbar{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.dtbar{display:flex;flex-direction:column;gap:8px;margin-bottom:8px;position:relative}
 .dtrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .dtlen{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .dtlen select{width:auto;padding:6px 8px}
 .dtbtns{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
 .dtq{width:100%}
-.dtcols{display:flex;flex-direction:column;gap:4px;background:var(--card,#fff);border:1px solid var(--line);border-radius:var(--r);padding:10px;margin-top:6px;max-height:220px;overflow:auto}
+.dtcols[hidden]{display:none}.dtcols{position:absolute;top:36px;right:0;width:250px;z-index:90;display:flex;flex-direction:column;gap:2px;background:var(--card,#fff);border:1px solid var(--line);border-radius:10px;padding:8px;max-height:270px;overflow:auto;box-shadow:0 14px 34px rgba(0,0,0,.28)}.dtcolhead{font-size:11px;font-weight:700;opacity:.65;padding:2px 4px 6px;text-transform:uppercase;letter-spacing:.4px}.lgchip{position:absolute;display:flex;align-items:center;justify-content:center;background:rgba(30,110,200,.10);border:1.5px solid #2f6db3;border-radius:6px;cursor:grab;touch-action:none;min-height:26px;text-align:center;font-size:11px;color:#2f6db3;padding:2px}.lgchip img{width:100%;height:auto;max-height:64px;object-fit:contain;pointer-events:none}
 .dtcol{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
 .dtcol input{width:auto}
 .dtfoot{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:12.5px;flex-wrap:wrap}
@@ -882,7 +883,7 @@ const PRINT_TYPES={
   dailySummary:{label:'Daily summary',title:'DAILY BUSINESS SUMMARY',paper:'A4'},
   investor:{label:'Investor statement',title:'INVESTOR STATEMENT',paper:'A4'}
 };
-function defaultPrint(){const o={};for(const k in PRINT_TYPES){o[k]={title:PRINT_TYPES[k].title,paper:PRINT_TYPES[k].paper,orientation:'portrait',showLogo:true,showPrincipal:true,letterhead:'none',showCompany:true,fontSize:k==='invoice'?11:12,mTop:10,mRight:10,mBottom:10,mLeft:10,lhTop:38,lhBottom:22,copyLabels:k==='invoice'?'Customer copy, Office copy':'',footer:'',signatures:k==='invoice'?'Booker, Supply Man, Customer':k==='salary'?'Accountant, Employee':'Prepared by, Approved by',copies:1}}return o}
+function defaultPrint(){const o={};for(const k in PRINT_TYPES){o[k]={title:PRINT_TYPES[k].title,paper:PRINT_TYPES[k].paper,orientation:'portrait',showLogo:true,showPrincipal:true,letterhead:'none',showCompany:true,fontSize:k==='invoice'?11:12,mTop:10,mRight:10,mBottom:10,mLeft:10,lhTop:38,lhBottom:22,copyLabels:k==='invoice'?'Customer copy, Office copy':'',footer:'',signatures:k==='invoice'?'Booker, Supply Man, Customer':k==='salary'?'Accountant, Employee':'Prepared by, Approved by',copies:1,logoFree:0,lgD:'',lgP:''}}return o}
 const MODULES=[
   {id:'dashboard',label:'Dashboard',icon:'📊',group:'Main'},
   {id:'pos',label:'Order booking / POS',icon:'🛒',group:'Sales'},
@@ -1195,7 +1196,7 @@ function dtApply(w){
 function dtColsBuild(w){
   const panel=w.querySelector('.dtcols');if(!panel||panel.dataset.done)return;panel.dataset.done=1;
   const ths=[...w.querySelectorAll('thead th')];
-  panel.innerHTML=ths.map((th,i)=>`<label class="dtcol"><input type="checkbox" data-dtc="${i}" checked> ${esc(th.textContent.trim()||('Column '+(i+1)))}</label>`).join('');
+  panel.innerHTML='<div class="dtcolhead">Columns — jo dikhana hai tick karein</div>'+ths.map((th,i)=>`<label class="dtcol"><input type="checkbox" data-dtc="${i}" checked> ${esc(th.textContent.trim()||('Column '+(i+1)))}</label>`).join('');
 }
 function dtColApply(w){
   const hid=new Set([...w.querySelectorAll('[data-dtc]')].filter(c=>!c.checked).map(c=>N(c.dataset.dtc)));w.__hid=hid;
@@ -1220,6 +1221,7 @@ function dtCSV(w){
   a.download=dtTitle(w).replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')+'_'+today()+'.csv';document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
 }
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('.dtcols,[data-dt=colbtn]'))return;document.querySelectorAll('.dtcols:not([hidden])').forEach(p=>p.hidden=true)});
 document.addEventListener('input',e=>{const t=e.target;if(!t.matches||!t.matches('[data-dt=q]'))return;const w=t.closest('.dtwrap');if(w){w.dataset.pg=0;dtApply(w)}});
 document.addEventListener('change',e=>{const t=e.target;if(!t.matches)return;
   if(t.matches('[data-dt=len]')){const w=t.closest('.dtwrap');if(w){w.dataset.pg=0;dtApply(w)}}
@@ -1557,13 +1559,53 @@ function refreshSyncPill(){const p=$('#lgCloudPill');if(p&&p.lastChild)p.lastChi
    ===================================================================== */
 function printHeader(P,title,sub){
   const s=S();let h='';
+  const lgA=v=>{const a=String(v||'').split(',').map(Number);return a.length===3&&a.every(isFinite)?a:null};
+  const fD=P.logoFree?lgA(P.lgD):null,fP=P.logoFree?lgA(P.lgP):null;
   if(P.letterhead==='header'&&s.letterhead)h+=`<img class="lh-top" src="${s.letterhead}">`;
+  else if(fD||fP){
+    if(P.showCompany)h+=`<div class="ph"><div class="pc"><div class="cn">${esc(s.companyName)}</div><div class="cd">${[s.address,s.phone&&('Ph: '+s.phone),s.ntn&&('NTN: '+s.ntn),s.email].filter(Boolean).map(esc).join(' &nbsp;|&nbsp; ')}</div></div></div>`;
+    if(fD&&P.showLogo&&s.logo)h+=`<img class="lgfree" style="left:${fD[0]}mm;top:${fD[1]}mm;width:${fD[2]}mm" src="${s.logo}">`;
+    if(fP&&P.showPrincipal&&s.principalLogo)h+=`<img class="lgfree" style="left:${fP[0]}mm;top:${fP[1]}mm;width:${fP[2]}mm" src="${s.principalLogo}">`;
+  }
   else if(P.showCompany||P.showLogo){
     h+=`<div class="ph">${P.showLogo&&s.logo?`<img class="lg" src="${s.logo}">`:''}<div class="pc">${P.showCompany?`<div class="cn">${esc(s.companyName)}</div><div class="cd">${[s.address,s.phone&&('Ph: '+s.phone),s.ntn&&('NTN: '+s.ntn),s.email].filter(Boolean).map(esc).join(' &nbsp;|&nbsp; ')}</div>`:''}</div>${P.showPrincipal&&s.principalLogo?`<img class="lg" src="${s.principalLogo}">`:''}</div>`;
   }
   if(title)h+=`<div class="pt">${esc(title)}</div>`;
   if(sub)h+=`<div class="ps">${sub}</div>`;
   return h;
+}
+function openLogoDrag(type){
+  const s=S();if(!s.print[type])s.print[type]={};
+  const P=Object.assign({},defaultPrint()[type]||defaultPrint().report,s.print[type]);
+  const paper=P.paper||'A4',land=P.orientation==='landscape';let W=210,H=297;
+  if(paper==='thermal'){W=80;H=120}else if(paper==='A4dual'){W=297;H=210}else if(paper==='A4dual_v'){W=210;H=297}else{const bs=paper==='A5'?[148,210]:[210,297];[W,H]=land?[bs[1],bs[0]]:bs}
+  const dual=paper==='A4dual'||paper==='A4dual_v',hw=paper==='A4dual'?W/2:W,hh=paper==='A4dual_v'?H/2:H;
+  const mT=N(P.mTop)||10,mR=N(P.mRight)||10,mB=N(P.mBottom)||10,mL=N(P.mLeft)||10,cW=Math.max(40,hw-mL-mR),cH=Math.max(40,hh-mT-mB);
+  const parse=v=>{const a=String(v||'').split(',').map(Number);return a.length===3&&a.every(isFinite)?{x:a[0],y:a[1],w:a[2]}:null};
+  const st={d:parse(P.lgD)||{x:0,y:0,w:32},p:parse(P.lgP)||{x:Math.max(0,cW-32),y:0,w:32}};
+  const sc=Math.min(560/cW,430/cH),SW=Math.round(cW*sc),SH=Math.round(cH*sc);
+  const chip=(id,src,label)=>`<div id="${id}" class="lgchip">${src?`<img src="${src}">`:`<span>${label}<br><small>(pehle Branding mein upload karein)</small></span>`}</div>`;
+  modal('Logo jagah set karein — '+esc((PRINT_TYPES[type]||{}).label||type),`
+   <p class="small muted">Logo ko mouse ya ungli se <b>ghaseet kar</b> jahan chaho rakh do. Neeche slider se size badlo. Jagah is print ke content area ke hisaab se mm mein save hoti hai.</p>
+   <div id="lgStage" style="position:relative;width:${SW}px;height:${SH}px;max-width:100%;margin:8px auto;background:#fff;border:1.5px dashed #9db2c8;border-radius:6px;overflow:hidden">
+    ${chip('lgDChip',s.logo,'Distributor logo')}${chip('lgPChip',s.principalLogo,'Company logo')}
+    <div style="position:absolute;left:0;right:0;top:6px;text-align:center;color:#8aa;font-size:11px;pointer-events:none">— print preview (content area) —</div>
+   </div>
+   <div class="grid g2">
+    <div class="f"><label>Distributor logo size: <b id="lgDWV">${st.d.w}mm</b></label><input type="range" id="lgDW" min="10" max="80" step="1" value="${st.d.w}" style="width:100%"></div>
+    <div class="f"><label>Company logo size: <b id="lgPWV">${st.p.w}mm</b></label><input type="range" id="lgPW" min="10" max="80" step="1" value="${st.p.w}" style="width:100%"></div>
+   </div>`,
+   [{t:'Auto jagah (header)',fn:()=>{s.print[type].lgD='';s.print[type].lgP='';s.print[type].logoFree=0;save();closeModal();toast('Logo wapas auto jagah (header) par hai.')}},
+    {t:'Jagah save karein',pri:1,fn:()=>{const r1=v=>Math.round(v*10)/10;s.print[type].lgD=r1(st.d.x)+','+r1(st.d.y)+','+r1(st.d.w);s.print[type].lgP=r1(st.p.x)+','+r1(st.p.y)+','+r1(st.p.w);s.print[type].logoFree=1;save();closeModal();toast('Logo ki jagah save ho gayi — Sample print se check kar lein.')}}]);
+  $('.modal').classList.add('wide');
+  const place=(el,o)=>{el.style.left=(o.x*sc)+'px';el.style.top=(o.y*sc)+'px';el.style.width=(o.w*sc)+'px'};
+  const bind=(id,o,slider,lab)=>{const el=$(id);if(!el)return;place(el,o);
+    $(slider).oninput=e=>{o.w=N(e.target.value);$(lab).textContent=o.w+'mm';place(el,o)};
+    el.addEventListener('pointerdown',e=>{e.preventDefault();const sx=e.clientX,sy=e.clientY,ox=o.x,oy=o.y;try{el.setPointerCapture(e.pointerId)}catch(_){}
+      const mv=ev=>{o.x=Math.min(Math.max(0,ox+(ev.clientX-sx)/sc),Math.max(0,cW-o.w));o.y=Math.min(Math.max(0,oy+(ev.clientY-sy)/sc),Math.max(0,cH-10));place(el,o)};
+      const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up)};
+      el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})};
+  bind('#lgDChip',st.d,'#lgDW','#lgDWV');bind('#lgPChip',st.p,'#lgPW','#lgPWV');
 }
 function printFooter(P){
   const sig=String(P.signatures||'').split(',').map(x=>x.trim()).filter(Boolean);
@@ -1602,6 +1644,7 @@ function printDoc(type,body,o){
   .half .lhbg{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;z-index:-1}
   .fit{transform-origin:top left}
   .cl{float:right;border:1.5px solid #222;padding:1px 8px;font-size:${fs-1}px;font-weight:700;border-radius:3px;margin:0 0 3px 6px}
+  .doc{position:relative}.lgfree{position:absolute;z-index:5;object-fit:contain}
   .doc .lh-top{width:100%;max-height:40mm;object-fit:contain;display:block;margin-bottom:4px}
   .doc .ph{display:flex;align-items:center;gap:10px;border-bottom:2px solid #222;padding-bottom:5px}.doc .ph .pc{flex:1;text-align:center}.doc .lg{height:${paper==='thermal'?'28px':dual?'40px':'52px'};max-width:28%;object-fit:contain}
   .doc .cn{font-size:${fs+(dual?6:8)}px;font-weight:700}.doc .cd{font-size:${fs-2}px;color:#333;margin-top:2px}
@@ -2383,7 +2426,7 @@ function invoiceBody(iv){
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
-   ${tableHTMLPrint([{t:'#'},{t:'Item'},{t:'Pack',n:1},{t:'Qty'},{t:'Rate',n:1},{t:'Retail',n:1},{t:'Disc',n:1},{t:'Amount',n:1}],iv.items.map((it,i)=>[i+1,it.name,it.packing,splitPcs({packing:it.packing},it.pcs)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''),(N(it.packing)>1&&(it.rateBasis==='ctn'||it.pcs%N(it.packing)===0)?fmt(r2(N(it.rate)*N(it.packing)))+' /ctn':fmt(it.rate)+' /pc'),fmt(it.retail),fmt(it.disc),fmt(it.gross-it.disc)]))}
+   ${tableHTMLPrint([{t:'#'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1},{t:'Retail',n:1},{t:'Disc',n:1},{t:'Amount',n:1}],iv.items.map((it,i)=>{const pk=N(it.packing),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);return[i+1,it.name,pk>1?pk+' pcs / ctn':pk,ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(N(it.packing)>1&&(it.rateBasis==='ctn'||it.pcs%N(it.packing)===0)?fmt(r2(N(it.rate)*N(it.packing)))+' /ctn':fmt(it.rate)+' /pc'),fmt(it.retail),fmt(it.disc),fmt(it.gross-it.disc)]}))}
    <table class="tot"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount</td><td class="n">${fmt(iv.discount)}</td></tr>${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
    <tr><td>Net (this bill)</td><td class="n">${fmt(iv.net)}</td></tr>${iv.payType==='credit'?`<tr><td>Previous balance</td><td class="n">${fmt(prevDue)}</td></tr><tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`:`<tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`}</table>
    <div class="words">Amount in words: <b>Rupees ${numWords(payable)} only</b></div>`;
@@ -3274,16 +3317,17 @@ const DEV_TABS={
   const draw=()=>{const k=V('dpT'),p=P[k];$('#dpF').innerHTML=`<div class="grid">${F('Print title',inp('dpTi',p.title,'text','placeholder="Blank = no title"'),'wide')}
     ${F('Paper',sel('dpPa',[{v:'A4',t:'A4 (full page)'},{v:'A4dual_v',t:'2 copies on A4 — top / bottom'},{v:'A4dual',t:'2 copies on A4 — side by side'},{v:'A5',t:'A5'},{v:'thermal',t:'Thermal 80mm'}],p.paper))}${F('Orientation',sel('dpOr',[{v:'portrait',t:'Portrait'},{v:'landscape',t:'Landscape'}],p.orientation))}
     ${F('Letterhead',sel('dpLh',[{v:'none',t:'None'},{v:'header',t:'As top header'},{v:'background',t:'Full page background'}],p.letterhead))}${F('Copies (not used on 2-copy paper)',inp('dpCp',p.copies,'number','min="1" max="4"'))}
-    ${F('Show logo',sel('dpLg',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showLogo?'1':'0'))}${F('Principal logo',sel('dpPl',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showPrincipal?'1':'0'))}${F('Company name / address',sel('dpCo',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showCompany?'1':'0'))}${F('Font size',inp('dpFs',p.fontSize,'number'))}
+    ${F('Show logo',sel('dpLg',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showLogo?'1':'0'))}${F('Principal logo',sel('dpPl',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showPrincipal?'1':'0'))}${F('Company name / address',sel('dpCo',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showCompany?'1':'0'))}${F('Logo placement',sel('dpLF',[{v:'0',t:'Auto — header (left / right)'},{v:'1',t:'Custom — drag wali jagah'}],p.logoFree?'1':'0'))}${F('Font size',inp('dpFs',p.fontSize,'number'))}
     ${F('Margin top (mm)',inp('dpMT',p.mTop??10,'number'))}${F('Margin right (mm)',inp('dpMR',p.mRight??10,'number'))}${F('Margin bottom (mm)',inp('dpMB',p.mBottom??10,'number'))}${F('Margin left (mm)',inp('dpML',p.mLeft??10,'number'))}
     ${F('Letterhead top space (mm)',inp('dpTop',p.lhTop??38,'number'))}${F('Letterhead bottom space (mm)',inp('dpBot',p.lhBottom??22,'number'))}
     ${F('Copy names (comma separated)',inp('dpCL',p.copyLabels||'','text','placeholder="Customer copy, Office copy"'),'wide')}
     ${F('Footer note',inp('dpFt',p.footer),'wide')}${F('Signature lines (comma separated)',inp('dpSg',p.signatures),'wide')}</div>
-    <div class="row mt"><button class="btn pri" id="dpSave">💾 Save format</button><button class="btn" id="dpPrev">👁️ Sample print</button><button class="btn" id="dpAll">Apply this format to all prints</button></div>`;
-    const read=()=>({title:V('dpTi'),paper:V('dpPa'),orientation:V('dpOr'),letterhead:V('dpLh'),copies:N(V('dpCp'))||1,showLogo:V('dpLg')==='1',showPrincipal:V('dpPl')==='1',showCompany:V('dpCo')==='1',fontSize:N(V('dpFs'))||12,lhTop:N(V('dpTop')),lhBottom:N(V('dpBot')),mTop:N(V('dpMT')),mRight:N(V('dpMR')),mBottom:N(V('dpMB')),mLeft:N(V('dpML')),copyLabels:V('dpCL'),footer:V('dpFt'),signatures:V('dpSg')});
+    <div class="row mt"><button class="btn pri" id="dpSave">💾 Save format</button><button class="btn" id="dpPrev">👁️ Sample print</button><button class="btn" id="dpDrag">🖱️ Logo jagah (drag)</button><button class="btn" id="dpAll">Apply this format to all prints</button></div>`;
+    const read=()=>({title:V('dpTi'),paper:V('dpPa'),orientation:V('dpOr'),letterhead:V('dpLh'),copies:N(V('dpCp'))||1,showLogo:V('dpLg')==='1',showPrincipal:V('dpPl')==='1',showCompany:V('dpCo')==='1',fontSize:N(V('dpFs'))||12,lhTop:N(V('dpTop')),lhBottom:N(V('dpBot')),mTop:N(V('dpMT')),mRight:N(V('dpMR')),mBottom:N(V('dpMB')),mLeft:N(V('dpML')),copyLabels:V('dpCL'),footer:V('dpFt'),signatures:V('dpSg'),logoFree:V('dpLF')==='1',lgD:p.lgD||'',lgP:p.lgP||''});
     $('#dpSave').onclick=()=>{P[k]=read();log('Developer','Print format',k);save();toast('Format saved.')};
     $('#dpAll').onclick=()=>confirmBox('Apply paper, logo, letterhead, font and footer to all prints? (Each print keeps its own title.)',()=>{const r=read();Object.keys(P).forEach(x=>{P[x]={...r,title:P[x].title,copyLabels:P[x].copyLabels}});save();toast('All prints updated.')});
     $('#dpPrev').onclick=()=>{const old=P[k];P[k]=read();printDoc(k,sampleBody(k));P[k]=old}};
+    $('#dpDrag').onclick=()=>{P[k]=read();openLogoDrag(k)};
   $('#dpT').onchange=draw;draw()}],
  modules:['Modules on / off',el=>{const m=S().modules;el.innerHTML=`<div class="card"><h3>Which modules are in the system</h3><p class="muted">A disabled module is hidden from every user (including admin). Its data stays safe.</p><div class="row">${MODULES.filter(x=>!x.devOnly&&x.id!=='help').map(x=>`<label class="chip"><input type="checkbox" data-mod="${x.id}" ${m[x.id]!==false?'checked':''}> ${x.icon} ${esc(x.label)}</label>`).join('')}</div><div class="row mt"><button class="btn pri" id="dmSave">💾 Save</button></div></div>`;
   $('#dmSave').onclick=()=>{$$('[data-mod]').forEach(c=>m[c.dataset.mod]=c.checked);m.dashboard=true;log('Developer','Modules saved');save();buildNav();toast('Modules saved.')}}],
