@@ -2319,7 +2319,17 @@ VIEWS._dash=el=>{
    POS — ORDER BOOKING
    ===================================================================== */
 let POS={items:[],editId:null,taxPct:null};
-function posItemTotals(){const g=sum(POS.items,i=>i.gross),d=sum(POS.items,i=>i.disc);const tp=POS.taxPct!=null?N(POS.taxPct):N(S().taxPercent);const tax=r2((g-d)*tp/100);return{g,d,tax,tp,net:r2(g-d+tax)}}
+/* Bill discount: poore bill par diya gaya discount har line ke (gross - line discount)
+   ke hisaab se khud bant kar line discount mein jama ho jata hai — taake print par
+   har line ka discount aur product-wise profit bilkul sahi rahe. */
+function applyBillDisc(){
+  POS.items.forEach(it=>{it.disc=r2((it.discType==='pct'?it.gross*N(it.discVal)/100:it.discType==='pc'?it.pcs*N(it.discVal):N(it.discVal))+N(it.schemeDisc));it.billShare=0});
+  const bd=POS.billDisc||{type:'flat',val:0};const base=sum(POS.items,i=>i.gross-i.disc);
+  let amt=bd.type==='pct'?r2(base*N(bd.val)/100):Math.min(N(bd.val),base);amt=Math.max(0,r2(amt));
+  if(amt>0&&base>0){let done=0;POS.items.forEach((it,ix)=>{let sh=ix===POS.items.length-1?r2(amt-done):r2(amt*(it.gross-it.disc)/base);sh=Math.max(0,Math.min(sh,it.gross-it.disc));it.billShare=sh;done=r2(done+sh);it.disc=r2(it.disc+sh)})}
+  return amt;
+}
+function posItemTotals(){const bdAmt=applyBillDisc();const g=sum(POS.items,i=>i.gross),d=sum(POS.items,i=>i.disc);const tp=POS.taxPct!=null?N(POS.taxPct):N(S().taxPercent);const tax=r2((g-d)*tp/100);return{g,d,tax,tp,net:r2(g-d+tax),bdAmt}}
 VIEWS.pos=el=>{
   const ed=POS.editId?byId('invoices',POS.editId):null;
   POS.taxPct=ed&&ed.taxPct!=null?N(ed.taxPct):N(S().taxPercent);
@@ -2382,8 +2392,8 @@ VIEWS.pos=el=>{
    <td><select id="pDType"><option value="pct">%</option><option value="pc">Rs/pc</option><option value="flat">Rs flat</option></select></td>
    <td><input id="pDVal" type="number" step="0.01"></td>
    <td class="amt" id="pDraftAmt">0</td><td></td></tr>`;
-  const drawTotals=()=>{dueBar();const ps=$('#pScheme');if(ps){const pv=!POS.editId&&POS.items.length?schemePreview(POS.items,V('pDate')):[];ps.innerHTML=pv.length?'🎁 Scheme lagegi: '+pv.map(a=>esc(a.scheme.name)+' — '+esc(a.benefit)).join(' • '):''}const T=posItemTotals();$('#pTotals').innerHTML=`<span>Gross</span><b>${money(T.g)}</b><span>Discount</span><b>${money(T.d)}</b><span>Tax <input id="pTaxPct" type="number" step="0.01" min="0" value="${T.tp}" style="width:64px;padding:2px 5px;border:1px solid var(--line);border-radius:6px" title="Tax percent — is invoice par"> %</span><b>${money(T.tax)}</b><span class="big">Net total</span><b class="big">${money(T.net)}</b>`;const tpi=$('#pTaxPct');if(tpi)tpi.onchange=()=>{POS.taxPct=N(tpi.value);drawTotals()}};
-  const draw=()=>{$('#pGridBody').innerHTML=POS.items.map(rowHTML).join('')+draftHTML();wireDraft();refreshStock();drawTotals()};
+  const drawTotals=()=>{dueBar();const ps=$('#pScheme');if(ps){const pv=!POS.editId&&POS.items.length?schemePreview(POS.items,V('pDate')):[];ps.innerHTML=pv.length?'🎁 Scheme lagegi: '+pv.map(a=>esc(a.scheme.name)+' — '+esc(a.benefit)).join(' • '):''}const T=posItemTotals();$('#pTotals').innerHTML=`<span>Gross</span><b>${money(T.g)}</b><span>Discount</span><b>${money(T.d)}</b><span>Bill discount <input id=\"pBillVal\" type=\"number\" step=\"0.01\" min=\"0\" value=\"${(POS.billDisc&&POS.billDisc.val)||''}\" style=\"width:70px;padding:2px 5px;border:1px solid var(--line);border-radius:6px\" title=\"Poore bill par discount — har line mein hisaab se bant jayega\"> <select id=\"pBillType\" style=\"padding:2px 4px;border:1px solid var(--line);border-radius:6px\"><option value=\"pct\"${POS.billDisc&&POS.billDisc.type==='pct'?' selected':''}>%</option><option value=\"flat\"${!POS.billDisc||POS.billDisc.type!=='pct'?' selected':''}>Rs</option></select></span><b>${money(T.bdAmt)}</b><span>Tax <input id=\"pTaxPct\" type=\"number\" step=\"0.01\" min=\"0\" value=\"${T.tp}\" style=\"width:64px;padding:2px 5px;border:1px solid var(--line);border-radius:6px\" title=\"Tax percent — is invoice par\"> %</span><b>${money(T.tax)}</b><span class=\"big\">Net total</span><b class=\"big\">${money(T.net)}</b>`;const tpi=$('#pTaxPct');if(tpi)tpi.onchange=()=>{POS.taxPct=N(tpi.value);drawTotals()};const bvi=$('#pBillVal'),bti=$('#pBillType');if(bvi&&bti){const bw=()=>{POS.billDisc={type:bti.value,val:N(bvi.value)};applyBillDisc();POS.items.forEach((it,ix)=>{const c=$(`#pGridBody [data-amt="${ix}"]`);if(c)c.innerHTML=fmt(it.gross-it.disc)+(N(it.freePcs)?`<br><small class="muted">+${N(it.freePcs)} free</small>`:'')});drawTotals()};bvi.onchange=bw;bti.onchange=bw}};
+  const draw=()=>{applyBillDisc();$('#pGridBody').innerHTML=POS.items.map(rowHTML).join('')+draftHTML();wireDraft();refreshStock();drawTotals()};
   const draftAmt=()=>{const p=findP();const cell=$('#pDraftAmt');if(!cell)return;if(!p){cell.textContent='0';return}const pcs=N(V('pCtn'))*N(p.packing)+N(V('pPcs'));const rr=N(V('pRate'))||(V('pRatePer')==='ctn'?r2(priceFor(p,byId('shops',V('pShop')))*N(p.packing)):priceFor(p,byId('shops',V('pShop'))));const rate=V('pRatePer')==='ctn'?rr/N(p.packing):rr;const g=r2(pcs*rate);const dt=V('pDType'),dv=N(V('pDVal'));const d=r2(dt==='pct'?g*dv/100:dt==='pc'?pcs*dv:dv);cell.textContent=fmt(g-d);const pk=$('#pDraftPack');if(pk)pk.textContent=p.packing;refreshStock()};
   function wireDraft(){
     $('#pRate').addEventListener('input',()=>{$('#pRate').dataset.t='1';draftAmt()});
@@ -2419,7 +2429,7 @@ VIEWS.pos=el=>{
     else if(f==='dv')it.discVal=N(val);
     const pr=byId('products',it.productId);it.freePcs=N(pr&&pr.schemeBuy)>0?Math.floor(it.pcs/N(pr.schemeBuy))*N(pr.schemeFree):0;
     it.gross=r2(it.pcs*it.rate);it.disc=r2(it.discType==='pct'?it.gross*N(it.discVal)/100:it.discType==='pc'?it.pcs*N(it.discVal):N(it.discVal));
-    const cell=$(`#pGridBody [data-amt="${ix}"]`);if(cell)cell.innerHTML=fmt(it.gross-it.disc)+(N(it.freePcs)?`<br><small class="muted">+${N(it.freePcs)} free</small>`:'');
+    applyBillDisc();const cell=$(`#pGridBody [data-amt="${ix}"]`);if(cell)cell.innerHTML=fmt(it.gross-it.disc)+(N(it.freePcs)?`<br><small class="muted">+${N(it.freePcs)} free</small>`:'');
     if(f==='per'){const ri=$(`#pGridBody [data-ix="${ix}"][data-f="rate"]`);if(ri)ri.value=it.rateBasis==='ctn'?it.rateCtn:it.rate}
     if(f==='name')draw();
     refreshStock();drawTotals();};
@@ -2457,7 +2467,7 @@ VIEWS.pos=el=>{
     const T=posItemTotals();const due=shopDue(shop.id)-(edNow&&edNow.shopId===shop.id?invDue(edNow):0);
     if(V('pPay')==='credit'&&N(shop.creditLimit)&&due+T.net>N(shop.creditLimit)){if(S().creditLimitBlock)return toast('Credit limit exceeded. Order not saved.',true);if(!confirm('This exceeds the credit limit. Save anyway?'))return}
     const bk=byId('users',V('pBooker')),sm=byId('users',V('pSM'));
-    const rec={date:V('pDate'),deliveryDate:V('pDel')||V('pDate'),bookerId:V('pBooker'),bookerName:bk?bk.name||bk.username:'',supplymanId:V('pSM'),supplyman:sm?sm.name||sm.username:'',shopId:shop.id,shopName:shop.name,route:shop.route||'',payType:V('pPay'),accountId:V('pAcc')||'acc_cash',whId:V('pWH'),items:POS.items,schemes:applied.map(a=>a.scheme.name+' — '+a.benefit),gross:T.g,discount:T.d,tax:T.tax,taxPct:T.tp,net:T.net};
+    const rec={date:V('pDate'),deliveryDate:V('pDel')||V('pDate'),bookerId:V('pBooker'),bookerName:bk?bk.name||bk.username:'',supplymanId:V('pSM'),supplyman:sm?sm.name||sm.username:'',shopId:shop.id,shopName:shop.name,route:shop.route||'',payType:V('pPay'),accountId:V('pAcc')||'acc_cash',whId:V('pWH'),items:POS.items,billDisc:{type:(POS.billDisc||{}).type||'flat',val:N((POS.billDisc||{}).val),amount:T.bdAmt},schemes:applied.map(a=>a.scheme.name+' — '+a.benefit),gross:T.g,discount:T.d,tax:T.tax,taxPct:T.tp,net:T.net};
     let iv;if(edNow){Object.assign(edNow,rec,{editedBy:ME.username,editedAt:nowStamp()});iv=edNow;log('Sales','Invoice edited',edNow.no,money(T.net))}
     else{DB.meta.invMade=invUsed()+1;iv={id:uid(),no:nextNo('inv',S().invoicePrefix||'INV-'),status:'booked',createdBy:ME.username,createdAt:nowStamp(),...rec};DB.invoices.push(iv);log('Sales','Invoice created',iv.no,shop.name+' '+money(T.net))}
     applied.filter(a=>a.scheme.claimable&&a.value>0).forEach(a=>{DB.claims.push({id:uid(),no:nextNo('clm',S().claimPrefix||'CLM-'),date:rec.date,supplier:a.scheme.company||'Company',productId:a.productId||(iv.items[0]||{}).productId||'',productName:a.productId?((byId('products',a.productId)||{}).name||'Scheme'):'Scheme benefit',type:'Scheme',pcs:a.freePcs||0,rate:a.freePcs?r2(a.value/a.freePcs):0,amount:r2(a.value),deductStock:false,reason:'Auto claim — '+a.scheme.name+' on '+iv.no,auto:true,schemeId:a.scheme.id,invoiceNo:iv.no,status:'pending',by:ME.username})});
@@ -2475,7 +2485,7 @@ function invoiceBody(iv){
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
    ${tableHTMLPrint([{t:'#'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1},{t:'Retail',n:1},{t:'Disc',n:1},{t:'Amount',n:1}],iv.items.map((it,i)=>{const pk=N(it.packing),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);return[i+1,it.name,pk>1?pk+' pcs / ctn':pk,ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(N(it.packing)>1&&(it.rateBasis==='ctn'||it.pcs%N(it.packing)===0)?fmt(r2(N(it.rate)*N(it.packing)))+' /ctn':fmt(it.rate)+' /pc'),fmt(it.retail),fmt(it.disc),fmt(it.gross-it.disc)]}))}
-   <table class="tot"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount</td><td class="n">${fmt(iv.discount)}</td></tr>${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
+   <table class="tot"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount${iv.billDisc&&N(iv.billDisc.amount)>0?` <small>(bill discount ${fmt(iv.billDisc.amount)} shamil hai)</small>`:''}</td><td class="n">${fmt(iv.discount)}</td></tr>${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
    <tr><td>Net (this bill)</td><td class="n">${fmt(iv.net)}</td></tr>${iv.payType==='credit'?`<tr><td>Previous balance</td><td class="n">${fmt(prevDue)}</td></tr><tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`:`<tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`}</table>
    <div class="words">Amount in words: <b>Rupees ${numWords(payable)} only</b></div>`;
 }
@@ -2496,7 +2506,7 @@ VIEWS.invoices=el=>{
       ['',list.length+' invoices','','','','','',fmt(sum(list.filter(i=>i.status!=='cancelled'),i=>i.net)),fmt(sum(list,invDue)),'','']);
     $$('#ivOut [data-pr]').forEach(b=>b.onclick=()=>printInvoice(byId('invoices',b.dataset.pr)));
     $$('#ivOut [data-vw]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.vw);printDoc('invoice',invoiceBody(iv),{view:true})});
-    $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{if(!can('edit'))return noRight('edit');const iv=byId('invoices',b.dataset.ed);if(!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id};go('pos')});
+    $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{if(!can('edit'))return noRight('edit');const iv=byId('invoices',b.dataset.ed);if(!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id,billDisc:iv.billDisc?{type:iv.billDisc.type,val:iv.billDisc.val}:null};go('pos')});
     $$('#ivOut [data-del]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.del);if(!guard(iv.date))return;confirmBox(`Delete invoice ${iv.no} permanently? (Better to cancel it from "Returns" so the record is kept.)`,()=>{DB.invoices=DB.invoices.filter(x=>x.id!==iv.id);DB.collections=DB.collections.filter(c=>c.invoiceId!==iv.id);log('Sales','Invoice deleted',iv.no,money(iv.net));save();run();toast('Deleted.')})});
   };
   ['ivFrom','ivTo','ivDT','ivQ','ivSt'].forEach(id=>$('#'+id).oninput=run);
