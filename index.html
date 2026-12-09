@@ -182,6 +182,9 @@ tfoot td{font-weight:700;background:var(--soft-2);position:sticky;bottom:0}
 .tabs button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:8px 14px;cursor:pointer;white-space:nowrap;font-weight:600;font-size:13px}
 .tabs button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .totals{display:grid;grid-template-columns:auto auto;gap:6px 18px;justify-content:end;font-variant-numeric:tabular-nums;margin-top:12px}
+.totals>span{white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.tbl th{white-space:nowrap}
+.tbl td>.row{flex-wrap:nowrap}
 .totals b{text-align:right}
 .totals .big{font-size:18px}
 .note{background:var(--soft);border:1px dashed var(--field);border-radius:var(--r);padding:10px 12px;color:var(--th-ink);font-size:13px}
@@ -246,7 +249,8 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:color-mix(in srgb,var(--accent)
   .bottom-nav button.on{color:var(--accent)}
   .modal-bg{align-items:flex-end;padding:0}
   .modal{width:100%;max-height:94vh;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
-  .totals{justify-content:stretch}
+  .totals{justify-content:stretch;grid-template-columns:1fr auto}
+  .totals b{text-align:right}
   .att-grid{grid-template-columns:repeat(4,1fr)}
   #toast{bottom:calc(var(--nav-h) + 16px + env(safe-area-inset-bottom))}
 }
@@ -302,7 +306,7 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:color-mix(in srgb,var(--accent)
 
 /* ---------- MOTION ---------- */
 :root{--ease:cubic-bezier(.2,.75,.25,1)}
-@keyframes viewIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes viewIn{from{opacity:.35;transform:translateY(5px)}to{opacity:1;transform:none}}
 @keyframes popIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 @keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -311,10 +315,10 @@ tr.clk{cursor:pointer}tr.clk:hover td{background:color-mix(in srgb,var(--accent)
 @keyframes roadMove{to{stroke-dashoffset:-26}}
 @keyframes stopLit{0%,100%{stroke:color-mix(in srgb,var(--side-head) 60%,transparent)}6%,14%{stroke:var(--saffron)}}
 @keyframes vanBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}
-#view.enter>*{animation:viewIn .42s var(--ease) both}
-#view.enter>*:nth-child(2){animation-delay:.05s}#view.enter>*:nth-child(3){animation-delay:.1s}#view.enter>*:nth-child(4){animation-delay:.15s}#view.enter>*:nth-child(n+5){animation-delay:.2s}
-#view.enter .kpis>.kpi{animation:viewIn .45s var(--ease) both}
-#view.enter .kpis>.kpi:nth-child(2){animation-delay:.04s}#view.enter .kpis>.kpi:nth-child(3){animation-delay:.08s}#view.enter .kpis>.kpi:nth-child(4){animation-delay:.12s}#view.enter .kpis>.kpi:nth-child(5){animation-delay:.16s}#view.enter .kpis>.kpi:nth-child(n+6){animation-delay:.2s}
+#view.enter>*{animation:viewIn .24s var(--ease) both}
+#view.enter>*:nth-child(2){animation-delay:.02s}#view.enter>*:nth-child(3){animation-delay:.04s}#view.enter>*:nth-child(4){animation-delay:.06s}#view.enter>*:nth-child(n+5){animation-delay:.08s}
+#view.enter .kpis>.kpi{animation:viewIn .26s var(--ease) both}
+#view.enter .kpis>.kpi:nth-child(2){animation-delay:.02s}#view.enter .kpis>.kpi:nth-child(3){animation-delay:.04s}#view.enter .kpis>.kpi:nth-child(4){animation-delay:.06s}#view.enter .kpis>.kpi:nth-child(5){animation-delay:.08s}#view.enter .kpis>.kpi:nth-child(n+6){animation-delay:.1s}
 .kpi.bump{animation:bump 1.4s ease}.kpi.lead.bump{animation:none}
 .modal-bg.on{animation:fadeIn .18s ease}
 .modal-bg.on .modal{animation:popIn .26s var(--ease)}
@@ -1930,32 +1934,32 @@ const THEMES={
    day:{bg:'#f4f7f3',card:'#ffffff',ink:'#12211c','ink-hi':'#0b1713',mute:'#4d5f57',line:'#dce5dc',soft:'#f2f6f1','soft-2':'#e8efe7',field:'#bccabd','field-bg':'#ffffff','btn-bg':'#ffffff','th-ink':'#274036',accent:'#0e7a5f','accent-2':'#8a5a10','accent-ink':'#ffffff',side:'#0c2422','side-2':'#123a33','side-ink':'#e2f2ec','side-mute':'#93b8ab','side-head':'#ffffff','lead-ink':'#ffffff',saffron:'#e8a33d',hot:'#b03a6e',ok:'#157f3b',warn:'#9a6206',bad:'#b42318',info:'#1d5fa8',grid:'#0e7a5f',cut:'20px'},
    night:{bg:'#0a1210',card:'#101c18',ink:'#e6f2ec','ink-hi':'#ffffff',mute:'#93aca1',line:'#22352e',soft:'#14241f','soft-2':'#182b24',field:'#2c463c','field-bg':'#0d1714','btn-bg':'#14241f','th-ink':'#cfe6da',accent:'#2fbd92','accent-2':'#e9bd72','accent-ink':'#06231a',side:'#060f0d','side-2':'#0e201b','side-ink':'#e2f2ec','side-mute':'#7fa295','side-head':'#ffffff','lead-ink':'#ffffff',saffron:'#f0b45a',hot:'#ff6fae',ok:'#4ade80',warn:'#fbbf24',bad:'#f87171',info:'#6db3f2',grid:'#2fbd92',cut:'20px'}},
  royal:{name:'Royal Indigo Gold',group:'Premium',st:'soft',head:'Sora',body:'Manrope',r:[20,16,12],brand:true,
-   day:{bg:'#f5f4f0',card:'#ffffff',ink:'#17182b','ink-hi':'#101126',mute:'#5f6178',line:'#e4e1d8',soft:'#f7f6f2','soft-2':'#efede6',field:'#cfccc2','field-bg':'#ffffff','btn-bg':'#ffffff','th-ink':'#33355a',accent:'#3949ab','accent-2':'#7a5c14','accent-ink':'#ffffff',side:'#131329','side-2':'#1f1f42','side-ink':'#e3e4f5','side-mute':'#9a9cc4','side-head':'#ffffff','lead-ink':'#ffffff',saffron:'#c9a55a',hot:'#c2185b',ok:'#157f3b',warn:'#a86108',bad:'#b42318',info:'#1d5fa8',grid:'#3949ab',cut:'20px'},
+   day:{bg:'#f5f4f0',card:'#ffffff',ink:'#17182b','ink-hi':'#101126',mute:'#5f6178',line:'#e4e1d8',soft:'#f7f6f2','soft-2':'#efede6',field:'#cfccc2','field-bg':'#ffffff','btn-bg':'#ffffff','th-ink':'#33355a',accent:'#3949ab','accent-2':'#7a5c14','accent-ink':'#ffffff',side:'#131329','side-2':'#1f1f42','side-ink':'#e3e4f5','side-mute':'#b3b5d3','side-head':'#ffffff','lead-ink':'#ffffff',saffron:'#c9a55a',hot:'#c2185b',ok:'#157f3b',warn:'#a86108',bad:'#b42318',info:'#1d5fa8',grid:'#3949ab',cut:'20px'},
    night:{bg:'#0b0b16',card:'#151528',ink:'#eceaf6','ink-hi':'#ffffff',mute:'#9a97b8',line:'#262640',soft:'#1a1a30','soft-2':'#20203a',field:'#34345a','field-bg':'#101020','btn-bg':'#1a1a30','th-ink':'#cfc9ec',accent:'#7c86e8','accent-2':'#d4ad62','accent-ink':'#10101f',side:'#08081a','side-2':'#14142c','side-ink':'#e3e4f5','side-mute':'#8a8cb4','side-head':'#ffffff','lead-ink':'#ffffff',saffron:'#d4ad62',hot:'#ff4fa0',ok:'#4ade80',warn:'#fbbf24',bad:'#f87171',info:'#60a5fa',grid:'#7c86e8',cut:'20px'}},
  classic:{name:'Classic',group:'Normal',st:'soft',head:'Onest',body:'Onest',r:[16,10,8],brand:true,
-   day:{'side-2':'#262a4f','side-ink':'#dfe2f5','side-mute':'#9198c4'},
+   day:{'side-2':'#262a4f','side-ink':'#dfe2f5','side-mute':'#b1b6d5'},
    night:{side:'#0b0e1c','side-2':'#191d38','side-ink':'#d4d8f2','side-mute':'#8a91bd'}},
  fresh:{name:'Mint Fresh',group:'Normal',st:'soft',head:'Nunito',body:'Nunito',r:[20,14,12],
-   day:{bg:'#eef6f3',ink:'#13302b','ink-hi':'#13302b',mute:'#58706b',line:'#d7e8e2',soft:'#f3faf7','soft-2':'#e3f1ec',field:'#bfd8cf','th-ink':'#2d4a44',accent:'#0f9d7a',side:'#0f3d36','side-2':'#185247','side-ink':'#d6efe8','side-mute':'#8dbcb0',saffron:'#ffb347',hot:'#ff6f61'},
+   day:{bg:'#eef6f3',ink:'#13302b','ink-hi':'#13302b',mute:'#58706b',line:'#d7e8e2',soft:'#f3faf7','soft-2':'#e3f1ec',field:'#bfd8cf','th-ink':'#2d4a44',accent:'#0d8467',side:'#0f3d36','side-2':'#185247','side-ink':'#d6efe8','side-mute':'#98c3b8',saffron:'#ffb347',hot:'#ff6f61'},
    night:{bg:'#0b1715',card:'#11211e',ink:'#e3f3ee',mute:'#8fb3aa',line:'#1f3632',soft:'#142824','soft-2':'#1a322d',field:'#2c4a44','field-bg':'#0d1b18','btn-bg':'#142824','th-ink':'#bfe0d6',accent:'#34d3a7','accent-ink':'#05211a',side:'#081210','side-2':'#12251f','side-ink':'#d6efe8','side-mute':'#7fa89d',saffron:'#ffb347',hot:'#ff8a7a'}},
  corporate:{name:'Corporate Navy',group:'Professional',st:'corp',head:'IBM Plex Sans',body:'IBM Plex Sans',r:[2,2,2],
-   day:{bg:'#f4f5f7',ink:'#1b2430','ink-hi':'#1b2430',mute:'#5b6676',line:'#dde1e7',soft:'#f7f8fa','soft-2':'#eef1f5',field:'#c6cdd7','th-ink':'#334155',accent:'#1f4e8c',side:'#ffffff','side-2':'#f1f4f8','side-ink':'#2b3647','side-mute':'#7a8597','side-head':'#0f1b2d','lead-ink':'#1b2430'},
+   day:{bg:'#f4f5f7',ink:'#1b2430','ink-hi':'#1b2430',mute:'#5b6676',line:'#dde1e7',soft:'#f7f8fa','soft-2':'#eef1f5',field:'#c6cdd7','th-ink':'#334155',accent:'#1f4e8c',side:'#ffffff','side-2':'#f1f4f8','side-ink':'#2b3647','side-mute':'#656f7e','side-head':'#0f1b2d','lead-ink':'#1b2430'},
    night:{bg:'#0e141c',card:'#151d28',ink:'#e3e8ef',mute:'#93a0b3',line:'#253142',soft:'#1a2330','soft-2':'#1f2a38',field:'#334255','field-bg':'#111821','btn-bg':'#1a2330','th-ink':'#c3cddb',accent:'#6ea8ff','accent-ink':'#08111f',side:'#111821','side-2':'#1a2330','side-ink':'#cdd6e2','side-mute':'#7d8a9d'}},
  ledger:{name:'Ledger Green',group:'Professional',st:'corp',head:'Source Serif 4',body:'Source Sans 3',r:[2,2,2],
-   day:{bg:'#f3f4f1',ink:'#1d2621','ink-hi':'#1d2621',mute:'#5f6b63',line:'#dde2dc',soft:'#f7f8f5','soft-2':'#ebefe9',field:'#c4ccc4','th-ink':'#34433a',accent:'#1e6b4a',side:'#fbfcfa','side-2':'#eef2ec','side-ink':'#2f3b34','side-mute':'#7b877f','side-head':'#14301f','lead-ink':'#1d2621'},
+   day:{bg:'#f3f4f1',ink:'#1d2621','ink-hi':'#1d2621',mute:'#5f6b63',line:'#dde2dc',soft:'#f7f8f5','soft-2':'#ebefe9',field:'#c4ccc4','th-ink':'#34433a',accent:'#1e6b4a',side:'#fbfcfa','side-2':'#eef2ec','side-ink':'#2f3b34','side-mute':'#656f69','side-head':'#14301f','lead-ink':'#1d2621'},
    night:{bg:'#0f1411',card:'#161d19',ink:'#e2e9e4',mute:'#94a399',line:'#26302a',soft:'#1a221d','soft-2':'#202a24',field:'#35423a','field-bg':'#121814','btn-bg':'#1a221d','th-ink':'#c4d2c8',accent:'#5ccf97','accent-ink':'#06170e',side:'#121814','side-2':'#1a221d','side-ink':'#cfd9d2','side-mute':'#7f8e84'}},
  executive:{name:'Executive Gold',group:'Professional',st:'corp',head:'Lora',body:'Libre Franklin',r:[2,2,2],
-   day:{bg:'#f4f3f1',ink:'#1c1b19','ink-hi':'#1c1b19',mute:'#6b6760',line:'#e2dfda',soft:'#f8f7f5','soft-2':'#eeebe6',field:'#cfc9c0','th-ink':'#3d3a35',accent:'#9a7633',side:'#1c1b19','side-2':'#2a2825','side-ink':'#e7e2d8','side-mute':'#a39b8c',saffron:'#c9a55a'},
+   day:{bg:'#f4f3f1',ink:'#1c1b19','ink-hi':'#1c1b19',mute:'#6b6760',line:'#e2dfda',soft:'#f8f7f5','soft-2':'#eeebe6',field:'#cfc9c0','th-ink':'#3d3a35',accent:'#926f30',side:'#1c1b19','side-2':'#2a2825','side-ink':'#e7e2d8','side-mute':'#a39b8c',saffron:'#c9a55a'},
    night:{bg:'#121110',card:'#1b1a18',ink:'#ece7de',mute:'#a49d90',line:'#2e2b27',soft:'#211f1d','soft-2':'#282522',field:'#3d3934','field-bg':'#161513','btn-bg':'#211f1d','th-ink':'#d6cfc2',accent:'#d4ad62','accent-ink':'#1a1306',side:'#0d0c0b','side-2':'#1f1d1a','side-ink':'#e7e2d8','side-mute':'#9a9283',saffron:'#d4ad62'}},
  neon:{name:'Neon Arena',group:'Gaming',st:'neon',head:'Chakra Petch',body:'Onest',r:[6,5,4],nightFirst:true,
    night:{accent:'#27e0e8','accent-2':'#52f0c8',hot:'#ff3d9a',saffron:'#ffb02e',side:'#0c1028','side-2':'#171d45','side-ink':'#d7dcff','side-mute':'#7f88c4',bg:'#080b1c',card:'#10142f',ink:'#e9ecff',mute:'#8f97cc',line:'rgba(120,135,255,.2)',soft:'#151a3c','soft-2':'#1a2050',field:'rgba(120,135,255,.32)','field-bg':'#0b0f26','btn-bg':'rgba(255,255,255,.03)','th-ink':'#27e0e8',ok:'#3dfc8b',warn:'#ffb02e',bad:'#ff4d6d',info:'#5aa8ff','accent-ink':'#04121a',grid:'#7887ff'},
-   day:{bg:'#eef0fb',ink:'#12163a','ink-hi':'#0b0e2a',mute:'#5a6196',line:'rgba(80,95,220,.22)',soft:'#f2f3fd','soft-2':'#e6e9fb',field:'rgba(80,95,220,.35)','th-ink':'#0a7f8e',accent:'#0896a8','accent-2':'#14b88f',hot:'#e0217d',saffron:'#e89400',side:'#12163a','side-2':'#1d2358','side-ink':'#d7dcff','side-mute':'#8b93d0',ok:'#0f9f55',warn:'#c27a00',bad:'#d92d4b',grid:'#5060dc'}},
+   day:{bg:'#eef0fb',ink:'#12163a','ink-hi':'#0b0e2a',mute:'#5a6196',line:'rgba(80,95,220,.22)',soft:'#f2f3fd','soft-2':'#e6e9fb',field:'rgba(80,95,220,.35)','th-ink':'#0a7988',accent:'#078191','accent-2':'#0e8467',hot:'#e0217d',saffron:'#e89400',side:'#12163a','side-2':'#1d2358','side-ink':'#d7dcff','side-mute':'#8b93d0',ok:'#0d8648',warn:'#a56700',bad:'#d92d4b',grid:'#5060dc'}},
  inferno:{name:'Inferno',group:'Gaming',st:'neon',head:'Rajdhani',body:'Onest',r:[6,5,4],nightFirst:true,
    night:{accent:'#ff5a1f','accent-2':'#ffb800',hot:'#ff2e63',saffron:'#ffc23d',side:'#160a08','side-2':'#2a1410','side-ink':'#ffd9cc','side-mute':'#b38878',bg:'#0d0605',card:'#1a0e0b',ink:'#ffece5',mute:'#c09a8c',line:'rgba(255,120,80,.2)',soft:'#22120e','soft-2':'#2c1712',field:'rgba(255,120,80,.32)','field-bg':'#140a08','btn-bg':'rgba(255,255,255,.03)','th-ink':'#ff8a52',ok:'#7dff6b',warn:'#ffc23d',bad:'#ff4d6d','accent-ink':'#1a0700',grid:'#ff7850'},
-   day:{bg:'#fff3ee',ink:'#2a110a','ink-hi':'#1a0904',mute:'#8a5a4a',line:'rgba(220,90,40,.22)',soft:'#fff8f5','soft-2':'#ffe9df',field:'rgba(220,90,40,.35)','th-ink':'#c2410c',accent:'#e2480f','accent-2':'#f29a00',hot:'#d91b55',saffron:'#e89400',side:'#2a110a','side-2':'#3d1a10','side-ink':'#ffd9cc','side-mute':'#c08a78',ok:'#178a3e',warn:'#b86e00',bad:'#d0213f',grid:'#dc5a28'}},
+   day:{bg:'#fff3ee',ink:'#2a110a','ink-hi':'#1a0904',mute:'#8a5a4a',line:'rgba(220,90,40,.22)',soft:'#fff8f5','soft-2':'#ffe9df',field:'rgba(220,90,40,.35)','th-ink':'#c2410c',accent:'#d2430e','accent-2':'#a46800',hot:'#d91b55',saffron:'#e89400',side:'#2a110a','side-2':'#3d1a10','side-ink':'#ffd9cc','side-mute':'#c08a78',ok:'#147a37',warn:'#a56700',bad:'#d0213f',grid:'#dc5a28'}},
  toxic:{name:'Toxic Lime',group:'Gaming',st:'neon',head:'Exo 2',body:'Onest',r:[6,5,4],nightFirst:true,
    night:{accent:'#a3ff3b','accent-2':'#3bffd0',hot:'#b44dff',saffron:'#ffd23b',side:'#0b0f0a','side-2':'#172113','side-ink':'#e0ffd0','side-mute':'#89a87c',bg:'#070a06',card:'#0f150d',ink:'#ecffe3',mute:'#9fbb93',line:'rgba(163,255,59,.18)',soft:'#141c11','soft-2':'#1a2516',field:'rgba(163,255,59,.3)','field-bg':'#0a0f08','btn-bg':'rgba(255,255,255,.03)','th-ink':'#a3ff3b',ok:'#3bffd0',warn:'#ffd23b',bad:'#ff5d7a','accent-ink':'#0b1400',grid:'#a3ff3b'},
-   day:{bg:'#f3f8ee',ink:'#13200d','ink-hi':'#0c1608',mute:'#5d7352',line:'rgba(80,140,20,.22)',soft:'#f8fbf5','soft-2':'#e9f3df',field:'rgba(80,140,20,.35)','th-ink':'#3f7d00',accent:'#4c9a00','accent-2':'#00a37a',hot:'#8e2fd6',saffron:'#c99a00',side:'#13200d','side-2':'#1f3216','side-ink':'#e0ffd0','side-mute':'#8fb07f',ok:'#0f8a4a',warn:'#a87200',bad:'#c8243f',grid:'#50a014'}}
+   day:{bg:'#f3f8ee',ink:'#13200d','ink-hi':'#0c1608',mute:'#5d7352',line:'rgba(80,140,20,.22)',soft:'#f8fbf5','soft-2':'#e9f3df',field:'rgba(80,140,20,.35)','th-ink':'#3f7d00',accent:'#418400','accent-2':'#008564',hot:'#8e2fd6',saffron:'#c99a00',side:'#13200d','side-2':'#1f3216','side-ink':'#e0ffd0','side-mute':'#8fb07f',ok:'#0d7a41',warn:'#9e6b00',bad:'#c8243f',grid:'#50a014'}}
 };
 const FONT_W={'Onest':'400;500;600;700;800','Nunito':'400;600;700;800','IBM Plex Sans':'400;500;600;700','Source Serif 4':'500;600;700','Source Sans 3':'400;500;600;700','Lora':'500;600;700','Libre Franklin':'400;500;600;700','Chakra Petch':'500;600;700','Rajdhani':'500;600;700','Exo 2':'500;600;700;800','Sora':'600;700;800','Manrope':'400;500;600;700;800','Bricolage Grotesque':'500;600;700;800'};
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
@@ -2038,7 +2042,7 @@ function countUp(cards,onlyChanged){
     if(REDUCED())return;
     const nums=[],dec=[];fin.replace(/-?[\d,]+(\.\d+)?/g,m=>{nums.push(N(m));dec.push(m.includes('.'));return m});if(!nums.some(Boolean))return;
     const from=[];if(onlyChanged&&prev)prev.replace(/-?[\d,]+(\.\d+)?/g,m=>{from.push(N(m));return m});
-    const t0=performance.now(),dur=onlyChanged?650:900;
+    const t0=performance.now(),dur=onlyChanged?420:900;
     const step=now=>{if(!b.isConnected)return;const p=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-p,3);let i=0;
       b.textContent=p>=1?fin:fin.replace(/-?[\d,]+(\.\d+)?/g,()=>{const a=from[i]||0,z=nums[i],v=a+(z-a)*e,d=dec[i];i++;return fmt(d?v:Math.round(v))});if(p<1)requestAnimationFrame(step)};
     requestAnimationFrame(step)});
@@ -2048,8 +2052,8 @@ function render(){
   const m=MODULES.find(x=>x.id===CUR);$('#pageTitle').textContent=m.label;document.body.classList.toggle('no-print',!can('print'));document.body.classList.toggle('no-export',!can('export'));buildNav();renderSideSync();
   const v=$('#view');v.innerHTML='';v.dataset.page=CUR;try{(VIEWS[CUR]||(()=>v.innerHTML='<div class="card">Coming soon</div>'))(v)}catch(e){console.error(e);v.innerHTML=`<div class="card"><b>There was a problem on this screen:</b> ${esc(e.message)}</div>`}
   const anim=NAV_ANIM;NAV_ANIM=false;
-  if(anim){v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');clearTimeout(render._t);render._t=setTimeout(()=>v.classList.remove('enter'),900)}
-  countUp(v.querySelectorAll('.kpi'),!anim);
+  if(anim){v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');clearTimeout(render._t);render._t=setTimeout(()=>v.classList.remove('enter'),450)}
+  countUp(v.querySelectorAll('.kpi'),true);
 }
 /* =====================================================================
    HELP ASSISTANT — answers from the user's own role manual, opens screens,
@@ -2382,7 +2386,7 @@ VIEWS.pos=el=>{
    <td class="amt" data-amt="${ix}">${fmt(it.gross-it.disc)}${N(it.freePcs)?`<br><small class="muted">+${N(it.freePcs)} free</small>`:''}</td>
    <td><button class="btn sm bad" data-rm="${ix}">✕</button></td></tr>`;
   const draftHTML=()=>`<tr class="draft"><td>${POS.items.length+1}</td>
-   <td class="g-prod"><input id="pProd" list="pProdList" placeholder="Product name ya code likhein"></td>
+   <td class="g-prod"><input id="pProd" list="pProdList" placeholder="Product name / code"></td>
    <td class="g-pack" id="pDraftPack">—</td>
    <td class="g-stock" id="pDraftStock">—</td>
    <td><input id="pCtn" type="number" min="0"></td>
@@ -2535,14 +2539,17 @@ VIEWS.delivery=el=>{
 
 /* ---------- PICKLIST / LOAD SHEET (booker wise) ---------- */
 function picklistData(dateType,date,bookerId,smId){
-  const inv=activeInv().filter(i=>i[dateType]===date&&(!bookerId||i.bookerId===bookerId)&&(!smId||i.supplymanId===smId));const agg={};
+  /* Sirf wo invoices jin ki picklist abhi NAHI bani — aik dafa picklist ban jaye to
+     invoice is list se hat jati hai; sirf picklist delete karne par wapas ati hai.
+     Isi liye duplicate picklist banna mumkin nahi. */
+  const inv=activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!bookerId||i.bookerId===bookerId)&&(!smId||i.supplymanId===smId));const agg={};
   inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:N(it.packing)||1,pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
   return{inv,rows:Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name))};
 }
 const PL_COLS=[{t:'Product'},{t:'Brand'},{t:'Pack',n:1},{t:'Cartons',n:1},{t:'Loose pcs',n:1},{t:'Total pcs',n:1},{t:'Amount',n:1}];
 const plRow=r=>[r.name,r.brand||'',r.packing,Math.floor(r.pcs/r.packing),r.pcs%r.packing,r.pcs,r.amount];
 const plFoot=rows=>['Total','','',sum(rows,r=>Math.floor(r.pcs/r.packing)),'',sum(rows,r=>r.pcs),sum(rows,r=>r.amount)];
-function plBookers(dateType,date,smId){const ids=[...new Set(activeInv().filter(i=>i[dateType]===date&&(!smId||i.supplymanId===smId)).map(i=>i.bookerId))];return ids.map(id=>({id,name:(byId('users',id)||{}).name||(activeInv().find(i=>i.bookerId===id)||{}).bookerName||'Booker'})).sort((a,b)=>a.name.localeCompare(b.name))}
+function plBookers(dateType,date,smId){const ids=[...new Set(activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!smId||i.supplymanId===smId)).map(i=>i.bookerId))];return ids.map(id=>({id,name:(byId('users',id)||{}).name||(activeInv().find(i=>i.bookerId===id)||{}).bookerName||'Booker'})).sort((a,b)=>a.name.localeCompare(b.name))}
 function ginBody(p){
   const inv=DB.invoices.filter(i=>p.invoices.includes(i.no));const agg={};
   inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,packing:it.packing,pcs:0};a.pcs+=soldQty(it)}));
@@ -2560,17 +2567,24 @@ function grnBody(p){
    <div class="meta" style="margin-top:26px"><div><b>Received by:</b> ____________</div><div><b>Checked by:</b> ____________</div></div>`;
 }
 function picklistPrintBody(p){
-  const d=picklistData(p.dateType,p.date,p.bookerId,p.smId);const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
-  const sms=[...new Set(d.inv.map(i=>i.supplyman).filter(Boolean))].join(', ');
-  return`<div class="meta"><div><b>Picklist #:</b> ${esc(p.no)}</div><div><b>${p.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p.date)}</div><div><b>Booker:</b> ${esc(p.label)}</div><div><b>Supply man:</b> ${esc(sms||'—')}</div><div><b>Invoices:</b> ${d.inv.length} • <b>Shops:</b> ${new Set(d.inv.map(i=>i.shopId)).size}</div><div><b>Total cartons:</b> ${sum(d.rows,r=>Math.floor(r.pcs/r.packing))}</div></div>`+
-   tableHTMLPrint(PL_COLS,d.rows.map(r=>fx(plRow(r))),fx(plFoot(d.rows)))+
-   `<h4>Invoices / shops</h4>`+tableHTMLPrint([{t:'Inv #'},{t:'Shop'},{t:'Route'},{t:'Type'},{t:'Amount',n:1}],d.inv.map(i=>[i.no,i.shopName,i.route,i.payType==='cash'?'Cash':'Credit',fmt(i.net)]),['','','','Total',fmt(sum(d.inv,i=>i.net))]);
+  /* Hamesha is picklist ki APNI invoices se banta hai — date se dobara hisaab nahi,
+     taake reprint par wohi maal aye jo asal mein issue hua tha. */
+  const inv=DB.invoices.filter(i=>p.invoices.includes(i.no)&&i.status!=='cancelled');const agg={};
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:N(it.packing)||1,pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
+  const rows=Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name));const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
+  const sms=[...new Set(inv.map(i=>i.supplyman).filter(Boolean))].join(', ');
+  return`<div class="meta"><div><b>Picklist #:</b> ${esc(p.no)}</div><div><b>${p.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p.date)}</div><div><b>Booker:</b> ${esc(p.label)}</div><div><b>Supply man:</b> ${esc(sms||'—')}</div><div><b>Invoices:</b> ${inv.length} • <b>Shops:</b> ${new Set(inv.map(i=>i.shopId)).size}</div><div><b>Total cartons:</b> ${sum(rows,r=>Math.floor(r.pcs/r.packing))}</div></div>`+
+   tableHTMLPrint(PL_COLS,rows.map(r=>fx(plRow(r))),fx(plFoot(rows)))+
+   `<h4>Invoices / shops</h4>`+tableHTMLPrint([{t:'Inv #'},{t:'Shop'},{t:'Route'},{t:'Type'},{t:'Amount',n:1}],inv.map(i=>[i.no,i.shopName,i.route,i.payType==='cash'?'Cash':'Credit',fmt(i.net)]),['','','','Total',fmt(sum(inv,i=>i.net))]);
 }
-function picklistTotalBody(dateType,date,smId,bookers){
-  const d=picklistData(dateType,date,'',smId);const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
-  return`<div class="meta"><div><b>Total vehicle load</b></div><div><b>${dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(date)}</div><div><b>Bookers:</b> ${bookers.length}</div><div><b>Invoices:</b> ${d.inv.length}</div></div>`+
-   tableHTMLPrint(PL_COLS,d.rows.map(r=>fx(plRow(r))),fx(plFoot(d.rows)))+
-   `<h4>Booker wise summary</h4>`+tableHTMLPrint([{t:'Booker'},{t:'Invoices',n:1},{t:'Cartons',n:1},{t:'Amount',n:1}],bookers.map(b=>{const x=picklistData(dateType,date,b.id,smId);return[b.name,x.inv.length,sum(x.rows,r=>Math.floor(r.pcs/r.packing)),fmt(sum(x.inv,i=>i.net))]}),['Total',d.inv.length,sum(d.rows,r=>Math.floor(r.pcs/r.packing)),fmt(sum(d.inv,i=>i.net))]);
+function picklistTotalBody(recs){
+  const nos=recs.flatMap(p=>p.invoices);const inv=DB.invoices.filter(i=>nos.includes(i.no)&&i.status!=='cancelled');const agg={};
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:N(it.packing)||1,pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
+  const rows=Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name));const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
+  const p0=recs[0]||{};
+  return`<div class="meta"><div><b>Total vehicle load</b></div><div><b>${p0.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p0.date)}</div><div><b>Bookers:</b> ${recs.length}</div><div><b>Invoices:</b> ${inv.length}</div></div>`+
+   tableHTMLPrint(PL_COLS,rows.map(r=>fx(plRow(r))),fx(plFoot(rows)))+
+   `<h4>Booker wise summary</h4>`+tableHTMLPrint([{t:'Booker'},{t:'Invoices',n:1},{t:'Cartons',n:1},{t:'Amount',n:1}],recs.map(p=>{const pi=DB.invoices.filter(i=>p.invoices.includes(i.no)&&i.status!=='cancelled');const pa={};pi.forEach(i=>i.items.forEach(it=>pa[it.productId]=(pa[it.productId]||0)+soldQty(it)));return[p.label,pi.length,sum(Object.entries(pa),e=>Math.floor(e[1]/((byId('products',e[0])||{}).packing||1))),fmt(p.amount)]}),['Total',inv.length,sum(rows,r=>Math.floor(r.pcs/r.packing)),fmt(sum(recs,p=>p.amount))]);
 }
 let JP={bookerId:'',weekday:new Date().getDay()};
 const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -2607,16 +2621,19 @@ VIEWS.picklist=el=>{
    <div class="card"><h3>Saved picklists</h3>${table([{t:'#'},{t:'Date'},{t:'Booker'},{t:'Invoices',n:1},{t:'Amount',n:1},{t:'Time'},{t:''}],DB.picklists.slice().reverse().slice(0,150).map(p=>[esc(p.no),fmtDate(p.date),esc(p.label),p.invoices.length,fmt(p.amount),esc(p.at||''),`<button class="btn sm" data-ppl="${p.id}">🖨️</button> <button class="btn sm" data-gin="${p.id}">📋 GIN</button>${can('delete')?` <button class="btn sm bad" data-dpl="${p.id}">🗑️</button>`:''}`]))}</div>`;
   const targets=()=>V('plB')?[{id:V('plB'),name:(byId('users',V('plB'))||{}).name||''}]:plBookers(V('plDT'),V('plD'),V('plS'));
   const gen=()=>{const bks=targets();const fx=a=>a.map(v=>typeof v==='number'?fmt(v):esc(v));
-    if(!bks.length){$('#plOut').innerHTML='<div class="empty">No invoices on this date.</div>';return bks}
-    $('#plOut').innerHTML=bks.map(b=>{const d=picklistData(V('plDT'),V('plD'),b.id,V('plS'));return`<h4 style="margin:16px 0 6px">${esc(b.name)} — ${d.inv.length} invoices • ${money(sum(d.inv,i=>i.net))}</h4>`+table(PL_COLS,d.rows.map(r=>fx(plRow(r))),fx(plFoot(d.rows)))}).join('')+
+    if(!bks.length){$('#plOut').innerHTML='<div class="empty">Is date par koi pending invoice nahi hai — ya koi booking hi nahi, ya sab ki picklist pehle hi ban chuki hai.</div>';return bks}
+    $('#plOut').innerHTML=bks.map(b=>{const d=picklistData(V('plDT'),V('plD'),b.id,V('plS'));return`<h4 style="margin:16px 0 6px">${esc(b.name)} — ${d.inv.length} invoices • ${money(sum(d.inv,i=>i.net))}</h4>`+table(PL_COLS,d.rows.map(r=>fx(plRow(r))),fx(plFoot(d.rows)))+
+     (d.inv.length?`<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Inv #</th><th>Shop</th><th>Delivery date — picklist se pehle yahin badlein</th><th class="n">Amount</th></tr></thead><tbody>${d.inv.map(i=>`<tr><td>${esc(i.no)}</td><td>${esc(i.shopName)}</td><td><input type="date" data-pldd="${i.id}" value="${i.deliveryDate||i.date}" style="padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--field-bg);color:var(--ink)"></td><td class="n">${fmt(i.net)}</td></tr>`).join('')}</tbody></table></div>`:'')}).join('')+
      (bks.length>1?(()=>{const d=picklistData(V('plDT'),V('plD'),'',V('plS'));return`<h4 style="margin:18px 0 6px">Total vehicle load (all bookers)</h4>`+table(PL_COLS,d.rows.map(r=>fx(plRow(r))),fx(plFoot(d.rows)))})():'');
+    $$('#plOut [data-pldd]').forEach(inp=>inp.onchange=()=>{const iv=byId('invoices',inp.dataset.pldd);if(!iv)return;if(!guard(inp.value)){inp.value=iv.deliveryDate||iv.date;return}iv.deliveryDate=inp.value;log('Sales','Delivery date changed',iv.no,fmtDate(inp.value));save();toast('Delivery date badal gayi — '+iv.no+' → '+fmtDate(inp.value));gen()});
     return bks};
   $('#plGen').onclick=gen;['plDT','plD','plB','plS'].forEach(i=>$('#'+i).onchange=gen);
-  $('#plSave').onclick=()=>{const bks=gen();if(!bks.length)return toast('No invoices on this date.',true);const smId=V('plS');const recs=[];
+  $('#plSave').onclick=()=>{const bks=gen();if(!bks.length)return toast('Is date par koi pending invoice nahi hai.',true);const smId=V('plS');const recs=[];
     bks.forEach(b=>{const d=picklistData(V('plDT'),V('plD'),b.id,smId);if(!d.inv.length)return;const p={id:uid(),no:nextNo('pick','PL-'),dateType:V('plDT'),date:V('plD'),bookerId:b.id,smId,label:b.name,invoices:d.inv.map(i=>i.no),amount:sum(d.inv,i=>i.net),at:nowStamp(),by:ME.username};
       d.inv.forEach(i=>i.picklist=p.no);DB.picklists.push(p);recs.push(p)});
+    if(!recs.length)return toast('Koi nayi picklist nahi bani — in invoices ki picklist pehle hi bani hui hai. Dobara banani ho to pehle purani picklist delete karein.',true);
     log('Sales','Picklist saved',recs.map(r=>r.no).join(', '),fmtDate(V('plD')));save();
-    const bodies=recs.map(picklistPrintBody);if(recs.length>1)bodies.push(picklistTotalBody(V('plDT'),V('plD'),smId,bks));
+    const bodies=recs.map(picklistPrintBody);if(recs.length>1)bodies.push(picklistTotalBody(recs));
     if(can('print'))printDoc('picklist',bodies);toast(recs.length+' picklist(s) saved.');render()};
   $$('[data-ppl]').forEach(b=>b.onclick=()=>printDoc('picklist',picklistPrintBody(byId('picklists',b.dataset.ppl))));
   $$('[data-gin]').forEach(b=>b.onclick=()=>printDoc('gin',ginBody(byId('picklists',b.dataset.gin))));
@@ -2902,7 +2919,7 @@ VIEWS.products=el=>{
   let rows=[];
   const statusOf=x=>x.st<=0?'<span class="badge bad">Out of stock</span>':x.st<N(x.p.packing)?'<span class="badge warn">Low stock</span>':'<span class="badge ok">In stock</span>';
   const stats=()=>{const all=DB.products.map(p=>({p,st:stockOf(p.id),bk:bookedOf(p.id),c:costPerPc(p.id)})).map(x=>({...x,gd:x.st+x.bk}));
-    $('#prStats').innerHTML=`<div class="kpis"><div class="kpi"><span>Total products</span><b>${all.length}</b></div><div class="kpi"><span>Stock value (godown)</span><b>${money(sum(all,x=>Math.max(0,x.gd)*x.c))}</b></div><div class="kpi"><span>Low stock</span><b>${all.filter(x=>x.st>0&&x.st<N(x.p.packing)).length}</b></div><div class="kpi"><span>Out of stock</span><b>${all.filter(x=>x.st<=0).length}</b></div></div>`};
+    $('#prStats').innerHTML=`<div class="kpis"><div class="kpi"><small>Total products</small><b>${all.length}</b></div><div class="kpi"><small>Stock value (godown)</small><b>${money(sum(all,x=>Math.max(0,x.gd)*x.c))}</b></div><div class="kpi"><small>Low stock</small><b>${all.filter(x=>x.st>0&&x.st<N(x.p.packing)).length}</b></div><div class="kpi"><small>Out of stock</small><b>${all.filter(x=>x.st<=0).length}</b></div></div>`};
   const run=()=>{const q=V('prQ').toLowerCase();rows=DB.products.filter(p=>(!q||[p.name,p.brand,p.sku,p.category].join(' ').toLowerCase().includes(q))&&(!V('prB')||p.brand===V('prB'))&&(!V('prC')||p.category===V('prC'))).map(p=>({p,st:stockOf(p.id),bk:bookedOf(p.id),c:costPerPc(p.id)})).map(x=>({...x,gd:x.st+x.bk})).filter(x=>!V('prS')||(V('prS')==='out'?x.st<=0:x.st<N(x.p.packing)));
     $('#prO').innerHTML=table([{t:'Product'},{t:'Brand'},{t:'Category'},{t:'Pack',n:1},{t:'In godown'},{t:'Booked (not loaded)'},{t:'Available to book'},{t:'Status'},{t:'Cost/pc',n:1},{t:'Cost/ctn',n:1},{t:'Trade/pc',n:1},{t:'Trade/ctn',n:1},{t:'Retail/pc',n:1},{t:'Godown value',n:1},{t:'Potential profit',n:1},{t:''}],rows.map(x=>{const p=x.p;return [`<div class="row" style="gap:10px;align-items:center">${p.image?`<img class="thumb" src="${p.image}">`:`<span class="thumb" style="display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent,#0e7a5f) 14%,transparent);font-weight:800">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</span>`}<span><b>${esc(p.name)}</b>${p.sku?`<br><small class="muted">Code: ${esc(p.sku)}</small>`:''}</span></div>`,esc(p.brand||''),esc(p.category||''),p.packing,splitPcs(p,x.gd),x.bk?splitPcs(p,x.bk):'—',`<span class="badge ${x.st<=0?'bad':x.st<N(p.packing)?'warn':'ok'}">${splitPcs(p,x.st)}</span>`,statusOf(x),fmt(x.c),fmt(r2(x.c*N(p.packing))),fmt(p.tradePc),fmt(r2(N(p.tradePc)*N(p.packing))),fmt(p.retailPc),fmt(Math.max(0,x.gd)*x.c),fmt(Math.max(0,x.st)*(N(p.tradePc)-x.c)),can('edit')?`<button class="btn sm" data-pe="${p.id}">✏️</button>`:'']}),[rows.length+' products','','','',fmt(sum(rows,x=>x.gd))+' pcs',fmt(sum(rows,x=>x.bk))+' pcs',fmt(sum(rows,x=>x.st))+' pcs','','','','','','',fmt(sum(rows,x=>Math.max(0,x.gd)*x.c)),fmt(sum(rows,x=>Math.max(0,x.st)*(N(x.p.tradePc)-x.c))),'']);
     $$('#prO [data-pe]').forEach(b=>b.onclick=()=>editProduct(byId('products',b.dataset.pe)))};
@@ -3338,7 +3355,7 @@ VIEWS.backup=el=>{
   const last=DB.dayEnds[DB.dayEnds.length-1];const fbB=S().firebase||{enabled:false,config:'',path:''};
   el.innerHTML=`<div class="grid g2"><div class="card"><h3>Backup & restore</h3><p class="muted">Keep at least one backup daily on a computer or Google Drive. All data is stored in this browser.</p><div class="row"><button class="btn pri" id="bkDl">📥 Full backup download</button><button class="btn" id="bkRs">📤 Restore from backup</button></div><p class="small muted mt" id="bkUse"></p><p class="small muted">Last backup: ${DB.meta.lastBackup?esc(new Date(DB.meta.lastBackup).toLocaleString()):'never'}</p></div>
    <div class="card"><h3>Day end (close the day)</h3><div class="grid">${F('Business date',inp('deD',today(),'date'))}${F('Note',inp('deN'))}</div><p class="small muted mt">${last?'Last day end: '+fmtDate(last.date)+' — '+esc(last.by):'No day end yet.'}</p><p class="small muted">After day end, no new entry, edit or delete is allowed up to that date.</p><div class="row mt"><button class="btn pri" id="deGo">🔒 Day end + backup</button>${last&&isAdmin()?'<button class="btn bad" id="deOpen">🔓 Reopen last day end</button>':''}</div></div></div>
-   <div class="card"><h3>\u2601\ufe0f Cloud sync (auto)</h3><p class="muted">Sync on ho to har entry aur change <b>khud</b> cloud par upload ho jata hai — Upload dabane ki zaroorat nahi. Koi upload reh jaye (internet kata, tab band) to system khud dobara koshish karta hai. Cloud setup app ke andar pehle se laga hota hai — yahan koi config nahi dalni parti. Company name ke sath wala chhota dot: green = connected, red = not connected.</p><p class="small mt">${Cloud.ready?badge('Connected','ok'):badge(fbB.enabled?'Not connected':'Sync off','warn')} <span class="muted">Last upload: ${DB.meta.lastSyncUp?esc(new Date(DB.meta.lastSyncUp).toLocaleString()):'never'} \u2022 Last download: ${DB.meta.lastSyncDown?esc(new Date(DB.meta.lastSyncDown).toLocaleString()):'never'}</span></p><div class="row mt"><button class="btn" id="bkPush">\u2b06\ufe0f Upload now</button><button class="btn" id="bkPull">\u2b07\ufe0f Download now</button></div></div>
+   <div class="card"><h3>\u2601\ufe0f Cloud sync (auto)</h3><p class="muted">Sync on ho to har entry aur change <b>khud</b> cloud par upload ho jata hai — Upload dabane ki zaroorat nahi. Koi upload reh jaye (internet kata, tab band) to system khud dobara koshish karta hai. Cloud setup app ke andar pehle se laga hota hai — yahan koi config nahi dalni parti. Company name ke sath wala chhota dot: green = connected, red = not connected.</p><p class="small mt">${Cloud.ready?badge('Connected','ok'):badge(fbB.enabled?'Not connected':'Sync off','warn')} <span class="muted" style="margin-left:6px">Last upload: ${DB.meta.lastSyncUp?esc(new Date(DB.meta.lastSyncUp).toLocaleString()):'never'} \u2022 Last download: ${DB.meta.lastSyncDown?esc(new Date(DB.meta.lastSyncDown).toLocaleString()):'never'}</span></p><div class="row mt"><button class="btn" id="bkPush">\u2b06\ufe0f Upload now</button><button class="btn" id="bkPull">\u2b07\ufe0f Download now</button></div></div>
    <div class="card"><h3>Day end history</h3>${table([{t:'Date'},{t:'By'},{t:'Time'},{t:'Sales',n:1},{t:'Recovery',n:1},{t:'Expenses',n:1},{t:'Cash + bank',n:1},{t:'Note'}],DB.dayEnds.slice().reverse().map(d=>[fmtDate(d.date),esc(d.by),esc(d.at),fmt(d.sales),fmt(d.recovery),fmt(d.exp),fmt(d.cash),esc(d.note||'')]))}</div>`;
   $('#bkDl').onclick=()=>{DB.meta.lastBackup=Date.now();downloadJSON(DB,backupName());log('Backup','Downloaded');save(true);render()};
   if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{const u=$('#bkUse');if(u)u.textContent='Data size: '+fmt(JSON.stringify(DB).length/1048576)+' MB • Browser storage used: '+fmt((e.usage||0)/1048576)+' MB / '+fmt((e.quota||0)/1048576)+' MB'});$('#bkRs').onclick=restoreFromFile;
@@ -3605,6 +3622,7 @@ VIEWS.devpanel=el=>{if(!isDev()){el.innerHTML='';return}
   html[data-theme="royal"] .kpi:not(.lead)::before{height:3px;background:linear-gradient(90deg,var(--saffron),color-mix(in srgb,var(--hot) 75%,var(--saffron)))}
   html[data-theme="royal"] .kpi b{font-family:var(--hud);letter-spacing:-.02em}
   html[data-theme="royal"] .kpi.lead{background:linear-gradient(140deg,var(--side) 20%,color-mix(in srgb,var(--accent) 62%,var(--side)) 90%);border-color:transparent;box-shadow:0 16px 34px -12px color-mix(in srgb,var(--side) 55%,transparent),inset 0 1px 0 color-mix(in srgb,var(--saffron) 45%,transparent)}
+  html[data-theme="royal"] .kpi.lead small{color:color-mix(in srgb,var(--side-ink) 82%,transparent)}
   html[data-theme="royal"] .kpi.lead small{color:color-mix(in srgb,var(--saffron) 65%,var(--side-mute))}
   html[data-theme="royal"] .kpi.lead b{color:#fff}
 
