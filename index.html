@@ -1287,6 +1287,7 @@ function buildVouchers(from,to){
     push(r.date,'Recovery','',r.shopName||'',[...drs,{acc:'Market receivable (shops)',cr:r2(amt+adj)}])});
   DB.collections.forEach(c=>{if(inR(c.date))push(c.date,'Collection',c.invoiceNo,c.shopName,[{acc:accName(c.accountId),dr:N(c.amount)},{acc:'Market receivable (shops)',cr:N(c.amount)}])});
   DB.returns.forEach(r=>{if(!inR(r.date))return;if(r.settle==='credit')push(r.date,'Sale return','',r.shopName,[{acc:'Sales returns',dr:N(r.amount)},{acc:'Market receivable (shops)',cr:N(r.amount)}]);else push(r.date,'Sale return','',r.shopName,[{acc:'Sales returns',dr:N(r.amount)},{acc:accName(r.accountId),cr:N(r.amount)}])});
+  DB.returns.forEach(r=>{if(!inR(r.date)||!r.toStock)return;const rc=r2(N(r.pcs)*costPerPc(r.productId));if(rc>0)push(r.date,'Return (stock back)','',r.shopName,[{acc:'Inventory (stock)',dr:rc},{acc:'Cost of goods sold',cr:rc}])});
   DB.expenses.forEach(e=>{if(inR(e.date))push(e.date,'Expense','',e.note||'',[{acc:'Expense — '+(e.head||'General'),dr:N(e.amount)},{acc:accName(e.accountId),cr:N(e.amount)}])});
   DB.salaries.forEach(x=>{if(x.paid&&inR(x.date))push(x.date,'Salary','',x.staffName||'',[{acc:'Salaries',dr:N(x.net)},{acc:accName(x.accountId),cr:N(x.net)}])});
   DB.staffAdv.forEach(a=>{if(a.accountId&&inR(a.date))push(a.date,'Staff advance','',a.staffName||'',[{acc:'Staff advance / receivable',dr:N(a.amount)},{acc:accName(a.accountId),cr:N(a.amount)}])});
@@ -1299,7 +1300,7 @@ function buildVouchers(from,to){
   DB.investorTxns.forEach(t=>{if(!inR(t.date))return;
     if(t.type==='capital')push(t.date,'Capital in','',t.investorName,[{acc:accName(t.accountId),dr:N(t.amount)},{acc:'Owner capital',cr:N(t.amount)}]);
     else if(t.type==='withdraw')push(t.date,'Capital out','',t.investorName,[{acc:'Owner capital',dr:N(t.amount)},{acc:accName(t.accountId),cr:N(t.amount)}]);
-    else if(t.type==='profitShare')push(t.date,'Profit share','',t.investorName,[{acc:'Profit distribution',dr:N(t.amount)},{acc:'Owner capital',cr:N(t.amount)}])});
+    else if(t.type==='profitShare'){const pa=N(t.amount);if(pa>=0)push(t.date,'Profit share','',t.investorName,[{acc:'Profit distribution',dr:pa},{acc:'Owner capital',cr:pa}]);else push(t.date,'Loss share','',t.investorName,[{acc:'Owner capital',dr:-pa},{acc:'Profit distribution',cr:-pa}])}});
   V.sort((a,b)=>String(a.date).localeCompare(String(b.date)));V.forEach((v,ix)=>v.jv='JV-'+String(ix+1).padStart(4,'0'));return V;
 }
 function editScheme(s){
@@ -2106,8 +2107,8 @@ VIEWS._dash=el=>{
   const todayRec=sum(approvedRec().filter(r=>(r.approvedDate||r.date)===t),r=>r.amount)+sum(DB.collections.filter(c=>c.date===t),c=>c.amount);
   const low=DB.products.map(p=>[p,stockOf(p.id)]).filter(x=>x[1]<=N(x[0].packing)).slice(0,12);
   const bkAge=DB.meta.lastBackup?(Date.now()-DB.meta.lastBackup)/86400000:999;
-  el.innerHTML=dashFilterHTML()+(bkAge>1&&canSee('backup')?`<div class="note" style="margin-bottom:12px;border-color:#e0b25a;background:#fdf6e7">⚠️ ${DB.meta.lastBackup?'Last backup was taken '+Math.floor(bkAge)+' day(s) ago.':'No backup has been taken yet.'} Data is stored only on this device. <button class="btn sm" data-go="backup">Take backup</button></div>`:'')+`<div class="kpis">
-    <div class="kpi lead"><small>${RG?'Net sales (selected period)':'Net sales today'}</small><b>${money(RG?RP.sales:P.sales)}</b></div>
+  el.innerHTML=dashFilterHTML()+(bkAge>1&&canSee('backup')?`<div class="note" style="margin-bottom:12px;border-color:#e0b25a;background:#fdf6e7">⚠️ ${DB.meta.lastBackup?'Last backup was taken '+Math.floor(bkAge)+' day(s) ago.':'No backup has been taken yet.'} ${(S().firebase&&S().firebase.enabled)?'Data cloud par bhi sync hota hai — phir bhi waqt par backup zaroor rakhein.':'Data is stored only on this device.'} <button class="btn sm" data-go="backup">Take backup</button></div>`:'')+`<div class="kpis">
+    <div class="kpi lead"><small>${RG?'Net sales (selected period)':'Net sales today'}</small><b>${money(RG?RP.netSales:P.netSales)}</b></div>
     <div class="kpi"><small>${RG?'Recovery (selected period)':'Recovery today'}</small><b>${money(RG?rngRec:todayRec)}</b></div>
     <div class="kpi"><small>${RG?'Returns (selected period)':'Returns today'}</small><b>${money(RG?RP.retVal:P.retVal)}</b></div>
     <div class="kpi"><small>Total market credit</small><b>${money(credit)}</b></div>
@@ -2283,8 +2284,9 @@ VIEWS.pos=el=>{
   draw();
 };
 function invoiceBody(iv){
-  const sh=byId('shops',iv.shopId)||{};const prevDue=DB.invoices.includes(iv)?shopDue(iv.shopId)-invDue(iv):(iv.shopId?shopDue(iv.shopId):0);
-  const payable=iv.payType==='credit'?prevDue+invDue(iv):iv.net;
+  const sh=byId('shops',iv.shopId)||{};let prevDue=iv.shopId?shopDue(iv.shopId):0;
+  if(DB.invoices.includes(iv)&&iv.shopId){const L=shopLedger(iv.shopId);const ix=L.findIndex(x=>x.type==='Sale invoice'&&x.ref===iv.no);prevDue=ix>=0?r2(L[ix].bal-N(L[ix].dr)):(shopDue(iv.shopId)-invDue(iv))}
+  const payable=iv.payType==='credit'?r2(prevDue+N(iv.net)):iv.net;
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
@@ -2846,10 +2848,10 @@ VIEWS.investors=el=>{
    <div class="card"><h3>Transactions</h3>${table([{t:'Date'},{t:'Investor'},{t:'Type'},{t:'Amount',n:1},{t:'Note'},{t:''}],DB.investorTxns.slice().reverse().map(t=>[fmtDate(t.date),esc(t.investorName),{capital:'Capital in',withdraw:'Withdrawal',profitShare:'Profit share',profitPaid:'Profit paid'}[t.type],fmt(t.amount),esc(t.note||''),can('delete')?`<button class="btn sm bad" data-itd="${t.id}">🗑️</button>`:'']))}</div>`;
   $('#ivAdd').onclick=()=>{if(!V('ivN'))return toast('Enter a name.',true);DB.investors.push({id:uid(),name:V('ivN'),share:N(V('ivS')),note:V('ivNote'),active:true});save();render()};
   $('#itGo').onclick=()=>{const i=byId('investors',V('itI'));if(!i||N(V('itA'))<=0)return toast('Select an investor and enter amount.',true);if(!guard(V('itD')))return;DB.investorTxns.push({id:uid(),investorId:i.id,investorName:i.name,type:V('itT'),amount:N(V('itA')),accountId:V('itAcc'),date:V('itD'),note:V('itN')});log('Investors',V('itT'),i.name,money(V('itA')));save();render()};
-  $('#pdCalc').onclick=()=>{const p=pnl(V('pdFrom'),V('pdTo'));$('#pdA').value=r2(p.net);$('#pdHint').textContent='Net profit of this period: '+money(p.net)};
-  $('#pdGo').onclick=()=>{const a=N(V('pdA'));if(a<=0)return toast('Enter profit amount.',true);const tot=sum(inv,i=>i.share);if(!tot)return toast('Enter the share % of investors.',true);
-    inv.filter(i=>N(i.share)>0).forEach(i=>DB.investorTxns.push({id:uid(),investorId:i.id,investorName:i.name,type:'profitShare',amount:r2(a*N(i.share)/100),date:V('pdTo'),note:'Profit '+fmtDate(V('pdFrom'))+' – '+fmtDate(V('pdTo'))}));
-    log('Investors','Profit distributed',money(a));save();toast('Profit distributed.'+(tot<100?' Remaining '+(100-tot)+'% stayed in the business.':''));render()};
+  $('#pdCalc').onclick=()=>{const p=pnl(V('pdFrom'),V('pdTo'));$('#pdA').value=r2(p.net);$('#pdHint').textContent=p.net>=0?('Net profit of this period: '+money(p.net)):('Is period mein LOSS hai: '+money(-p.net)+' — Distribute dabane se ye loss investors mein un ke share % ke hisaab se taqseem ho jayega (har aik ke profit balance se minus hoga).')};
+  $('#pdGo').onclick=()=>{const a=N(V('pdA'));if(!a)return toast('Pehle amount likhein — ya "Use net profit of period" dabakar calculate karein.',true);const tot=sum(inv,i=>i.share);if(!tot)return toast('Enter the share % of investors.',true);
+    const loss=a<0;inv.filter(i=>N(i.share)>0).forEach(i=>DB.investorTxns.push({id:uid(),investorId:i.id,investorName:i.name,type:'profitShare',amount:r2(a*N(i.share)/100),date:V('pdTo'),note:(loss?'Loss ':'Profit ')+fmtDate(V('pdFrom'))+' – '+fmtDate(V('pdTo'))}));
+    log('Investors',loss?'Loss distributed':'Profit distributed',money(a));save();toast(loss?('Loss taqseem ho gaya: kul loss '+money(-a)+' — har investor ke hisse mein us ke share % ke mutabiq loss lag gaya hai, jo us ke profit balance se minus hoga.'):('Profit distributed.'+(tot<100?' Remaining '+(100-tot)+'% stayed in the business.':'')));render()};
   $$('[data-ist]').forEach(b=>b.onclick=()=>{const i=byId('investors',b.dataset.ist);const tx=DB.investorTxns.filter(t=>t.investorId===i.id);printDoc('investor',`<div class="meta"><div><b>Investor:</b> ${esc(i.name)}</div><div><b>Share:</b> ${i.share}%</div></div>`+tableHTMLPrint([{t:'Date'},{t:'Type'},{t:'Amount',n:1},{t:'Note'}],tx.map(t=>[fmtDate(t.date),t.type,fmt(t.amount),t.note||'']))+`<table class="kv"><tr><td>Capital</td><td>${money(bal(i))}</td></tr><tr><td>Profit share</td><td>${money(profit(i))}</td></tr><tr><td>Profit paid</td><td>${money(paid(i))}</td></tr><tr><td>Profit payable</td><td>${money(profit(i)-paid(i))}</td></tr></table>`)});
   $$('[data-idl]').forEach(b=>b.onclick=()=>confirmBox('Delete this investor and all their transactions?',()=>{DB.investors=DB.investors.filter(x=>x.id!==b.dataset.idl);DB.investorTxns=DB.investorTxns.filter(t=>t.investorId!==b.dataset.idl);save();render()}));
   $$('[data-itd]').forEach(b=>b.onclick=()=>confirmBox('Delete this transaction?',()=>{DB.investorTxns=DB.investorTxns.filter(t=>t.id!==b.dataset.itd);save();render()}));
@@ -2913,7 +2915,7 @@ const REPORTS={
     const cashIn=sum(accountMoves().filter(m=>m.date===d),m=>m.in),cashOut=sum(accountMoves().filter(m=>m.date===d),m=>m.out);
     const cards=[['Invoices',p.count],['Gross sales',money(p.gross)],['Discount',money(p.disc)],['Net sales',money(p.sales)],['Cash sales',money(sum(activeInv().filter(i=>i.date===d),invCash))],['Credit given',money(sum(activeInv().filter(i=>i.date===d),invDue))],['Supply man collection',money(col)],['Market recovery',money(rec)],['Returns',money(p.retVal)],['Expenses',money(p.exp)],['Gross profit',money(p.gp)],['Total cash in',money(cashIn)],['Total cash out',money(cashOut)],['Cash + bank balance',money(sum(DB.accounts,a=>accountBalance(a.id,d)))],['Market credit (total)',money(sum(DB.shops,s=>Math.max(0,shopDue(s.id))))]];
     const bk=usersByRole('booker').map(b=>{const iv=activeInv().filter(i=>i.bookerId===b.id&&i.date===d);return[b.name||b.username,iv.length,sum(iv,i=>i.net),sum(iv,invDue),sum(approvedRec().filter(r=>r.collectorId===b.id&&(r.approvedDate||r.date)===d),r=>r.amount)]});
-    return{cards,cols:[{t:'Booker'},{t:'Invoices',n:1},{t:'Sales',n:1},{t:'Credit',n:1},{t:'Recovery',n:1}],rows:bk,sub:fmtDate(d)}}},
+    return{cards,cols:[{t:'Booker'},{t:'Invoices',n:1},{t:'Sales',n:1},{t:'Credit',n:1},{t:'Recovery',n:1}],rows:bk,foot:['Total (bookers)',sum(bk,r=>r[1]),r2(sum(bk,r=>r[2])),r2(sum(bk,r=>r[3])),r2(sum(bk,r=>r[4]))],sub:fmtDate(d)}}},
   position:{t:'Business position & statement',f:()=>dateRange('r'),type:'report',b:()=>{
     const from=V('rFrom'),to=V('rTo')||today();const p=pnl(from,to);
     /* stock as on the "to" date, valued at average cost */
@@ -2968,7 +2970,7 @@ const REPORTS={
     const rows=[...l.map(r=>[fmtDate(r.date),'Recovery',r.shopName,r.collector,r.method,r.amount,r.short]),...(V('rS')==='approved'?c.map(x=>[fmtDate(x.date),'Supply man',x.shopName,x.supplyman,'Cash',x.amount,0]):[])];
     return{cols:[{t:'Date'},{t:'Type'},{t:'Shop'},{t:'Collector'},{t:'Method'},{t:'Amount',n:1},{t:'Short',n:1}],rows,foot:['Total','','','','',sum(rows,r=>r[5]),sum(rows,r=>r[6])]}}},
   stock:{t:'Stock report',f:()=>F('Warehouse',sel('rSWh',[{v:'',t:'All godowns (total)'},...whOptions()],''))+F('Brand',sel('rBr',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))],'','All'))+dateRange('r'),b:()=>{const sw=V('rSWh');if(sw){const wrows=DB.products.map(p=>({p,st:whStockOf(p.id,sw),bk:whBookedOf(p.id,sw)})).map(x=>({...x,gd:x.st+x.bk})).filter(x=>x.gd!==0);
-    return{cards:[['Warehouse',(byId('warehouses',sw)||{name:'Main godown'}).name],['Products',wrows.length],['Godown pcs',fmt(sum(wrows,x=>x.gd))],['Stock value',money(sum(wrows,x=>Math.max(0,x.gd)*costPerPc(x.p.id)))]],cols:[{t:'Product'},{t:'Pack',n:1},{t:'Available',n:1},{t:'Booked',n:1},{t:'In godown',n:1},{t:'Value (cost)',n:1}],rows:wrows.map(x=>[x.p.name,x.p.packing,x.st,x.bk,x.gd,r2(Math.max(0,x.gd)*costPerPc(x.p.id))]),foot:['Total','',fmt(sum(wrows,x=>x.st)),fmt(sum(wrows,x=>x.bk)),fmt(sum(wrows,x=>x.gd)),fmt(sum(wrows,x=>Math.max(0,x.gd)*costPerPc(x.p.id)))],sub:'Warehouse: '+(byId('warehouses',sw)||{name:'Main godown'}).name+' • Available = godown − booked'}}
+    return{cards:[['Warehouse',(byId('warehouses',sw)||{name:'Main godown'}).name],['Products',wrows.length],['Godown pcs',fmt(sum(wrows,x=>x.gd))],['Stock value',money(sum(wrows,x=>Math.max(0,x.gd)*costPerPc(x.p.id)))]],cols:[{t:'Product'},{t:'Pack',n:1},{t:'Available',n:1},{t:'Booked',n:1},{t:'In godown',n:1},{t:'Value (cost)',n:1}],rows:wrows.map(x=>[x.p.name,x.p.packing,x.st,x.bk,x.gd,r2(Math.max(0,x.gd)*costPerPc(x.p.id))]),foot:['Total','',sum(wrows,x=>x.st),sum(wrows,x=>x.bk),sum(wrows,x=>x.gd),r2(sum(wrows,x=>Math.max(0,x.gd)*costPerPc(x.p.id)))],sub:'Warehouse: '+(byId('warehouses',sw)||{name:'Main godown'}).name+' • Available = godown − booked'}}
     const from=V('rFrom')||'0000-00-00',to=V('rTo')||today();
     const at=(pid,d)=>{const p=byId('products',pid);let x=N(p?p.openingPcs:0);DB.purchases.forEach(pu=>{if(pu.date<=d)pu.items.forEach(it=>{if(it.productId===pid)x+=N(it.pcs)})});activeInv().forEach(iv=>{if(iv.date<=d&&iv.picklist)iv.items.forEach(it=>{if(it.productId===pid)x-=soldQty(it)})});DB.returns.forEach(r=>{if(r.toStock&&r.date<=d&&r.productId===pid)x+=N(r.pcs)});DB.claims.forEach(c=>{if(c.deductStock&&c.date<=d&&c.productId===pid)x-=N(c.pcs)});return x};
     const inR=d=>d>=from&&d<=to;
