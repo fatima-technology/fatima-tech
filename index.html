@@ -2822,8 +2822,71 @@ VIEWS.stocktake=el=>{
     const mv={id:uid(),no:nextNo('trf','TRF-'),date:V('tfDate'),fromId:V('tfF'),toId:V('tfT'),items:TF.items,note:V('tfNote'),by:ME.username};(DB.whMoves=DB.whMoves||[]).push(mv);log('Stock','Warehouse transfer',mv.no,(byId('warehouses',mv.fromId)||{}).name+' → '+(byId('warehouses',mv.toId)||{}).name);TF={items:[]};save();toast('Transfer '+mv.no+' save ho gaya.');render()};
 };
 /* ---------- PRODUCTS & STOCK ---------- */
+/* ---------- Rate list se purchase rates update (admin) ---------- */
+function rlNorm(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').replace(/\s+/g,' ').trim()}
+function rlSquash(s){return rlNorm(s).replace(/\s+/g,'')}
+function levDist(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>3)return 9;const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
+function parseRateList(text){
+  const out=[];
+  String(text||'').split(/\r?\n/).forEach(ln=>{
+    let m=ln.match(/^\s*\d{0,3}\s+(.+?)\s+(\d+)\s*pcs\s+([\d,]+\.\d{1,2})\s+([\d,]+\.\d{1,2})\s*$/i);
+    if(m){out.push({name:m[1].trim(),pack:N(m[2]),ctn:N(m[3].replace(/,/g,'')),pc:N(m[4].replace(/,/g,''))});return}
+    m=ln.match(/^\s*\d{0,3}\s+(.+?)\s+([\d,]+\.\d{1,2})\s+([\d,]+\.\d{1,2})\s*$/);
+    if(m){out.push({name:m[1].trim(),pack:0,ctn:N(m[2].replace(/,/g,'')),pc:N(m[3].replace(/,/g,''))});return}
+    m=ln.match(/^(.+?)[,;\t=]+([\d,]+\.\d{1,2})\s*$/);
+    if(m&&m[1].trim().length>2)out.push({name:m[1].trim(),pack:0,ctn:0,pc:N(m[2].replace(/,/g,''))});
+  });
+  return out.filter(r=>r.name&&r.pc>0);
+}
+function rateListTool(){
+  let rows=[];
+  modal('Rate list se purchase rates update',`
+   <p class="small muted">Rate list ki text yahan paste karein (PDF se copy ki hui table bhi chalegi — Product, Packing, Rate / Carton, Rate / Piece). Pehle farq ki list ayegi, tasdeeq ke baad hi rates badlenge. Sirf <b>purchase cost (master rate)</b> badlega — sale / trade price ko haath nahi lagega.</p>
+   <textarea id="rlText" rows="8" style="width:100%" placeholder="12    ELAICHI 48X12 SE R5                 48 pcs       8,704.65          181.35"></textarea>
+   <div class="row mt"><label class="btn sm">📂 .txt / .csv file<input type="file" id="rlFile" accept=".txt,.csv" hidden></label><button class="btn pri sm" id="rlCheck">🔍 Farq check karein</button></div>
+   <div id="rlOut" class="mt"></div>`,
+   [{t:'Band karein',fn:closeModal},{t:'✅ Rates update karein',pri:1,fn:()=>{
+     const selRows=rows.filter(r=>r.prod&&!r.blocked&&Math.abs(r.newCtn-N(r.prod.costCtn))>=0.01);
+     if(!selRows.length)return toast('Koi rate change nahi hai.',true);
+     selRows.forEach(r=>{r.prod.costCtn=r.newCtn});
+     log('Products','Rate list se rates update',selRows.length+' products',selRows.slice(0,8).map(r=>r.prod.name+' → '+r.newCtn).join('; '));
+     save();closeModal();render();toast(selRows.length+' products ke rates update ho gaye. ✅');
+   }}]);
+  $('#rlFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{$('#rlText').value=rd.result;$('#rlCheck').click()};rd.readAsText(f)};
+  $('#rlCheck').onclick=()=>{
+    const list=parseRateList($('#rlText').value);
+    if(!list.length){$('#rlOut').innerHTML='<p class="small" style="color:var(--bad)">Koi line samajh nahi aayi — rate list ki text dobara paste karein.</p>';rows=[];return}
+    const byNorm={};DB.products.forEach(p=>byNorm[rlNorm(p.name)]=p);
+    const used=new Set();
+    rows=list.map(r=>{
+      let prod=byNorm[rlNorm(r.name)]||null,guess='';
+      if(!prod){const sq=rlSquash(r.name);let best=null,bd=3;DB.products.forEach(p=>{const d=levDist(rlSquash(p.name),sq);if(d<bd){bd=d;best=p}});if(best)guess=best.name}
+      if(prod)used.add(prod.id);
+      let ratePc=r.pc,flag='',blocked=false;
+      if(r.pack>1&&r.ctn>0){const d=r.ctn/r.pack;if(Math.abs(d-r.pc)/r.pc<=0.02)ratePc=d;else flag='⚠️ Carton aur Piece rate aapas mein nahi milte — Piece wala rate lagaya gaya hai'}
+      else if(r.pack===1&&r.ctn>0&&Math.abs(r.ctn-r.pc)/r.pc>0.02)flag='⚠️ Carton aur Piece rate aapas mein nahi milte — Piece wala rate lagaya gaya hai';
+      if(prod&&r.pack===1&&productPcs(prod)>1){
+        if(Math.abs(r.pc-N(prod.costCtn))/Math.max(1,N(prod.costCtn))<=0.02){ratePc=r.pc/productPcs(prod);flag='ℹ️ List mein is ka rate poori packing (carton) par hai — per piece kar ke lagaya hai'}
+        else{blocked=true;flag='⚠️ List mein packing 1 hai lekin system mein packing '+productPcs(prod)+' hai aur rate carton se nahi milta — ye rate khud check kar ke lagayein, tool ne isay chor diya hai'}
+      }
+      return{...r,ratePc,flag,blocked,prod,guess,newCtn:prod?r2(ratePc*productPcs(prod)):0};
+    });
+    const notInList=DB.products.filter(p=>!used.has(p.id)&&!rows.some(r=>r.guess===p.name));
+    const changed=rows.filter(r=>r.prod&&!r.blocked&&Math.abs(r.newCtn-N(r.prod.costCtn))>=0.01).length;
+    $('#rlOut').innerHTML=
+     table([{t:'Rate list wala naam'},{t:'System product'},{t:'Purani rate / pc',n:1},{t:'Nayi rate / pc',n:1},{t:'Naya cost / carton (system packing)',n:1},{t:'Halat'}],
+      rows.map(r=>{const old=r.prod?masterCostPc(r.prod):0;
+       const st=!r.prod?(r.guess?'⚠️ Qareebi match: '+esc(r.guess):'❌ System mein nahi mila')
+        :r.blocked?badge('Chor diya','bad'):Math.abs(r.newCtn-N(r.prod.costCtn))<0.01?badge('Wohi rate','ok'):badge('Badlega','warn');
+       return[esc(r.name),r.prod?esc(r.prod.name):'—',r.prod?r2(old):'—',r2(r.ratePc),r.prod?fmt(r.newCtn):'—',st+(r.flag?'<br><span class="small">'+r.flag+'</span>':'')]}))
+     +(rows.some(r=>!r.prod&&r.guess)?'<p class="small muted mt">⚠️ Qareebi match wale naam is tool se update NAHI honge — pehle Products mein ja kar naam bilkul aik jaisa kar dein, taake ghalat product par rate na lage.</p>':'')
+     +(rows.some(r=>!r.prod&&!r.guess)?'<p class="small muted">❌ Na milne wale products skip ho jayenge: '+rows.filter(r=>!r.prod&&!r.guess).map(r=>esc(r.name)).join(', ')+'</p>':'')
+     +(notInList.length?'<p class="small muted">Rate list mein NAHI hain (ye products waisay hi rahenge): '+notInList.map(p=>esc(p.name)).join(', ')+'</p>':'')
+     +'<p class="mt"><b>'+changed+' products</b> ke rates badlenge. Upar wala ✅ button dabane se pehle list check kar lein.</p>';
+  };
+}
 VIEWS.products=el=>{
-  el.innerHTML=`<div class="card"><h3>Products<span class="sp"></span>${isAdmin()?'<button class="btn sm" id="prImp">📥 Import (Excel / PDF / image)</button><button class="btn sm pri" id="prNew">+ New product</button>':''}<button class="btn sm" id="prXls">📊 Excel</button><button class="btn sm" id="prPrint">🖨️</button></h3>
+  el.innerHTML=`<div class="card"><h3>Products<span class="sp"></span>${isAdmin()?'<button class="btn sm" id="prImp">📥 Import (Excel / PDF / image)</button><button class="btn sm" id="prRate">📋 Rate list se rates</button><button class="btn sm pri" id="prNew">+ New product</button>':''}<button class="btn sm" id="prXls">📊 Excel</button><button class="btn sm" id="prPrint">🖨️</button></h3>
    <div id="prStats"></div>
    <div class="grid">${F('Search',inp('prQ','','search','placeholder="Name, brand, code"'))}${F('Brand',sel('prB',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))].sort(),'','All'))}${F('Category',sel('prC',[...new Set(DB.products.map(p=>p.category).filter(Boolean))].sort(),'','All'))}${F('Stock',sel('prS',[{v:'',t:'All'},{v:'low',t:'Low (under 1 ctn)'},{v:'out',t:'Out of stock'}],''))}</div><div id="prO" class="mt"></div></div>`;
   let rows=[];
@@ -2840,6 +2903,7 @@ VIEWS.products=el=>{
   $('#prPrint').onclick=()=>printDoc('report',tableHTMLPrint(cols,data().map(r=>r.map(v=>typeof v==='number'?fmt(v):v)),['Total','','','','','',fmt(sum(rows,x=>x.gd)),fmt(sum(rows,x=>x.bk)),fmt(sum(rows,x=>x.st)),'','','','','',fmt(sum(rows,x=>Math.max(0,x.gd)*x.c)),fmt(sum(rows,x=>Math.max(0,x.st)*(N(x.p.tradePc)-x.c)))]),{title:'Products list',sub:'As of '+fmtDate(today())});
   if($('#prImp'))$('#prImp').onclick=()=>openImport('products');
   if($('#prNew'))$('#prNew').onclick=()=>editProduct(null);
+  if($('#prRate'))$('#prRate').onclick=()=>rateListTool();
 };
 function editProduct(p){
   if(p&&!can('edit'))return noRight('edit');
