@@ -2900,7 +2900,8 @@ function rateListTool(){
       }
       let newPack=0,packFlag='';
       if(prod&&!blocked&&lineOk&&r.pack>1){const cur=productPcs(prod);
-        if(r.pack!==cur){if(cur%r.pack===0||r.pack%cur===0)packFlag='ℹ️ List ki packing ('+r.pack+') system packing ('+cur+') ka hissa / multiple lagti hai — packing nahi badli, sirf rate laga hai';
+        if(r.pack!==cur){if(cur===1){newPack=r.pack;packFlag='🔁 Packing size set hogi: 1 → '+r.pack+' (system mein ye product piece ke hisaab se tha, list se asal packing lagi hai)'}
+        else if(cur%r.pack===0||r.pack%cur===0)packFlag='ℹ️ List ki packing ('+r.pack+') system packing ('+cur+') ka hissa / multiple lagti hai — packing nahi badli, sirf rate laga hai';
         else{newPack=r.pack;packFlag='🔁 Packing size bhi badlegi: '+cur+' → '+r.pack}}}
       const effPack=newPack||(prod?productPcs(prod):(r.pack||1));
       return{...r,ratePc,flag,blocked,prod,guess,newPack,packFlag,newCtn:r2(ratePc*effPack)};
