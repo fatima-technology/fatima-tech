@@ -1270,6 +1270,13 @@ function accName(id){const a=byId('accounts',id);return a?a.name:'Cash in hand'}
 function buildVouchers(from,to){
   const V=[];const inR=d=>{d=String(d||'').slice(0,10);return(!from||d>=from)&&(!to||d<=to)};
   const push=(date,type,no,ref,lines)=>{const ls=lines.filter(l=>N(l.dr)>0||N(l.cr)>0);const t=r2(sum(ls,l=>N(l.dr)));if(t<=0.004)return;V.push({date:String(date||'').slice(0,10),type,no:no||'',ref:ref||'',lines:ls,total:t})};
+  {const oLines=[];const oStock=r2(sum(DB.products,p=>N(p.openingPcs)*costPerPc(p.id)));if(oStock>0)oLines.push({acc:'Inventory (stock)',dr:oStock});
+   const oShopPos=r2(sum(DB.shops,sh=>Math.max(0,N(sh.opening)))),oShopNeg=r2(sum(DB.shops,sh=>Math.min(0,N(sh.opening))));
+   if(oShopPos>0)oLines.push({acc:'Market receivable (shops)',dr:oShopPos});if(oShopNeg<0)oLines.push({acc:'Market receivable (shops)',cr:-oShopNeg});
+   DB.accounts.forEach(a=>{const o=N(a.opening);if(o>0)oLines.push({acc:accName(a.id),dr:o});else if(o<0)oLines.push({acc:accName(a.id),cr:-o})});
+   const oNet=r2(r2(sum(oLines,l=>N(l.dr)))-r2(sum(oLines,l=>N(l.cr))));
+   if(oNet>0)oLines.push({acc:'Opening balance',cr:oNet});else if(oNet<0)oLines.push({acc:'Opening balance',dr:-oNet});
+   if(oLines.length>1){const cand=[...DB.shops.map(sh=>sh.openingDate||''),...DB.invoices.map(i=>i.date),...DB.purchases.map(p=>p.date)].filter(Boolean).sort();push(cand[0]||today(),'Opening balance','','Opening balances',oLines)}}
   activeInv().forEach(iv=>{if(!inR(iv.date))return;const disc=r2(N(iv.discount)),tax=r2(N(iv.tax)),net=r2(N(iv.net));
     push(iv.date,'Sale',iv.no,iv.shopName,[{acc:iv.payType==='cash'?accName(iv.accountId):'Market receivable (shops)',dr:net},{acc:'Discount given',dr:disc},{acc:'Sales income',cr:r2(net+disc-tax)},{acc:'Tax payable',cr:tax}]);
     const cogs=r2(sum(iv.items,it=>N(it.cost)*soldQty(it)));push(iv.date,'COGS',iv.no,iv.shopName,[{acc:'Cost of goods sold',dr:cogs},{acc:'Inventory (stock)',cr:cogs}])});
@@ -1285,6 +1292,9 @@ function buildVouchers(from,to){
   DB.staffAdv.forEach(a=>{if(a.accountId&&inR(a.date))push(a.date,'Staff advance','',a.staffName||'',[{acc:'Staff advance / receivable',dr:N(a.amount)},{acc:accName(a.accountId),cr:N(a.amount)}])});
   DB.claims.forEach(c=>{if(c.deductStock&&inR(c.date))push(c.date,'Claim (stock)',c.no,c.supplier,[{acc:'Claims receivable',dr:N(c.amount)},{acc:'Inventory (stock)',cr:N(c.amount)}]);
     if(c.status==='received'&&inR(c.receivedDate||c.date))push(c.receivedDate||c.date,'Claim received',c.no,c.supplier,[{acc:accName(c.accountId),dr:N(c.receivedAmount)},{acc:'Claims receivable',cr:N(c.receivedAmount)}])});
+  DB.stockAdj.forEach(a=>{if(!inR(a.date))return;const amt=r2(Math.abs(N(a.diff))*costPerPc(a.productId));if(amt<=0)return;
+    if(N(a.diff)>0)push(a.date,'Stock adjustment','',a.note||'',[{acc:'Inventory (stock)',dr:amt},{acc:'Stock adjustment (gain/loss)',cr:amt}]);
+    else push(a.date,'Stock adjustment','',a.note||'',[{acc:'Stock adjustment (gain/loss)',dr:amt},{acc:'Inventory (stock)',cr:amt}])});
   DB.transfers.forEach(t=>{if(inR(t.date))push(t.date,'Transfer','',t.note||'',[{acc:accName(t.to),dr:N(t.amount)},{acc:accName(t.from),cr:N(t.amount)}])});
   DB.investorTxns.forEach(t=>{if(!inR(t.date))return;
     if(t.type==='capital')push(t.date,'Capital in','',t.investorName,[{acc:accName(t.accountId),dr:N(t.amount)},{acc:'Owner capital',cr:N(t.amount)}]);
