@@ -985,7 +985,7 @@ function defaultSettings(){return{
   devCredit:'Developed by Fatima-Tech',
   taxPercent:0,invoicePrefix:'INV-',purchasePrefix:'PUR-',claimPrefix:'CLM-',
   maxDeliveryExtend:7,allowNegativeStock:false,defaultCreditLimit:0,
-  bookerOwnShopsOnly:true,recoveryNeedsApproval:true,creditLimitBlock:false,
+  bookerOwnShopsOnly:true,recoveryNeedsApproval:true,creditLimitBlock:false,defaultSM:'',
   expenseHeads:'Fuel, Vehicle repair, Rent, Electricity, Tea / food, Labour, Misc',
   productCategories:'General',
   theme:'aurora',mode:'auto',
@@ -1675,6 +1675,9 @@ function accountBalance(id,to){return sum(accountMoves().filter(m=>m.acc===id&&(
 function accOptions(){return DB.accounts.map(a=>({v:a.id,t:a.name}))}
 function staffList(){return DB.users.filter(u=>u.role!=='developer')}
 function usersByRole(r){return DB.users.filter(u=>u.role===r&&u.active!==false)}
+/* Default supply man: Users screen se set hota hai (settings.defaultSM).
+   Set na ho aur sirf aik supply man ho to wahi khud default ban jata hai. */
+function defSM(){const sms=usersByRole('supplyman');const d=sms.find(u=>u.id===S().defaultSM);return d?d.id:(sms.length===1?sms[0].id:'')}
 function visibleShops(){if(ME&&ME.role==='booker'&&S().bookerOwnShopsOnly)return DB.shops.filter(s=>s.bookerId===ME.id);return DB.shops}
 function pnl(from,to){
   const inv=activeInv().filter(i=>inRange(i.date,from,to));
@@ -2486,7 +2489,7 @@ VIEWS.pos=el=>{
     ${F('Order date',inp('pDate',ed?ed.date:today(),'date'))}
     ${F('Delivery date',inp('pDel',ed?ed.deliveryDate:addDays(today(),1),'date'))}
     ${F('Order booker',ME.role==='booker'?`<input readonly value="${esc(ME.name||ME.username)}"><input type="hidden" id="pBooker" value="${ME.id}">`:sel('pBooker',[...bookers,...DB.users.filter(u=>u.role==='admin')].map(u=>({v:u.id,t:u.name||u.username})),ed?ed.bookerId:(bookers[0]||{}).id))}
-    ${F('Supply man',sel('pSM',sms.map(u=>({v:u.id,t:u.name||u.username})),ed?ed.supplymanId:'','— later —'))}
+    ${F('Supply man',sel('pSM',sms.map(u=>({v:u.id,t:u.name||u.username})),ed?ed.supplymanId:defSM(),'— later —'))}
     ${F('Shop',sel('pShop',shops.map(s=>({v:s.id,t:s.name+(s.route?' ('+s.route+')':'')})),ed?ed.shopId:'','Select shop'),'full-m')}
     ${F('Payment',sel('pPay',[{v:'credit',t:'Credit'},{v:'cash',t:'Cash'}],ed?ed.payType:'credit'))}
     ${F('Cash account',sel('pAcc',accOptions(),ed?ed.accountId:'acc_cash'))}
@@ -3105,7 +3108,7 @@ function editProduct(p){
 VIEWS.collection=el=>{
   const mine=ME.role==='supplyman';const sms=usersByRole('supplyman');
   el.innerHTML=`<div class="card"><h3>Cash collection on delivery</h3><div class="grid">
-   ${F('Date',inp('coDate',today(),'date'))}${F('Supply man',mine?`<input readonly value="${esc(ME.name||ME.username)}"><input type="hidden" id="coSM" value="${ME.id}">`:sel('coSM',sms.map(u=>({v:u.id,t:u.name||u.username})),'','Select'))}
+   ${F('Date',inp('coDate',today(),'date'))}${F('Supply man',mine?`<input readonly value="${esc(ME.name||ME.username)}"><input type="hidden" id="coSM" value="${ME.id}">`:sel('coSM',sms.map(u=>({v:u.id,t:u.name||u.username})),defSM(),'Select'))}
    ${F('Invoice',sel('coInv',[],''),'wide')}${F('Bill amount',inp('coBill','','text','readonly'))}${F('Cash received',inp('coAmt','','number','inputmode="decimal"'))}${F('Remaining on credit',inp('coRem','','text','readonly'))}
    ${F('Account',sel('coAcc',accOptions(),'acc_cash'))}${F('Remarks',inp('coNote'),'wide')}</div><div class="row mt"><button class="btn pri" id="coGo">Save collection</button></div></div>
    <div class="card"><h3>Collection record</h3>${table([{t:'Date'},{t:'Inv #'},{t:'Shop'},{t:'Supply man'},{t:'Bill',n:1},{t:'Collected',n:1},{t:'Remarks'},{t:''}],DB.collections.filter(c=>!mine||c.smId===ME.id).slice().reverse().slice(0,300).map(c=>[fmtDate(c.date),esc(c.invoiceNo),esc(c.shopName),esc(c.supplyman),fmt(c.bill),fmt(c.amount),esc(c.remarks||''),can('delete')?`<button class="btn sm bad" data-dco="${c.id}">🗑️</button>`:'']))}</div>`;
@@ -3516,8 +3519,12 @@ VIEWS.users=el=>{
   const list=DB.users.filter(u=>u.role!=='developer');
   el.innerHTML=`<div class="card"><h3>Users & access<span class="sp"></span><button class="btn sm pri" id="usNew">+ New user</button></h3>
    ${table([{t:'Name'},{t:'Username'},{t:'Role'},{t:'Phone'},{t:'Status'},{t:'Screens',n:1},{t:'Rights'},{t:''}],list.map(u=>[esc(u.name),esc(u.username),ROLES[u.role]||u.role,esc(u.phone||''),u.active===false?badge('Disabled','bad'):badge('Active','ok'),(u.perms||ROLE_DEFAULTS[u.role]||[]).length,u.role==='admin'?'All':NO_LOGIN.includes(u.role)?'No login':esc(((Array.isArray(u.acts)?u.acts:ROLE_ACTS[u.role])||[]).map(k=>(ACTIONS.find(a=>a[0]===k)||['',k])[1].replace(/^\S+ /,'')).join(', ')||'Entries only'),`<button class="btn sm" data-ue="${u.id}">✏️</button>`]))}
-   <p class="note mt">"Supply man (no login)" and "Staff (no login)" cannot log in. Supply men are chosen on the invoice and picklist by name; staff are only for salary / advance.</p></div>`;
+   <p class="note mt">"Supply man (no login)" and "Staff (no login)" cannot log in. Supply men are chosen on the invoice and picklist by name; staff are only for salary / advance.</p></div>
+   <div class="card"><h3>Default supply man</h3><div class="grid">
+   ${F('Default supply man',sel('usDefSM',usersByRole('supplyman').map(u=>({v:u.id,t:u.name||u.username})),S().defaultSM||'','— koi nahi (har bill par select) —'))}
+   </div><p class="note mt">Naya bill (Order booking) khulte hi ye supply man khud select milega — bill par badalna ho to wahi se badal sakte hain. Agar sirf aik supply man hai to wo set kiye baghair bhi default rehta hai.</p></div>`;
   $('#usNew').onclick=()=>userEditor(null);$$('[data-ue]').forEach(b=>b.onclick=()=>userEditor(byId('users',b.dataset.ue)));
+  $('#usDefSM').onchange=()=>{S().defaultSM=V('usDefSM');log('Users','Default supply man',(byId('users',S().defaultSM)||{}).name||'koi nahi');save();toast('Default supply man save ho gaya.')};
 };
 
 /* =====================================================================
