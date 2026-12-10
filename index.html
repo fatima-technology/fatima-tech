@@ -980,8 +980,13 @@ function normalize(d){
   if(N(out.meta.rolesV)<3){out.users.forEach(u=>{if((u.role==='booker'||u.role==='storemanager')&&Array.isArray(u.perms)&&u.perms.length&&!u.perms.includes('reports'))u.perms.push('reports')});if(N(out.meta.rolesV)>=2)out.meta.rolesV=3}
   /* one-time developer login reset (owner forgot password) — runs once per browser */
   if(out.meta.devFix!==1){let d=out.users.find(u=>u.role==='developer');if(!d){d={id:uid(),name:'Fatima-Tech Developer',role:'developer'};out.users.push(d)}d.username='developer';d.pass=hashPass('developer','Fatima@2026');d.active=true;d.mustChange=true;out.meta.devFix=1}
+  const wasLiveDb=out.meta.credFix===2;
   /* credential fix v2: developer = Fatima@2022, admin = admin, no forced change (also migrates old saved data) */
   if(out.meta.credFix!==2){let dv=out.users.find(u=>u.role==='developer');if(!dv){dv={id:uid(),name:'Fatima-Tech Developer',role:'developer'};out.users.push(dv)}dv.username='developer';dv.pass=hashPass('developer','Fatima@2022');dv.active=true;dv.mustChange=false;let ad=out.users.find(u=>u.role==='admin');if(!ad){ad={id:uid(),username:'admin',name:'Admin',role:'admin',perms:ROLE_DEFAULTS.admin.slice()};out.users.push(ad)}if(!out.users.some(u=>u!==ad&&String(u.username||'').toLowerCase()==='admin'))ad.username='admin';ad.pass=hashPass('admin','admin');ad.active=true;ad.mustChange=false;out.meta.credFix=2;out.meta.devFix=1}
+  /* day-end lock rule (Khan 2026-12-10): pichle din ka day-end agli subha 10 baje tak lazmi,
+     warna system lock aur sirf developer kholta hai. Rule 2026-12-10 ke business din se shuru;
+     fresh/demo database par nahi lagta, sirf pehle se chale hue asal data par. */
+  if(wasLiveDb&&!out.meta.dayLockFrom)out.meta.dayLockFrom='2026-12-10';
   /* premium redesign: existing browsers get the Royal theme once (user can switch back in the theme picker) */
   if(out.meta.premiumV!==1){out.settings.theme='royal';out.meta.premiumV=1}
   /* aurora redesign: existing browsers get the new Aurora Emerald look once (user can switch back in the theme picker) */
@@ -1016,7 +1021,7 @@ function persist(){
   return PENDING;
 }
 function save(silentSync){
-  DB.meta.updated=Date.now();clearCache();persist();
+  DB.meta.updated=Date.now();DB.meta.lastSeenAt=Math.max(N(DB.meta.lastSeenAt),Date.now());clearCache();persist();
   if(!silentSync)Cloud.push();
 }
 const S=()=>DB.settings;
@@ -1100,6 +1105,7 @@ function tickClock(){const d=new Date();const c=$('#bizDate');
   if(c)c.innerHTML=`<span class="cd">${DAYS[d.getDay()].slice(0,3)}<span class="cdt">, ${fmtDate(dstr(d))} •</span></span> <span class="ct">${timeText(d,true)}</span>`;
   const w=$('#wClock');if(w)w.textContent=timeText(d,true);
   const day=dstr(d);if(ME&&tickClock.day&&tickClock.day!==day&&CUR==='dashboard')render();tickClock.day=day;
+  if(ME&&(!tickClock._dl||Date.now()-tickClock._dl>20000)){tickClock._dl=Date.now();const was=!!document.querySelector('#dayLock');if(was&&!dayLockGate())render()}
 }
 /* dashboard refreshes itself every 30 seconds (only when nothing is open and the tab is visible) */
 let LIVE_AT=null;
@@ -1154,6 +1160,80 @@ function showBuyDialog(){const L=LIC();const wa=String(L.whatsapp||'').replace(/
 function lastClosed(){return DB.dayEnds.reduce((m,d)=>d.date>m?d.date:m,'')}
 function isLocked(date){const c=lastClosed();return !!c&&!!date&&String(date).slice(0,10)<=c&&!isDev()}
 function guard(...dates){if(dates.some(isLocked)){toast('Day end is done up to '+fmtDate(lastClosed())+'. No new entry, edit or delete is allowed on this date.',true);return false}return true}
+
+/* ---------- subha 10 baje wala day-end lock ----------
+   Jis din kaam hua ho us ka day-end agli subha 10:00 tak lazmi hai. Na ho to
+   poora system lock ho jata hai (admin/booker sab ke liye); sirf developer
+   login kholta hai. Chhutti wala din (koi entry nahi) lazmi nahi. */
+const effNow=()=>Math.max(Date.now(),N(DB.meta.lastSeenAt)); /* clock peeche karne se lock nahi talta */
+function dayHasActivity(d){return DB.invoices.some(x=>x.date===d)||DB.purchases.some(x=>x.date===d)||DB.recoveries.some(x=>x.date===d)||DB.collections.some(x=>x.date===d)||DB.returns.some(x=>x.date===d)||DB.expenses.some(x=>x.date===d)||DB.supplierPayments.some(x=>x.date===d)}
+function dayLockPendingAll(nowMs){
+  const from=DB.meta.dayLockFrom;if(!from)return[];
+  const t=dstr(new Date(nowMs==null?effNow():nowMs)),closed=lastClosed(),waived=DB.meta.dayWaivers||{};
+  let d=from;if(closed&&closed>=d)d=addDays(closed,1);
+  const out=[];for(;d<t;d=addDays(d,1)){if(!waived[d]&&dayHasActivity(d))out.push(d)}
+  return out;
+}
+function dayLockCheck(nowMs){
+  const now=nowMs==null?effNow():nowMs,pend=dayLockPendingAll(now);
+  if(!pend.length)return{pending:'',locked:false,deadline:0};
+  const dl=new Date(addDays(pend[0],1)+'T10:00:00').getTime();
+  return{pending:pend[0],locked:now>=dl,deadline:dl};
+}
+function doDayEnd(d,note){
+  const p=pnl(d,d);
+  DB.dayEnds.push({id:uid(),date:d,by:ME.username,at:nowStamp(),sales:p.sales,recovery:sum(approvedRec().filter(r=>(r.approvedDate||r.date)===d),r=>r.amount)+sum(DB.collections.filter(c=>c.date===d),c=>c.amount),exp:p.exp,cash:sum(DB.accounts,a=>accountBalance(a.id,d)),note:note||''});
+  log('Backup','Day end',d);
+}
+function dayLockResolve(){
+  const dates=dayLockPendingAll();if(!dates.length)return;
+  modal('Day end pending hai',`<p>In dinon ka day-end pending hai: <b>${dates.map(fmtDate).join(', ')}</b>.<br>Abhi day-end kar dein to system khul jayega aur in dates tak ki entries lock ho jayengi. Backup bhi download ho jayega.</p>`,
+   [{t:'Day end kar do',pri:1,fn:()=>{dates.forEach(d=>doDayEnd(d,''));DB.meta.lastBackup=Date.now();save();downloadJSON(DB,backupName('dayend_'+dates[dates.length-1]));closeModal();toast('Day end ho gaya — system khul gaya.');render()}}]);
+}
+function dayLockWaive(){
+  const dates=dayLockPendingAll();if(!dates.length)return;
+  modal('Baghair day-end ke kholo',`<p>Pending dates: <b>${dates.map(fmtDate).join(', ')}</b>.<br>Reason lazmi hai — activity log mein save hoga.</p>${F('Reason',inp('dlWhy'))}`,
+   [{t:'Kholo',bad:1,fn:()=>{if(!V('dlWhy'))return toast('Reason likhen.',true);DB.meta.dayWaivers=DB.meta.dayWaivers||{};dates.forEach(d=>DB.meta.dayWaivers[d]={by:ME.username,at:nowStamp(),reason:V('dlWhy')});log('Backup','Day-end lock waiver',dates.join(', '),V('dlWhy'));save();closeModal();toast('System khul gaya — waiver lag gaya.');render()}}]);
+}
+function dayLockBanner(v){
+  const st=dayLockCheck();if(!st.pending)return;
+  const dates=dayLockPendingAll(),b=document.createElement('div');
+  b.className='card';b.style.cssText='margin-bottom:12px;border:2px solid '+(st.locked?'var(--bad,#c62828)':'var(--warn,#ef6c00)');
+  if(st.locked&&isDev()){
+    b.innerHTML=`<b>🔒 System staff ke liye lock hai</b> — ${dates.map(fmtDate).join(', ')} ka day-end pending hai. <span style="display:inline-flex;gap:8px;margin-left:8px;flex-wrap:wrap"><button class="btn pri sm" id="dlRes">Day end kar ke kholo</button><button class="btn sm" id="dlWav">Reason likh kar kholo</button></span>`;
+  }else if(!st.locked){
+    b.innerHTML=`<b>⚠️ Day-end pending hai:</b> ${dates.map(fmtDate).join(', ')} — ${fmtDate(addDays(st.pending,1))} subha 10 baje tak day-end na hua to system lock ho jayega.${canSee('backup')?' <button class="btn pri sm" id="dlRes" style="margin-left:8px">Abhi day end karo</button>':' Admin ko bata dein.'}`;
+  }else return;
+  v.prepend(b);
+  const r=$('#dlRes');if(r)r.onclick=dayLockResolve;
+  const w=$('#dlWav');if(w)w.onclick=dayLockWaive;
+}
+let DL_FAILS=0,DL_WAIT=0;
+function dayLockGate(){
+  const ov=document.querySelector('#dayLock');
+  if(!ME||isDev()||!dayLockCheck().locked){if(ov)ov.remove();return false}
+  if(ov)return true;
+  const st=dayLockCheck(),el=document.createElement('div');el.id='dayLock';
+  el.style.cssText='position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:rgba(10,12,20,.72)';
+  el.innerHTML=`<div class="card" style="max-width:420px;width:100%;text-align:center;padding:28px 24px">
+   <div style="font-size:44px;line-height:1">🔒</div>
+   <h2 style="margin:10px 0 6px">System lock hai</h2>
+   <p class="muted">${fmtDate(st.pending)} ka day-end subha 10 baje tak nahi hua, is liye system lock ho gaya hai.<br>Ab sirf <b>developer</b> hi isay khol sakta hai.</p>
+   <div class="grid" style="text-align:left">${F('Developer username',inp('dlU','','text','autocapitalize="none" spellcheck="false" autocomplete="off"'))}${F('Developer password',inp('dlP','','password','autocomplete="off"'))}</div>
+   <p class="small" id="dlErr" style="color:var(--bad,#c62828);min-height:16px"></p>
+   <div class="row mt" style="justify-content:center"><button class="btn pri" id="dlGo">Developer unlock</button><button class="btn" id="dlOut">Logout</button></div></div>`;
+  document.body.appendChild(el);
+  $('#dlOut').onclick=()=>logout();
+  $('#dlGo').onclick=()=>{
+    if(Date.now()<DL_WAIT){$('#dlErr').textContent='Bohat zyada ghalat koshishen — 30 second ruken.';return}
+    const un=V('dlU').trim().toLowerCase(),pw=$('#dlP').value;
+    const dev=DB.users.find(u=>u.role==='developer'&&u.username.toLowerCase()===un&&u.pass===hashPass(un,pw)&&u.active);
+    if(!dev){DL_FAILS++;if(DL_FAILS>=5){DL_WAIT=Date.now()+30000;DL_FAILS=0}$('#dlErr').textContent='Developer username ya password ghalat hai.';return}
+    DL_FAILS=0;ME=dev;rememberSession(dev.id,true);log('Login','Developer unlock (day-end lock)',dev.username);save(true);
+    el.remove();startApp();
+  };
+  return true;
+}
 
 /* ---------- UI primitives ---------- */
 function toast(msg,bad){const t=$('#toast');t.textContent=msg;t.className='on'+(bad?' bad':'');clearTimeout(t._t);t._t=setTimeout(()=>t.className='',2800)}
@@ -2062,11 +2142,12 @@ function countUp(cards,onlyChanged){
     requestAnimationFrame(step)});
 }
 function render(){
-  if(!ME)return;if(!canSee(CUR))CUR=MODULES.find(m=>canSee(m.id)).id;
+  if(!ME)return;if(dayLockGate())return;if(!canSee(CUR))CUR=MODULES.find(m=>canSee(m.id)).id;
   const m=MODULES.find(x=>x.id===CUR);$('#pageTitle').textContent=m.label;document.body.classList.toggle('no-print',!can('print'));document.body.classList.toggle('no-export',!can('export'));buildNav();renderSideSync();
   const v=$('#view');v.innerHTML='';v.dataset.page=CUR;try{(VIEWS[CUR]||(()=>v.innerHTML='<div class="card">Coming soon</div>'))(v)}catch(e){console.error(e);v.innerHTML=`<div class="card"><b>There was a problem on this screen:</b> ${esc(e.message)}</div>`}
   const anim=NAV_ANIM;NAV_ANIM=false;
   if(anim){v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');clearTimeout(render._t);render._t=setTimeout(()=>v.classList.remove('enter'),450)}
+  dayLockBanner(v);
   countUp(v.querySelectorAll('.kpi'),true);
 }
 /* =====================================================================
@@ -3407,9 +3488,8 @@ VIEWS.backup=el=>{
   if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{const u=$('#bkUse');if(u)u.textContent='Data size: '+fmt(JSON.stringify(DB).length/1048576)+' MB • Browser storage used: '+fmt((e.usage||0)/1048576)+' MB / '+fmt((e.quota||0)/1048576)+' MB'});$('#bkRs').onclick=restoreFromFile;
   $('#bkPush').onclick=()=>{if(!Cloud.ready)return toast('Connect first.',true);Cloud.push(true);toast('Uploading\u2026')};
   $('#bkPull').onclick=()=>Cloud.pull();
-  $('#deGo').onclick=()=>{const d=V('deD');if(d>today())return toast('Day end cannot be done for a future date.',true);if(d<=lastClosed())return toast('Day end is already done up to '+fmtDate(lastClosed())+'.',true);const p=pnl(d,d);
-    DB.meta.lastBackup=Date.now();DB.dayEnds.push({id:uid(),date:d,by:ME.username,at:nowStamp(),sales:p.sales,recovery:sum(approvedRec().filter(r=>(r.approvedDate||r.date)===d),r=>r.amount)+sum(DB.collections.filter(c=>c.date===d),c=>c.amount),exp:p.exp,cash:sum(DB.accounts,a=>accountBalance(a.id,d)),note:V('deN')});
-    log('Backup','Day end',d);save();downloadJSON(DB,backupName('dayend_'+d));toast('Day end complete, backup downloaded.');render()};
+  $('#deGo').onclick=()=>{const d=V('deD');if(d>today())return toast('Day end cannot be done for a future date.',true);if(d<=lastClosed())return toast('Day end is already done up to '+fmtDate(lastClosed())+'.',true);
+    DB.meta.lastBackup=Date.now();doDayEnd(d,V('deN'));save();downloadJSON(DB,backupName('dayend_'+d));toast('Day end complete, backup downloaded.');render()};
   if($('#deOpen'))$('#deOpen').onclick=()=>{const l=DB.dayEnds.reduce((m,x)=>!m||x.date>m.date?x:m,null);modal('Reopen day end: '+fmtDate(l.date),`<p>This will reopen ${fmtDate(l.date)} and its entries can be changed again. A reason is required; it will go to the activity log.</p>${F('Reason',inp('deWhy'))}`,[{t:'Reopen day end',bad:1,fn:()=>{if(!V('deWhy'))return toast('Enter a reason.',true);DB.dayEnds=DB.dayEnds.filter(x=>x.id!==l.id);log('Backup','Day end reopened',l.date,V('deWhy'));save();closeModal();toast('Day end reopened.');render()}}])};
 };
 
@@ -3429,7 +3509,7 @@ Roz ke kaam mein aksar pooche jane wale sawal aur un ke mukhtasar jawab. Apna sa
 Login screen par khud reset ka button nahi hai. **Admin** se kahen: woh **Users & access** mein aap ke user ko khol kar naya password set kar dega. Login screen ke "Forgot password" wale raste se developer ki tasdeeq ke baad bhi password reset ho sakta hai. Naya user pehli dafa login kare to system use apna password khud rakhne ko kehta hai. Apna password kisi ke sath share na karen.
 
 ### Day end kya hai aur kyun karte hain?
-Day end ka matlab hai roz ka hisaab band karna. **Backup & day end** screen par date select karke **Day end + backup** dabayen: us din ki sales, recovery, expenses aur cash + bank ka summary history mein save ho jata hai aur poora backup khud download ho jata hai. Day end ke baad us date tak ki purani entries lock ho jati hain taake hisaab badla na ja sake.
+Day end ka matlab hai roz ka hisaab band karna. **Backup & day end** screen par date select karke **Day end + backup** dabayen: us din ki sales, recovery, expenses aur cash + bank ka summary history mein save ho jata hai aur poora backup khud download ho jata hai. Day end ke baad us date tak ki purani entries lock ho jati hain taake hisaab badla na ja sake. **Aham rule:** jis din kaam hua ho us ka day-end **agli subha 10 baje** tak lazmi hai — na ho to poora system lock ho jata hai aur sirf developer hi kholta hai. Chhutti wale din (koi entry nahi) ka day-end lazmi nahi.
 
 ### Day end ke baad purani entry kyun nahi ho rahi?
 Kyuke wo date **lock** ho chuki hai — day end wali date tak nayi entry, edit aur delete band hai. Agar koi ghalti theek karni ho to **admin** usi screen par **Reopen last day end** karega; is ke liye wajah (reason) likhna lazmi hai aur woh activity log mein save hoti hai. Theek karne ke baad dobara day end kar lein.
