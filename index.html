@@ -1206,6 +1206,13 @@ function dtColApply(w){
   const hid=new Set([...w.querySelectorAll('[data-dtc]')].filter(c=>!c.checked).map(c=>N(c.dataset.dtc)));w.__hid=hid;
   w.querySelectorAll('table tr').forEach(tr=>[...tr.cells].forEach((td,i)=>td.style.display=hid.has(i)?'none':''));
 }
+/* Column visibility ka formula: jo column hide ho wo Print / PDF / Excel / CSV —
+   kisi export mein NAHI ayega. Hidden state dtColApply w.__hid mein rakhta hai.
+   Koi column hide ho to report ke apne export ki bajaye dtData wala rasta chalta
+   hai, jo hidden columns ko header, rows aur footer totals teeno se nikal deta
+   hai — totals apne sahi visible columns ke neeche hi rehte hain. Sab columns
+   visible hon to purana behavior bilkul waisa hi rehta hai. */
+const dtHidN=w=>w.__hid?w.__hid.size:0;
 function dtTitle(w){const card=w.closest('.card');const h=card&&card.querySelector('h3');const t=h?h.textContent.replace(/\s+/g,' ').trim():'';return t||'Report'}
 function dtData(w){
   const hid=w.__hid||new Set();const ths=[...w.querySelectorAll('thead th')];
@@ -1236,9 +1243,9 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   else if(act==='next'){w.dataset.pg=N(w.dataset.pg||0)+1;dtApply(w)}
   else if(act==='colbtn'){const p=w.querySelector('.dtcols');dtColsBuild(w);if(p)p.hidden=!p.hidden}
   else if(act==='csv'){if(w.__dt&&w.__dt.csv)w.__dt.csv();else dtCSV(w)}
-  else if(act==='xls'){if(w.__dt&&w.__dt.xls)w.__dt.xls();else{const d=dtData(w);exportExcel(dtTitle(w),d.cols,d.rows,d.foot)}}
-  else if(act==='pdf'){if(w.__dt&&w.__dt.pdf)w.__dt.pdf();else{const d=dtData(w);exportPDF(dtTitle(w),d.cols,d.rows,d.foot,'')}}
-  else if(act==='print'){if(w.__dt&&w.__dt.print)w.__dt.print();else{const d=dtData(w);printDoc('report',tableHTMLPrint(d.cols,d.rows,d.foot),{title:dtTitle(w)})}}});
+  else if(act==='xls'){if(w.__dt&&w.__dt.xls&&!dtHidN(w))w.__dt.xls();else{const d=dtData(w);exportExcel(dtTitle(w),d.cols,d.rows,d.foot)}}
+  else if(act==='pdf'){if(w.__dt&&w.__dt.pdf&&!dtHidN(w))w.__dt.pdf();else{const d=dtData(w);const m=w.__rmeta?w.__rmeta():null;exportPDF(m?m.title:dtTitle(w),d.cols,d.rows,d.foot,m?m.sub:'',m?m.orient:'')}}
+  else if(act==='print'){if(w.__dt&&w.__dt.print&&!dtHidN(w))w.__dt.print();else{const d=dtData(w);const m=w.__rmeta?w.__rmeta():null;const body=(m&&m.cards?`<table class="kv">${m.cards.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td></tr>`).join('')}</table>`:'')+tableHTMLPrint(d.cols,d.rows,d.foot);printDoc(m?m.printType:'report',body,{title:m?(m.printType!=='report'?undefined:m.title):dtTitle(w),sub:m?m.sub:undefined,orientation:m?m.orient:''})}}});
 /* baqi tamam bari list tables ko bhi khud toolbar de do — siwaye dashboard, modal, selection (✓) aur entry wali (input) tables ke */
 function dtUpgrade(){
   document.querySelectorAll('.tbl:not(.dtup):not(.dtskip)').forEach(t=>{
@@ -1264,6 +1271,10 @@ function loadScript(src){return new Promise((res,rej)=>{if(document.querySelecto
 const activeInv=()=>DB.invoices.filter(i=>i.status!=='cancelled');
 function productPcs(p){return N(p.packing)||1}
 function splitPcs(p,pcs){const pk=productPcs(p);const neg=pcs<0;pcs=Math.abs(Math.round(pcs));const c=Math.floor(pcs/pk),l=pcs%pk;return (neg?'-':'')+c+' ctn'+(l?' + '+l+' pcs':'')}
+/* Packing size: display / print / report mein hamesha product master ki ACTUAL packing.
+   Purani invoice / purchase lines par sale ke waqt ki packing save hai — stored data
+   NAHI badalta, sirf jahan stock ka hisaab dikhta hai wahan master wali packing chalti hai. */
+function actPack(it){const p=it&&it.productId?byId('products',it.productId):null;return p?productPcs(p):(N(it&&it.packing)||1)}
 function stockMap(){if(CACHE.stock)return CACHE.stock;const m={};const add=(id,v)=>{m[id]=(m[id]||0)+N(v)};
   DB.products.forEach(p=>add(p.id,p.openingPcs));DB.purchases.forEach(pu=>pu.items.forEach(it=>add(it.productId,it.pcs)));
   activeInv().forEach(iv=>iv.items.forEach(it=>add(it.productId,-soldQty(it))));DB.returns.forEach(r=>{if(r.toStock)add(r.productId,r.pcs)});DB.claims.forEach(c=>{if(c.deductStock)add(c.productId,-N(c.pcs))});DB.stockAdj.forEach(a=>add(a.productId,N(a.diff)));
@@ -1671,7 +1682,7 @@ function printDoc(type,body,o){
   if(ME&&!can('print'))return noRight('print');
   o=o||{};const s=S();const P=Object.assign({},defaultPrint()[type]||defaultPrint().report,s.print[type]||{});
   const title=o.title!==undefined?(type==='report'&&P.title&&o.title?P.title+' — '+o.title:o.title):(P.title||'');
-  const paper=P.paper||'A4';const dual=paper==='A4dual'||paper==='A4dual_v';const land=P.orientation==='landscape';
+  const paper=P.paper||'A4';const dual=paper==='A4dual'||paper==='A4dual_v';const land=(o.orientation||P.orientation)==='landscape';
   const lhBg=P.letterhead==='background'&&s.letterhead;const fs=N(P.fontSize)||12;
   const mm=(v,d)=>{const x=parseFloat(v);return isFinite(x)&&x>=0?x:d};
   const mT=mm(P.mTop,10),mR=mm(P.mRight,10),mB=mm(P.mBottom,10),mL=mm(P.mLeft,10);
@@ -1775,11 +1786,11 @@ function exportExcel(name,cols,rows,foot){
   const ws=XLSX.utils.aoa_to_sheet(aoa);ws['!cols']=cols.map(()=>({wch:16}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Report');
   XLSX.writeFile(wb,(name||'report').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')+'_'+today()+'.xlsx');
 }
-function exportPDF(name,cols,rows,foot,sub){
+function exportPDF(name,cols,rows,foot,sub,orient){
   if(ME&&!can('export'))return noRight('export');
   if(!window.jspdf||!window.jspdf.jsPDF)return toast('PDF library did not load. Use the Print button and choose "Save as PDF".',true);
   const P=Object.assign({},defaultPrint().report,S().print.report||{});
-  const land=P.orientation==='landscape'||cols.length>7;
+  const land=orient?orient==='landscape':(P.orientation==='landscape'||cols.length>7);
   const doc=new window.jspdf.jsPDF({orientation:land?'landscape':'portrait',unit:'mm',format:P.paper==='A5'?'a5':'a4'});
   const W=doc.internal.pageSize.getWidth();let y=12;const s=S();
   try{if(P.showLogo&&s.logo)doc.addImage(s.logo,'JPEG',10,6,18,18)}catch(e){}
@@ -2151,21 +2162,25 @@ document.addEventListener('click',e=>{
 function reportBlock(el,def){
   // def:{title, printType, filters:html, build:()=>({cols,rows,foot,sub,cards,printBody})}
   el.innerHTML=`<div class="card"><h3>${esc(def.title)}<span class="sp"></span><button class="btn sm" data-r="print">🖨️ Print</button><button class="btn sm" data-r="xls">📊 Excel</button><button class="btn sm" data-r="pdf">📄 PDF</button></h3>
+   <div class="row" style="margin-top:10px"><span class="sp"></span><label class="small muted">Print page</label><select data-r="orient" style="width:auto;min-width:150px"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></div>
    ${def.filters?`<div class="grid">${def.filters}</div><div class="row mt"><button class="btn pri" data-r="run">Generate report</button></div>`:''}
    <div data-r="out" class="mt"></div></div>`;
+  const orientSel=el.querySelector('[data-r=orient]');const orientVal=()=>orientSel?orientSel.value:'';
+  if(orientSel)orientSel.value=(S().print[def.printType||'report']||{}).orientation||'portrait';
   let R=null;const out=el.querySelector('[data-r=out]');
   const run=()=>{R=def.build();out.innerHTML=(R.cards?`<div class="kpis">${R.cards.map(c=>`<div class="kpi"><small>${esc(c[0])}</small><b>${c[1]}</b></div>`).join('')}</div>`:'')+(R.html||'')+(R.cols?table(R.cols,R.rows.map(r=>r.map(v=>typeof v==='number'?fmt(v):esc(v))),R.foot&&R.foot.map(v=>typeof v==='number'?fmt(v):esc(v)),{dt:1}):'');def.after&&def.after(out,R);
     /* table toolbar wali report par header ke purane Print/Excel/PDF button chhupa do — wahi kaam ab toolbar se hoga */
     const dw=out.querySelector('.dtwrap');const hbs=el.querySelectorAll('[data-r=print],[data-r=xls],[data-r=pdf]');
-    if(dw){hbs.forEach(b=>b.style.display='none');dw.__dt={print:()=>el.querySelector('[data-r=print]').click(),xls:()=>el.querySelector('[data-r=xls]').click(),pdf:()=>el.querySelector('[data-r=pdf]').click()}}
+    if(dw){hbs.forEach(b=>b.style.display='none');dw.__dt={print:()=>el.querySelector('[data-r=print]').click(),xls:()=>el.querySelector('[data-r=xls]').click(),pdf:()=>el.querySelector('[data-r=pdf]').click()};
+    dw.__rmeta=()=>({title:def.title,printType:def.printType||'report',sub:R?R.sub:'',cards:R?R.cards:null,orient:orientVal()})}
     else hbs.forEach(b=>b.style.display='')};
   el.querySelector('[data-r=run]')&&(el.querySelector('[data-r=run]').onclick=run);
   /* filter badalte hi report khud dobara banti hai — Generate dabana nahi parta */
   const fg=el.querySelector('.grid');if(fg)fg.querySelectorAll('input,select,textarea').forEach(c=>c.addEventListener('change',()=>run()));
   const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
-  el.querySelector('[data-r=print]').onclick=()=>{if(!R)run();printDoc(def.printType||'report',R.printBody||((R.cards?`<table class="kv">${R.cards.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td></tr>`).join('')}</table>`:'')+(R.cols?tableHTMLPrint(R.cols,R.rows.map(fx),R.foot&&fx(R.foot)):'')),{title:(def.printType&&def.printType!=='report'?undefined:def.title),sub:R.sub})};
+  el.querySelector('[data-r=print]').onclick=()=>{if(!R)run();printDoc(def.printType||'report',R.printBody||((R.cards?`<table class="kv">${R.cards.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td></tr>`).join('')}</table>`:'')+(R.cols?tableHTMLPrint(R.cols,R.rows.map(fx),R.foot&&fx(R.foot)):'')),{title:(def.printType&&def.printType!=='report'?undefined:def.title),sub:R.sub,orientation:orientVal()})};
   el.querySelector('[data-r=xls]').onclick=()=>{if(!R)run();if(!R.cols)return toast('Excel is not available for this report.',true);exportExcel(def.title,R.cols,R.rows,R.foot)};
-  el.querySelector('[data-r=pdf]').onclick=()=>{if(!R)run();if(!R.cols)return toast('Use the Print button and choose Save as PDF.',true);exportPDF(def.title,R.cols,R.rows.map(fx),R.foot&&fx(R.foot),R.sub)};
+  el.querySelector('[data-r=pdf]').onclick=()=>{if(!R)run();if(!R.cols)return toast('Use the Print button and choose Save as PDF.',true);exportPDF(def.title,R.cols,R.rows.map(fx),R.foot&&fx(R.foot),R.sub,orientVal())};
   run();return{run};
 }
 const dateRange=(p,from,to)=>F('From',inp(p+'From',from||thisMonth()+'-01','date'))+F('To',inp(p+'To',to||today(),'date'));
@@ -2488,7 +2503,7 @@ function invoiceBody(iv){
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
-   ${tableHTMLPrint([{t:'#'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1},{t:'Retail',n:1},{t:'Disc',n:1},{t:'Amount',n:1}],iv.items.map((it,i)=>{const pk=N(it.packing),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);return[i+1,it.name,pk>1?pk+' pcs / ctn':pk,ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(N(it.packing)>1&&(it.rateBasis==='ctn'||it.pcs%N(it.packing)===0)?fmt(r2(N(it.rate)*N(it.packing)))+' /ctn':fmt(it.rate)+' /pc'),fmt(it.retail),fmt(it.disc),fmt(it.gross-it.disc)]}))}
+   ${tableHTMLPrint([{t:'#'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1},{t:'Retail',n:1},{t:'Disc',n:1},{t:'Amount',n:1}],iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);return[i+1,it.name,pk>1?pk+' pcs / ctn':pk,ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc'),fmt(it.retail),fmt(it.disc),fmt(it.gross-it.disc)]}))}
    <table class="tot"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount${iv.billDisc&&N(iv.billDisc.amount)>0?` <small>(bill discount ${fmt(iv.billDisc.amount)} shamil hai)</small>`:''}</td><td class="n">${fmt(iv.discount)}</td></tr>${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
    <tr><td>Net (this bill)</td><td class="n">${fmt(iv.net)}</td></tr>${iv.payType==='credit'?`<tr><td>Previous balance</td><td class="n">${fmt(prevDue)}</td></tr><tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`:`<tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`}</table>
    <div class="words">Amount in words: <b>Rupees ${numWords(payable)} only</b></div>`;
@@ -2543,7 +2558,7 @@ function picklistData(dateType,date,bookerId,smId){
      invoice is list se hat jati hai; sirf picklist delete karne par wapas ati hai.
      Isi liye duplicate picklist banna mumkin nahi. */
   const inv=activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!bookerId||i.bookerId===bookerId)&&(!smId||i.supplymanId===smId));const agg={};
-  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:N(it.packing)||1,pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:actPack(it),pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
   return{inv,rows:Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name))};
 }
 const PL_COLS=[{t:'Product'},{t:'Brand'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Loose pcs',n:1},{t:'Total pcs',n:1},{t:'Amount',n:1}];
@@ -2552,7 +2567,7 @@ const plFoot=rows=>['Total','','',sum(rows,r=>Math.floor(r.pcs/r.packing)),'',su
 function plBookers(dateType,date,smId){const ids=[...new Set(activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!smId||i.supplymanId===smId)).map(i=>i.bookerId))];return ids.map(id=>({id,name:(byId('users',id)||{}).name||(activeInv().find(i=>i.bookerId===id)||{}).bookerName||'Booker'})).sort((a,b)=>a.name.localeCompare(b.name))}
 function ginBody(p){
   const inv=DB.invoices.filter(i=>p.invoices.includes(i.no));const agg={};
-  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,packing:it.packing,pcs:0};a.pcs+=soldQty(it)}));
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,packing:actPack(it),pcs:0};a.pcs+=soldQty(it)}));
   const rows=Object.values(agg).map(a=>[a.name,a.packing,splitPcs(a,a.pcs),a.pcs]);
   const sm=(byId('users',p.smId)||{}).name||'';
   return `<div class="meta"><div><b>GIN #:</b> ${esc(p.no)}</div><div><b>Date:</b> ${fmtDate(p.date)}</div><div><b>Booker:</b> ${esc(p.label)}</div>${sm?`<div><b>Supply man:</b> ${esc(sm)}</div>`:''}<div><b>Invoices:</b> ${p.invoices.length}</div></div>
@@ -2563,14 +2578,14 @@ function ginBody(p){
 function grnBody(p){
   return `<div class="meta"><div><b>GRN #:</b> ${esc(p.no)}</div><div><b>Date:</b> ${fmtDate(p.date)}</div><div><b>Supplier:</b> ${esc(p.supplier)}</div>${p.ref?`<div><b>Supplier invoice #:</b> ${esc(p.ref)}</div>`:''}</div>
    <p class="small">Neeche ka maal godown mein receive kar liya gaya hai.</p>
-   ${tableHTMLPrint([{t:'#'},{t:'Product'},{t:'Packing size',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Total pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1}],p.items.map((it,ix)=>[ix+1,it.name,it.packing,it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount)]),['','Total','','','',fmt(sum(p.items,i=>i.pcs)),'',fmt(p.total)])}
+   ${tableHTMLPrint([{t:'#'},{t:'Product'},{t:'Packing size',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Total pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1}],p.items.map((it,ix)=>[ix+1,it.name,actPack(it),it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount)]),['','Total','','','',fmt(sum(p.items,i=>i.pcs)),'',fmt(p.total)])}
    <div class="meta" style="margin-top:26px"><div><b>Received by:</b> ____________</div><div><b>Checked by:</b> ____________</div></div>`;
 }
 function picklistPrintBody(p){
   /* Hamesha is picklist ki APNI invoices se banta hai — date se dobara hisaab nahi,
      taake reprint par wohi maal aye jo asal mein issue hua tha. */
   const inv=DB.invoices.filter(i=>p.invoices.includes(i.no)&&i.status!=='cancelled');const agg={};
-  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:N(it.packing)||1,pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:actPack(it),pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
   const rows=Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name));const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
   const sms=[...new Set(inv.map(i=>i.supplyman).filter(Boolean))].join(', ');
   return`<div class="meta"><div><b>Picklist #:</b> ${esc(p.no)}</div><div><b>${p.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p.date)}</div><div><b>Booker:</b> ${esc(p.label)}</div><div><b>Supply man:</b> ${esc(sms||'—')}</div><div><b>Invoices:</b> ${inv.length} • <b>Shops:</b> ${new Set(inv.map(i=>i.shopId)).size}</div><div><b>Total cartons:</b> ${sum(rows,r=>Math.floor(r.pcs/r.packing))}</div></div>`+
@@ -2579,7 +2594,7 @@ function picklistPrintBody(p){
 }
 function picklistTotalBody(recs){
   const nos=recs.flatMap(p=>p.invoices);const inv=DB.invoices.filter(i=>nos.includes(i.no)&&i.status!=='cancelled');const agg={};
-  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:N(it.packing)||1,pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:actPack(it),pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
   const rows=Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name));const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
   const p0=recs[0]||{};
   return`<div class="meta"><div><b>Total vehicle load</b></div><div><b>${p0.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p0.date)}</div><div><b>Bookers:</b> ${recs.length}</div><div><b>Invoices:</b> ${inv.length}</div></div>`+
@@ -2781,7 +2796,7 @@ VIEWS.purchase=el=>{
 };
 function purchaseBody(p){const due=r2(N(p.total)-N(p.paidNow));return`<div class="party"><div class="pb"><h5>SUPPLIER</h5><b class="nm">${esc(p.supplier)}</b>${p.ref?`<br>Supplier invoice #: ${esc(p.ref)}`:''}</div>
    <div class="pb"><h5>PURCHASE DETAILS</h5><b>No:</b> ${esc(p.no)}<br><b>Date:</b> ${fmtDate(p.date)}<br><b>Items:</b> ${p.items.length}</div></div>`+
-  tableHTMLPrint([{t:'#'},{t:'Product'},{t:'Packing size',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1}],p.items.map((it,x)=>[x+1,it.name,it.packing,it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount)]))+
+  tableHTMLPrint([{t:'#'},{t:'Product'},{t:'Packing size',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1}],p.items.map((it,x)=>[x+1,it.name,actPack(it),it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount)]))+
   `<table class="tot"><tr><td>Total</td><td class="n">${fmt(p.total)}</td></tr><tr><td>Paid</td><td class="n">${fmt(p.paidNow)}</td></tr><tr class="grand"><td>Balance due</td><td class="n">${fmt(due)}</td></tr></table>
    <div class="words">Amount in words: <b>Rupees ${numWords(p.total)} only</b></div>`}
 VIEWS.purchases=el=>{
@@ -2838,14 +2853,14 @@ VIEWS.stocktake=el=>{
   drawWh();
   $$('#whO [data-dwh]').forEach(b=>b.onclick=()=>{const w=byId('warehouses',b.dataset.dwh);const used=sum(DB.products,p=>Math.abs(whGodownOf(p.id,w.id)))>0||(DB.whMoves||[]).some(m=>m.fromId===w.id||m.toId===w.id);if(used)return toast('Is godown mein stock ya transfers hain — pehle wo khatam karein.',true);confirmBox('Warehouse "'+w.name+'" delete karein?',()=>{DB.warehouses=DB.warehouses.filter(x=>x.id!==w.id);save();render()})});
   if($('#whAdd'))$('#whAdd').onclick=()=>{const nm=V('whName').trim();if(!nm)return toast('Godown ka naam likhein.',true);(DB.warehouses=DB.warehouses||[]).push({id:uid(),name:nm,main:false});log('Stock','Warehouse added',nm);save();render()};
-  const drawTf=()=>{$('#tfO').innerHTML=TF.items.length?table([{t:'Product'},{t:'Qty',n:1},{t:''}],TF.items.map((it,ix)=>[esc(it.name),splitPcs({packing:it.packing},it.pcs),`<button class="btn sm bad" data-tfr="${ix}">✕</button>`])):'';
+  const drawTf=()=>{$('#tfO').innerHTML=TF.items.length?table([{t:'Product'},{t:'Qty',n:1},{t:''}],TF.items.map((it,ix)=>[esc(it.name),splitPcs({packing:actPack(it)},it.pcs),`<button class="btn sm bad" data-tfr="${ix}">✕</button>`])):'';
     $$('#tfO [data-tfr]').forEach(b=>b.onclick=()=>{TF.items.splice(+b.dataset.tfr,1);drawTf()});
     $('#tfList').innerHTML=table([{t:'Transfer #'},{t:'Date'},{t:'From'},{t:'To'},{t:'Items',n:1},{t:'Pcs',n:1},{t:''}],(DB.whMoves||[]).slice().reverse().slice(0,100).map(m=>[esc(m.no),fmtDate(m.date),esc((byId('warehouses',m.fromId)||{name:'Main godown'}).name),esc((byId('warehouses',m.toId)||{name:''}).name),m.items.length,sum(m.items,i=>i.pcs),can('delete')?`<button class="btn sm bad" data-dtf="${m.id}">🗑️</button>`:'']))};
   drawTf();
   $$('#tfList [data-dtf]').forEach(b=>b.onclick=()=>confirmBox('Ye transfer delete karein? Stock dono godowns mein wapas ho jayega.',()=>{DB.whMoves=DB.whMoves.filter(m=>m.id!==b.dataset.dtf);save();render()}));
   if($('#tfAdd'))$('#tfAdd').onclick=()=>{const p=byId('products',V('tfP'));if(!p)return toast('Product select karein.',true);const pcs=N(V('tfCtn'))*N(p.packing)+N(V('tfPcs'));if(pcs<=0)return toast('Quantity likhein.',true);TF.items.push({productId:p.id,name:p.name,packing:N(p.packing),pcs});drawTf()};
   if($('#tfSave'))$('#tfSave').onclick=()=>{if(V('tfF')===V('tfT'))return toast('From aur To alag godown hone chahiyein.',true);if(!TF.items.length)return toast('Pehle items add karein.',true);if(!guard(V('tfDate')))return;
-    for(const it of TF.items){if(it.pcs>whStockOf(it.productId,V('tfF')))return toast(it.name+': source godown mein sirf '+splitPcs(it,whStockOf(it.productId,V('tfF')))+' available hai.',true)}
+    for(const it of TF.items){if(it.pcs>whStockOf(it.productId,V('tfF')))return toast(it.name+': source godown mein sirf '+splitPcs({packing:actPack(it)},whStockOf(it.productId,V('tfF')))+' available hai.',true)}
     const mv={id:uid(),no:nextNo('trf','TRF-'),date:V('tfDate'),fromId:V('tfF'),toId:V('tfT'),items:TF.items,note:V('tfNote'),by:ME.username};(DB.whMoves=DB.whMoves||[]).push(mv);log('Stock','Warehouse transfer',mv.no,(byId('warehouses',mv.fromId)||{}).name+' → '+(byId('warehouses',mv.toId)||{}).name);TF={items:[]};save();toast('Transfer '+mv.no+' save ho gaya.');render()};
 };
 /* ---------- PRODUCTS & STOCK ---------- */
@@ -3061,7 +3076,7 @@ function showLedger(shopId,tab){const sh=byId('shops',shopId);if(!sh)return;
   const billData=()=>{const A=shopAllocation(shopId);const rows=[];let tN=0,tP=0;
     DB.invoices.filter(i=>i.shopId===shopId&&inRange(i.date,V('lgFrom'),V('lgTo'))).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.no).localeCompare(String(b.no))).forEach(i=>{
       const can=i.status==='cancelled';const p=can?0:r2(A.paid[i.no]||0);if(!can){tN+=N(i.net);tP+=p}
-      (i.items.length?i.items:[{}]).forEach((it,k)=>rows.push([k?'':i.date,k?'':i.no+(can?' (cancelled)':''),k?'':(i.payType==='cash'?'Cash':'Credit'),it.name||'',it.pcs!==undefined?splitPcs({packing:it.packing},it.pcs)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'',it.rate??'',it.disc??'',it.gross!==undefined?N(it.gross)-N(it.disc):'',k?'':N(i.net),k||can?'':p,k||can?'':r2(N(i.net)-p)]))});
+      (i.items.length?i.items:[{}]).forEach((it,k)=>rows.push([k?'':i.date,k?'':i.no+(can?' (cancelled)':''),k?'':(i.payType==='cash'?'Cash':'Credit'),it.name||'',it.pcs!==undefined?splitPcs({packing:actPack(it)},it.pcs)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'',it.rate??'',it.disc??'',it.gross!==undefined?N(it.gross)-N(it.disc):'',k?'':N(i.net),k||can?'':p,k||can?'':r2(N(i.net)-p)]))});
     return{rows,foot:['','','','Total','','','','',r2(tN),r2(tP),r2(tN-tP)]}};
   /* ---- payment statement: running balance + which bill each payment went to ---- */
   const stCols=[{t:'Date'},{t:'Entry'},{t:'Ref'},{t:'Debit',n:1},{t:'Credit',n:1},{t:'Balance',n:1},{t:'Against bill(s)'},{t:'Note'}];
@@ -3245,7 +3260,7 @@ const REPORTS={
     a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids[i])return;tr.classList.add('clk');tr.title='Open ledger';tr.onclick=()=>showLedger(R.ids[i])})},
   sales:{t:'Sales (invoice wise)',f:()=>dateRange('r')+F('Booker',sel('rB',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),'','All')),b:()=>{const l=activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))&&(!V('rB')||i.bookerId===V('rB')));
     return{cols:[{t:'Inv #'},{t:'Date'},{t:'Shop'},{t:'Booker'},{t:'Type'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Tax',n:1},{t:'Net',n:1}],rows:l.map(i=>[i.no,fmtDate(i.date),i.shopName,i.bookerName,i.payType,i.gross,i.discount,i.tax,i.net]),foot:['Total',l.length,'','','',sum(l,i=>i.gross),sum(l,i=>i.discount),sum(l,i=>i.tax),sum(l,i=>i.net)],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Cancelled invoices shamil nahi.',ids:l.map(i=>i.id),html:'<p class="small muted">Kisi bhi row par click karein — invoice screen par khul jayegi (View), wahi se print bhi ho jayegi.</p>',a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids||!R.ids[i])return;tr.classList.add('clk');tr.title='View invoice';tr.onclick=()=>{const iv=byId('invoices',R.ids[i]);if(iv)printDoc('invoice',invoiceBody(iv),{view:true})}})}}},
-  productSales:{t:'Product wise sales',f:()=>dateRange('r')+F('Brand',sel('rBr',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))],'','All')),b:()=>{const a={};activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))).forEach(i=>i.items.forEach(it=>{if(V('rBr')&&it.brand!==V('rBr'))return;const x=a[it.productId]=a[it.productId]||{n:it.name,b:it.brand,pk:it.packing,pcs:0,amt:0,cost:0};x.pcs+=soldQty(it);x.amt+=N(it.gross)-N(it.disc);x.cost+=fifoProdCost(i.id,it.productId,it)}));
+  productSales:{t:'Product wise sales',f:()=>dateRange('r')+F('Brand',sel('rBr',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))],'','All')),b:()=>{const a={};activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))).forEach(i=>i.items.forEach(it=>{if(V('rBr')&&it.brand!==V('rBr'))return;const x=a[it.productId]=a[it.productId]||{n:it.name,b:it.brand,pk:actPack(it),pcs:0,amt:0,cost:0};x.pcs+=soldQty(it);x.amt+=N(it.gross)-N(it.disc);x.cost+=fifoProdCost(i.id,it.productId,it)}));
     const l=Object.values(a).sort((x,y)=>y.amt-x.amt);return{cols:[{t:'Product'},{t:'Brand'},{t:'Qty'},{t:'Pcs',n:1},{t:'Sales',n:1},{t:'Cost',n:1},{t:'Profit',n:1}],rows:l.map(x=>[x.n,x.b,splitPcs({packing:x.pk},x.pcs),x.pcs,x.amt,x.cost,x.amt-x.cost]),foot:['Total','','',sum(l,x=>x.pcs),sum(l,x=>x.amt),sum(l,x=>x.cost),sum(l,x=>x.amt-x.cost)],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Sales = gross \u2212 discount; Profit = sales \u2212 cost (free pieces ki cost bhi shamil).'}}},
   booker:{t:'Booker performance',f:()=>dateRange('r'),b:()=>{const rows=usersByRole('booker').map(b=>{const iv=activeInv().filter(i=>i.bookerId===b.id&&inRange(i.date,V('rFrom'),V('rTo')));return[b.name||b.username,iv.length,new Set(iv.map(i=>i.shopId)).size,sum(iv,i=>i.net),sum(iv,i=>i.discount),sum(approvedRec().filter(r=>r.collectorId===b.id&&inRange(r.date,V('rFrom'),V('rTo'))),r=>r.amount)]});
     return{cols:[{t:'Booker'},{t:'Invoices',n:1},{t:'Shops',n:1},{t:'Sales',n:1},{t:'Discount',n:1},{t:'Recovery',n:1}],rows,foot:['Total',sum(rows,r=>r[1]),'',sum(rows,r=>r[3]),sum(rows,r=>r[4]),sum(rows,r=>r[5])],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Sales = invoices ka net total; Recovery = approved recoveries (tareekh recovery ki apni).'}}},
