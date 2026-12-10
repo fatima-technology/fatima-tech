@@ -777,6 +777,7 @@ body.s-corp .hb-t,body.s-corp .hb-t i{border-radius:1px}
         <h2>System Login</h2>
         <p id="loginSub">Enter your username and password</p>
       </div>
+      <div class="lg-roles" id="lgCompanies" role="tablist" aria-label="Company" style="margin-bottom:10px"></div>
       <div class="lg-roles" role="tablist" aria-label="Sign in as">
         <button type="button" class="lg-role on" data-lrole="admin"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><circle cx="12" cy="10" r="2.5"/><path d="M8 16c1-1.5 2.4-2 4-2s3 .5 4 2"/></svg> Admin</button>
         <button type="button" class="lg-role" data-lrole="booker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/><path d="M3 4h2l2.4 11h10.6l2-8H6.2"/></svg> Order Booker</button>
@@ -800,6 +801,7 @@ body.s-corp .hb-t,body.s-corp .hb-t i{border-radius:1px}
 <div id="app">
   <aside class="side">
     <div class="side-brand"><img id="sideLogo" class="hidden" alt=""><div><b id="sideName">Distribution ERP</b> <span id="syncDot" class="sync-dot off" title="Cloud sync: not connected"></span><small id="sideTag">Sales &amp; Distribution</small></div></div>
+    <div id="coSwitch" class="hidden" style="padding:10px 16px;border-bottom:1px solid color-mix(in srgb,var(--side-head) 8%,transparent)"></div>
     <nav id="nav"></nav>
     <div class="side-foot" id="sideFoot">Developed by Fatima-Tech</div>
   </aside>
@@ -840,6 +842,45 @@ body.s-corp .hb-t,body.s-corp .hb-t i{border-radius:1px}
 const LS_KEY='fatimatech_erp_v1';
 let CACHE={};function clearCache(){CACHE={}}
 const SESSION_KEY='fatimatech_erp_session';
+
+/* ---------- companies: har company ka bilkul alag database ----------
+   Shahi Foods (Hussain Traders) mojooda data hai — us ki storage key aur cloud
+   data-name bilkul waisay hi hain. Treat-Quice aik company ke do brand hain:
+   un ka hisaab aik hai, magar Shahi se bilkul alag database mein hai, is liye
+   billing/credit/recovery kabhi merge nahi ho sakti. */
+const COMPANIES=[
+ {id:'shahi',name:'Shahi Foods',sub:'Hussain Traders',cloud:'hussain-traders',key:LS_KEY},
+ {id:'treat-quice',name:'Treat-Quice',sub:'Treat Juice • Quice Juice',cloud:'treat-quice',key:LS_KEY+':treat-quice'}
+];
+const curCompany=()=>COMPANIES.find(c=>c.id===lsGet('ft_company'))||COMPANIES[0];
+const sessKey=()=>curCompany().id==='shahi'?SESSION_KEY:SESSION_KEY+':'+curCompany().id;
+function freshCompanyDB(co){
+  const d=normalize(null);
+  if(co.id!=='shahi'){
+    d.settings.companyName=co.name;d.settings.tagline=co.sub;
+    d.meta.dayLockFrom=today(); /* day-end lock is company ke pehle din se */
+    const cfg=lsGet('ft_fb_config');
+    if(cfg)d.settings.firebase={enabled:true,config:cfg,path:co.cloud};
+  }
+  return d;
+}
+function switchCompany(id){
+  const co=COMPANIES.find(c=>c.id===id);if(!co||id===curCompany().id)return;
+  persist();lsSet('ft_company',id);
+  PENDING.finally(()=>location.reload());
+}
+function renderLoginCompanies(){
+  const el=$('#lgCompanies');if(!el)return;
+  el.innerHTML=COMPANIES.map(c=>`<button type="button" class="lg-role${c.id===curCompany().id?' on':''}" data-co="${c.id}">${esc(c.name)}</button>`).join('');
+  el.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>switchCompany(b.dataset.co));
+}
+function renderCoSwitch(){
+  const el=$('#coSwitch');if(!el)return;
+  if(!isAdmin()){el.classList.add('hidden');return}
+  el.classList.remove('hidden');
+  el.innerHTML='<div class="small muted" style="margin-bottom:6px">Company</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+COMPANIES.map(c=>`<button type="button" class="btn sm${c.id===curCompany().id?' pri':''}" data-co="${c.id}">${esc(c.name)}</button>`).join('')+'</div>';
+  el.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>{if(b.dataset.co===curCompany().id)return;const co=COMPANIES.find(c=>c.id===b.dataset.co);confirmBox('Company badal kar '+co.name+' kholna hai? System dobara khulega aur login karna hoga. Jo entry save nahi ki, wo khatam ho jayegi.',()=>switchCompany(co.id))});
+}
 
 /* ---------- small helpers ---------- */
 const $=s=>document.querySelector(s);
@@ -1006,18 +1047,19 @@ let PENDING=Promise.resolve();
 const BC=('BroadcastChannel' in window)?new BroadcastChannel('fatimatech_erp'):null;
 const withTimeout=(p,ms,v)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(v),ms))]);
 async function loadDB(){
-  await withTimeout(IDB.open(),4000,null);let raw=await withTimeout(IDB.get(LS_KEY),4000,null);let migrate=false;
-  if(!raw){raw=localStorage.getItem(LS_KEY);migrate=!!raw&&!!IDB.db}
-  try{DB=normalize(raw?JSON.parse(raw):null)}catch(e){console.error(e);DB=freshDB()}
+  const key=curCompany().key;
+  await withTimeout(IDB.open(),4000,null);let raw=await withTimeout(IDB.get(key),4000,null);let migrate=false;
+  if(!raw){raw=localStorage.getItem(key);migrate=!!raw&&!!IDB.db}
+  try{DB=raw?normalize(JSON.parse(raw)):freshCompanyDB(curCompany())}catch(e){console.error(e);DB=freshCompanyDB(curCompany())}
   if(!raw)FRESH_DB=true;
   if(migrate)persist();
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 }
 function persist(){
-  const txt=JSON.stringify(DB);
-  const lsWrite=()=>{try{localStorage.setItem(LS_KEY,txt)}catch(e){toast('Data was not saved: storage is full. Download a backup immediately.',true);console.error(e)}};
-  PENDING=IDB.db?IDB.set(LS_KEY,txt).then(()=>{try{localStorage.removeItem(LS_KEY)}catch(e){}}).catch(e=>{console.error(e);lsWrite()}):Promise.resolve(lsWrite());
-  PENDING.then(()=>{try{BC&&BC.postMessage({updated:DB.meta.updated})}catch(e){}});
+  const key=curCompany().key,txt=JSON.stringify(DB);
+  const lsWrite=()=>{try{localStorage.setItem(key,txt)}catch(e){toast('Data was not saved: storage is full. Download a backup immediately.',true);console.error(e)}};
+  PENDING=IDB.db?IDB.set(key,txt).then(()=>{try{localStorage.removeItem(key)}catch(e){}}).catch(e=>{console.error(e);lsWrite()}):Promise.resolve(lsWrite());
+  PENDING.then(()=>{try{BC&&BC.postMessage({updated:DB.meta.updated,company:curCompany().id})}catch(e){}});
   return PENDING;
 }
 function save(silentSync){
@@ -1102,7 +1144,7 @@ const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturda
 function timeText(d,sec){d=d||new Date();let h=d.getHours();const ap=h<12?'AM':'PM';h=h%12||12;return h+':'+pad(d.getMinutes())+(sec?':'+pad(d.getSeconds()):'')+' '+ap}
 function greeting(h){return h>=5&&h<12?'Good morning':h>=12&&h<17?'Good afternoon':h>=17&&h<21?'Good evening':'Welcome back'}
 function tickClock(){const d=new Date();const c=$('#bizDate');
-  if(c)c.innerHTML=`<span class="cd">${DAYS[d.getDay()].slice(0,3)}<span class="cdt">, ${fmtDate(dstr(d))} •</span></span> <span class="ct">${timeText(d,true)}</span>`;
+  if(c)c.innerHTML=`<span class="cd">${DAYS[d.getDay()].slice(0,3)}<span class="cdt">, ${fmtDate(dstr(d))} •</span></span> <span class="ct">${timeText(d,true)}</span> <span class="cdt">• ${esc(curCompany().name)}</span>`;
   const w=$('#wClock');if(w)w.textContent=timeText(d,true);
   const day=dstr(d);if(ME&&tickClock.day&&tickClock.day!==day&&CUR==='dashboard')render();tickClock.day=day;
   if(ME&&(!tickClock._dl||Date.now()-tickClock._dl>20000)){tickClock._dl=Date.now();const was=!!document.querySelector('#dayLock');if(was&&!dayLockGate())render()}
@@ -1136,7 +1178,7 @@ function showWelcome(after){
   const tick=setInterval(()=>{i=Math.min(steps.length-1,i+1);const el=$('#ldStep');if(el)el.textContent=steps[i]},450);
   setTimeout(()=>{clearInterval(tick);w.classList.remove('on','loading');w.innerHTML='';go('dashboard');after&&after()},fast?300:1300);
 }
-function logout(){$('#welcome').classList.remove('on');aiReset();log('Login','Logout',ME?ME.username:'');save(true);ME=null;try{localStorage.removeItem(SESSION_KEY)}catch(e){}try{sessionStorage.removeItem(SESSION_KEY)}catch(e){}PENDING.finally(()=>location.reload())}
+function logout(){$('#welcome').classList.remove('on');aiReset();log('Login','Logout',ME?ME.username:'');save(true);ME=null;try{localStorage.removeItem(sessKey())}catch(e){}try{sessionStorage.removeItem(sessKey())}catch(e){}PENDING.finally(()=>location.reload())}
 function changePasswordDialog(forced){
   modal(forced?'First login: set a new password':'Change password',`
    <div class="grid g2"><div class="f"><label>New password</label><input id="np1" type="password"></div>
@@ -2059,12 +2101,12 @@ const FONT_W={'Onest':'400;500;600;700;800','Nunito':'400;600;700;800','IBM Plex
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
 /* session key: never let a full browser storage block the login */
 function rememberSession(id,keep){
-  try{sessionStorage.setItem(SESSION_KEY,id)}catch(e){console.warn(e)}
-  try{localStorage.removeItem(SESSION_KEY)}catch(e){}
+  try{sessionStorage.setItem(sessKey(),id)}catch(e){console.warn(e)}
+  try{localStorage.removeItem(sessKey())}catch(e){}
   if(!keep)return;
-  try{localStorage.setItem(SESSION_KEY,id)}catch(e){
+  try{localStorage.setItem(sessKey(),id)}catch(e){
     /* storage full: drop the old copy of ERP data kept in localStorage (the real data is in IndexedDB) and try once more */
-    try{if(IDB.db)localStorage.removeItem(LS_KEY);localStorage.setItem(SESSION_KEY,id)}catch(e2){console.warn('Keep me signed in skipped: browser storage is full',e2)}}
+    try{if(IDB.db)localStorage.removeItem(curCompany().key);localStorage.setItem(sessKey(),id)}catch(e2){console.warn('Keep me signed in skipped: browser storage is full',e2)}}
 }
 function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
 function themeId(){let id=lsGet('ft_theme')||(DB&&S().theme)||'neon';if(id==='gaming')id='neon';return THEMES[id]?id:'classic'}
@@ -2098,7 +2140,7 @@ function themePicker(){
   $$('[data-pm]').forEach(b=>b.onclick=()=>{lsSet('ft_mode',b.dataset.pm);applyTheme();themePicker()});
 }
 function applyBranding(){
-  const s=S();document.title=s.appName||'Distribution ERP';applyTheme();
+  const s=S();document.title=(s.companyName?s.companyName+' • ':'')+(s.appName||'Distribution ERP');applyTheme();
   $('#loginTitle').textContent=s.loginTitle||s.appName;$('#loginSub').textContent=s.loginSub||'';
   $('#loginDev').textContent=s.devCredit||'';$('#loginDev2').textContent=s.devCredit||'';$('#loginCo').textContent=s.companyName||s.appName||'';if(s.tagline)$('#loginTag').textContent=s.tagline;$('#sideFoot').textContent=s.devCredit||'';
   const lb=$('#lgBrand');lb.classList.toggle('has-bg',!!s.loginBg);lb.style.setProperty('--lg-bg',s.loginBg?`url("${s.loginBg}")`:'none');
@@ -2220,7 +2262,7 @@ function aiToggle(on){AI.open=on===undefined?!AI.open:on;const p=$('#aiPanel');p
   if(AI.open)setTimeout(()=>$('#aiIn').focus(),60)}
 function aiReset(){AI.open=false;AI.sections=null;const p=$('#aiPanel');if(p){p.classList.remove('on');$('#aiMsgs').innerHTML='';$('#aiFab').classList.remove('on')}}
 function startApp(){
-  aiReset();
+  aiReset();renderCoSwitch();
   $('#login').style.display='none';$('#app').classList.add('on');applyBranding();
   $('#avatar').textContent=(ME.name||ME.username)[0].toUpperCase();$('#uName').textContent=ME.name||ME.username;$('#uRole').textContent=ME.role==='developer'?'Developer':ROLES[ME.role]||ME.role;
   $('#uMenuInfo').textContent=(ME.name||ME.username)+' • '+$('#uRole').textContent;
@@ -3366,8 +3408,15 @@ const REPORTS={
     return{cols:[{t:'Inv #'},{t:'Date'},{t:'Shop'},{t:'Booker'},{t:'Type'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Tax',n:1},{t:'Net',n:1}],rows:l.map(i=>[i.no,fmtDate(i.date),i.shopName,i.bookerName,i.payType,i.gross,i.discount,i.tax,i.net]),foot:['Total',l.length,'','','',sum(l,i=>i.gross),sum(l,i=>i.discount),sum(l,i=>i.tax),sum(l,i=>i.net)],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Cancelled invoices shamil nahi.',ids:l.map(i=>i.id),html:'<p class="small muted">Kisi bhi row par click karein — invoice screen par khul jayegi (View), wahi se print bhi ho jayegi.</p>',a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids||!R.ids[i])return;tr.classList.add('clk');tr.title='View invoice';tr.onclick=()=>{const iv=byId('invoices',R.ids[i]);if(iv)printDoc('invoice',invoiceBody(iv),{view:true})}})}}},
   productSales:{t:'Product wise sales',f:()=>dateRange('r')+F('Brand',sel('rBr',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))],'','All')),b:()=>{const a={};activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))).forEach(i=>i.items.forEach(it=>{if(V('rBr')&&it.brand!==V('rBr'))return;const x=a[it.productId]=a[it.productId]||{n:it.name,b:it.brand,pk:actPack(it),pcs:0,amt:0,cost:0};x.pcs+=soldQty(it);x.amt+=N(it.gross)-N(it.disc);x.cost+=fifoProdCost(i.id,it.productId,it)}));
     const l=Object.values(a).sort((x,y)=>y.amt-x.amt);return{cols:[{t:'Product'},{t:'Brand'},{t:'Qty'},{t:'Pcs',n:1},{t:'Sales',n:1},{t:'Cost',n:1},{t:'Profit',n:1}],rows:l.map(x=>[x.n,x.b,splitPcs({packing:x.pk},x.pcs),x.pcs,x.amt,x.cost,x.amt-x.cost]),foot:['Total','','',sum(l,x=>x.pcs),sum(l,x=>x.amt),sum(l,x=>x.cost),sum(l,x=>x.amt-x.cost)],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Sales = gross \u2212 discount; Profit = sales \u2212 cost (free pieces ki cost bhi shamil).'}}},
-  booker:{t:'Booker performance',f:()=>dateRange('r'),b:()=>{const rows=usersByRole('booker').map(b=>{const iv=activeInv().filter(i=>i.bookerId===b.id&&inRange(i.date,V('rFrom'),V('rTo')));return[b.name||b.username,iv.length,new Set(iv.map(i=>i.shopId)).size,sum(iv,i=>i.net),sum(iv,i=>i.discount),sum(approvedRec().filter(r=>r.collectorId===b.id&&inRange(r.date,V('rFrom'),V('rTo'))),r=>r.amount)]});
-    return{cols:[{t:'Booker'},{t:'Invoices',n:1},{t:'Shops',n:1},{t:'Sales',n:1},{t:'Discount',n:1},{t:'Recovery',n:1}],rows,foot:['Total',sum(rows,r=>r[1]),'',sum(rows,r=>r[3]),sum(rows,r=>r[4]),sum(rows,r=>r[5])],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Sales = invoices ka net total; Recovery = approved recoveries (tareekh recovery ki apni).'}}},
+  booker:{t:'Booker performance',f:()=>dateRange('r'),b:()=>{
+    const brands=[...new Set(DB.products.map(p=>p.brand).filter(Boolean))],showB=brands.length>1&&brands.length<=4; /* Shahi mein brand field mein har product ka apna naam hai (24+) — wahan brand columns nahi; Treat-Quice ke 2 brand par ayenge */
+    const rows=usersByRole('booker').map(b=>{const iv=activeInv().filter(i=>i.bookerId===b.id&&inRange(i.date,V('rFrom'),V('rTo')));
+      const row=[b.name||b.username,iv.length,new Set(iv.map(i=>i.shopId)).size,sum(iv,i=>i.net)];
+      if(showB)brands.forEach(br=>row.push(sum(iv,i=>sum(i.items.filter(it=>it.brand===br),it=>N(it.gross)-N(it.disc)))));
+      row.push(sum(iv,i=>i.discount),sum(approvedRec().filter(r=>r.collectorId===b.id&&inRange(r.date,V('rFrom'),V('rTo'))),r=>r.amount));
+      return row});
+    const cols=[{t:'Booker'},{t:'Invoices',n:1},{t:'Shops',n:1},{t:'Sales',n:1},...(showB?brands.map(br=>({t:br+' sale',n:1})):[]),{t:'Discount',n:1},{t:'Recovery',n:1}];
+    return{cols,rows,foot:['Total',sum(rows,r=>r[1]),'',...cols.slice(3).map((c,ix)=>sum(rows,r=>r[3+ix]))],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Sales = invoices ka net total'+(showB?'; brand sale = us brand ki lines ka net':'')+'; Recovery = approved recoveries (tareekh recovery ki apni).'}}},
   recovery:{t:'Recovery report',f:()=>dateRange('r')+F('Collector',sel('rC',DB.users.filter(u=>u.role!=='developer').map(u=>({v:u.id,t:u.name||u.username})),'','All'))+F('Status',sel('rS',['approved','pending','rejected'],'approved')),b:()=>{
     const l=DB.recoveries.filter(r=>inRange(r.date,V('rFrom'),V('rTo'))&&(!V('rC')||r.collectorId===V('rC'))&&r.status===V('rS'));const c=DB.collections.filter(x=>inRange(x.date,V('rFrom'),V('rTo'))&&(!V('rC')||x.smId===V('rC')));
     const rows=[...l.map(r=>[fmtDate(r.date),'Recovery',r.shopName,r.collector,r.method,r.amount,r.short]),...(V('rS')==='approved'?c.map(x=>[fmtDate(x.date),'Supply man',x.shopName,x.supplyman,'Cash',x.amount,0]):[])];
@@ -3653,21 +3702,23 @@ VIEWS.devpanel=el=>{if(!isDev()){el.innerHTML='';return}
 (async function boot(){
   $('#loginBtn').onclick=doLogin;$('#lp').onkeydown=e=>{if(e.key==='Enter')doLogin()};$('#lu').onkeydown=e=>{if(e.key==='Enter')$('#lp').focus()};
   await loadDB();applyBranding();
+  if(S().firebase&&S().firebase.config)lsSet('ft_fb_config',S().firebase.config);
+  renderLoginCompanies();
   $('#lpToggle').onclick=()=>{const p=$('#lp');p.type=p.type==='password'?'text':'password';const sh=p.type==='text';$('#lpToggle').innerHTML=sh?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.3 2 12 2 12s3.6 7 10 7a9.8 9.8 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>':'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';$('#lpToggle').setAttribute('aria-label',sh?'Hide password':'Show password')};
   $$('#login [data-lrole]').forEach(b=>b.onclick=()=>{$$('#login [data-lrole]').forEach(x=>x.classList.toggle('on',x===b));lsSet('ft_login_role',b.dataset.lrole);$('#loginErr').textContent='';$('#lu').focus()});
   (()=>{const r=lsGet('ft_login_role');const b=r&&$('#login [data-lrole="'+r+'"]');if(b)b.click()})();
   $('#lgRemember').checked=lsGet('ft_remember')!=='0';
   $('#aiFab').onclick=()=>aiToggle();$('#aiClose').onclick=()=>aiToggle(false);$('#aiForm').onsubmit=e=>{e.preventDefault();const v=$('#aiIn').value;$('#aiIn').value='';aiAsk(v)};
   $('#mClose').onclick=closeModal;$('#modalBg').onclick=e=>{if(e.target.id==='modalBg')closeModal()};
-  let sid=null;try{sid=localStorage.getItem(SESSION_KEY)||sessionStorage.getItem(SESSION_KEY)}catch(e){}const u=sid&&DB.users.find(x=>x.id===sid&&x.active!==false&&!NO_LOGIN.includes(x.role));
+  let sid=null;try{sid=localStorage.getItem(sessKey())||sessionStorage.getItem(sessKey())}catch(e){}const u=sid&&DB.users.find(x=>x.id===sid&&x.active!==false&&!NO_LOGIN.includes(x.role));
   BOOTED=true;
   if(u){ME=u;startApp()}else $('#lu').focus();
   /* App se pehli-dafa setup: start link ke #setup=<base64 {c:config,p:data-name}> se
      cloud config khud save ho jati hai — nayi device par haath se setup nahi karna padta.
      Hash foran saaf kar dete hain taake link kahin reh na jaye. */
-  try{const hm=location.hash.match(/#setup=([A-Za-z0-9+/=_-]+)/);if(hm){const sd=JSON.parse(decodeURIComponent(escape(atob(hm[1].replace(/-/g,'+').replace(/_/g,'/')))));if(sd&&sd.c){const fb=S().firebase;if(!fb.enabled||fb.config!==sd.c){Object.assign(fb,{enabled:true,config:sd.c,path:sd.p||fb.path||''});save(true)}}history.replaceState(null,'',location.pathname+location.search)}}catch(e){console.error(e)}
+  try{const hm=location.hash.match(/#setup=([A-Za-z0-9+/=_-]+)/);if(hm){const sd=JSON.parse(decodeURIComponent(escape(atob(hm[1].replace(/-/g,'+').replace(/_/g,'/')))));const sdOwner=COMPANIES.find(c=>c.cloud===(sd.p||'hussain-traders'));if(sd&&sd.c&&(!sdOwner||sdOwner.id===curCompany().id)){const fb=S().firebase; /* doosri company ka setup link is company ka config nahi badlega */if(!fb.enabled||fb.config!==sd.c){Object.assign(fb,{enabled:true,config:sd.c,path:sd.p||fb.path||''});save(true)}}history.replaceState(null,'',location.pathname+location.search)}}catch(e){console.error(e)}
   Cloud.init();
-  if(BC)BC.onmessage=async e=>{if(!e.data||N(e.data.updated)<=N(DB.meta.updated))return;const raw=await IDB.get(LS_KEY)||localStorage.getItem(LS_KEY);if(!raw)return;DB=normalize(JSON.parse(raw));clearCache();if(ME){ME=DB.users.find(x=>x.id===ME.id)||ME;applyBranding();render()}};
+  if(BC)BC.onmessage=async e=>{if(!e.data||(e.data.company&&e.data.company!==curCompany().id)||N(e.data.updated)<=N(DB.meta.updated))return;const raw=await IDB.get(curCompany().key)||localStorage.getItem(curCompany().key);if(!raw)return;DB=normalize(JSON.parse(raw));clearCache();if(ME){ME=DB.users.find(x=>x.id===ME.id)||ME;applyBranding();render()}};
   tickClock();setInterval(tickClock,1000);setInterval(liveRefresh,30000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)liveRefresh()});
 })();
