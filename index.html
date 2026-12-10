@@ -3213,10 +3213,23 @@ VIEWS.salary=el=>{
 /* =====================================================================
    REPORTS
    ===================================================================== */
+/* Net investment (ROI wala hisaab) kisi date tak: godown stock (cost par) + market credit
+   + cash/bank − supplier payable. ROI report aur Daily summary dono yahi aik formula
+   use karte hain, taake dono jagah ki rakam hamesha aik jaisi rahe. */
+function netInvest(to){
+  const upto=d=>!to||String(d||'')<=to;
+  const st={};const add=(id,v)=>{st[id]=(st[id]||0)+N(v)};
+  DB.products.forEach(x=>add(x.id,x.openingPcs));DB.purchases.filter(x=>upto(x.date)).forEach(x=>x.items.forEach(it=>add(it.productId,it.pcs)));activeInv().filter(x=>upto(x.date)).forEach(x=>x.items.forEach(it=>add(it.productId,-soldQty(it))));DB.returns.filter(x=>x.toStock&&upto(x.date)).forEach(x=>add(x.productId,x.pcs));DB.claims.filter(x=>x.deductStock&&upto(x.date)).forEach(x=>add(x.productId,-N(x.pcs)));DB.stockAdj.filter(x=>upto(x.date)).forEach(x=>add(x.productId,N(x.diff)));
+  const stockVal=sum(DB.products,x=>Math.max(0,st[x.id]||0)*costPerPc(x.id));
+  const credit=sum(DB.shops,sh=>{const L=shopLedger(sh.id,to);return Math.max(0,L.length?L[L.length-1].bal:0)});
+  const cashBank=sum(DB.accounts,a=>accountBalance(a.id,to));
+  const payable=sum(supplierList(),sn=>Math.max(0,sum(DB.purchases.filter(x=>x.supplier===sn&&upto(x.date)),x=>N(x.total)-N(x.paidNow))-sum(DB.supplierPayments.filter(x=>x.supplier===sn&&upto(x.date)),x=>x.amount)));
+  return{stockVal,credit,cashBank,payable,invest:r2(stockVal+credit+cashBank-payable)};
+}
 const REPORTS={
   daily:{t:'Daily summary',f:()=>F('Date',inp('rD',today(),'date')),type:'dailySummary',b:()=>{const d=V('rD');const p=pnl(d,d);const rec=sum(approvedRec().filter(r=>(r.approvedDate||r.date)===d),r=>r.amount);const col=sum(DB.collections.filter(c=>c.date===d),c=>c.amount);
-    const cashIn=sum(accountMoves().filter(m=>m.date===d),m=>m.in),cashOut=sum(accountMoves().filter(m=>m.date===d),m=>m.out);
-    const cards=[['Invoices',p.count],['Gross sales',money(p.gross)],['Discount',money(p.disc)],['Net sales',money(p.sales)],['Cash sales',money(sum(activeInv().filter(i=>i.date===d),invCash))],['Credit given',money(sum(activeInv().filter(i=>i.date===d),invDue))],['Supply man collection',money(col)],['Market recovery',money(rec)],['Returns',money(p.retVal)],['Expenses',money(p.exp)],['Gross profit',money(p.gp)],['Total cash in',money(cashIn)],['Total cash out',money(cashOut)],['Cash + bank balance',money(sum(DB.accounts,a=>accountBalance(a.id,d)))],['Market credit (total)',money(sum(DB.shops,s=>Math.max(0,shopDue(s.id))))]];
+    const cashOut=sum(accountMoves().filter(m=>m.date===d),m=>m.out);
+    const cards=[['Invoices',p.count],['Gross sales',money(p.gross)],['Discount',money(p.disc)],['Net sales',money(p.sales)],['Cash sales',money(sum(activeInv().filter(i=>i.date===d),invCash))],['Credit given',money(sum(activeInv().filter(i=>i.date===d),invDue))],['Supply man collection',money(col)],['Market recovery',money(rec)],['Returns',money(p.retVal)],['Expenses',money(p.exp)],['Gross profit',money(p.gp)],['Net investment (ROI)',money(netInvest(d).invest)],['Total cash out',money(cashOut)],['Cash + bank balance',money(sum(DB.accounts,a=>accountBalance(a.id,d)))],['Market credit (total)',money(sum(DB.shops,s=>Math.max(0,shopDue(s.id))))]];
     const bk=usersByRole('booker').map(b=>{const iv=activeInv().filter(i=>i.bookerId===b.id&&i.date===d);return[b.name||b.username,iv.length,sum(iv,i=>i.net),sum(iv,invDue),sum(approvedRec().filter(r=>r.collectorId===b.id&&(r.approvedDate||r.date)===d),r=>r.amount)]});
     return{cards,cols:[{t:'Booker'},{t:'Invoices',n:1},{t:'Sales',n:1},{t:'Credit',n:1},{t:'Recovery',n:1}],rows:bk,foot:['Total (bookers)',sum(bk,r=>r[1]),r2(sum(bk,r=>r[2])),r2(sum(bk,r=>r[3])),r2(sum(bk,r=>r[4]))],sub:fmtDate(d)}}},
   position:{t:'Business position & statement',f:()=>dateRange('r'),type:'report',b:()=>{
@@ -3307,18 +3320,13 @@ const REPORTS={
     const names=Object.keys(acc).sort();const td=sum(names,n=>acc[n].dr),tc=sum(names,n=>acc[n].cr);
     return{cards:[['Accounts',names.length],['Total debit',money(td)],['Total credit',money(tc)],['Difference',money(r2(td-tc))]],
      cols:[{t:'Account'},{t:'Debit',n:1},{t:'Credit',n:1},{t:'Balance',n:1}],rows:names.map(n=>[n,r2(acc[n].dr),r2(acc[n].cr),r2(Math.abs(acc[n].dr-acc[n].cr))+(acc[n].dr>=acc[n].cr?' Dr':' Cr')]),foot:['Total',r2(td),r2(tc),''],sub:'Auto vouchers se bana hua trial balance — debit aur credit barabar hone chahiyein'}}},
-  roi:{t:'Return on investment (ROI)',b:(from,to)=>{const p=pnl(from,to);const upto=d=>!to||String(d||'')<=to;
-    const st={};const add=(id,v)=>{st[id]=(st[id]||0)+N(v)};DB.products.forEach(x=>add(x.id,x.openingPcs));DB.purchases.filter(x=>upto(x.date)).forEach(x=>x.items.forEach(it=>add(it.productId,it.pcs)));activeInv().filter(x=>upto(x.date)).forEach(x=>x.items.forEach(it=>add(it.productId,-soldQty(it))));DB.returns.filter(x=>x.toStock&&upto(x.date)).forEach(x=>add(x.productId,x.pcs));DB.claims.filter(x=>x.deductStock&&upto(x.date)).forEach(x=>add(x.productId,-N(x.pcs)));DB.stockAdj.filter(x=>upto(x.date)).forEach(x=>add(x.productId,N(x.diff)));
-    const stockVal=sum(DB.products,x=>Math.max(0,st[x.id]||0)*costPerPc(x.id));
-    const credit=sum(DB.shops,sh=>{const L=shopLedger(sh.id,to);return Math.max(0,L.length?L[L.length-1].bal:0)});
-    const cashBank=sum(DB.accounts,a=>accountBalance(a.id,to));
-    const payable=sum(supplierList(),sn=>Math.max(0,sum(DB.purchases.filter(x=>x.supplier===sn&&upto(x.date)),x=>N(x.total)-N(x.paidNow))-sum(DB.supplierPayments.filter(x=>x.supplier===sn&&upto(x.date)),x=>x.amount)));
-    const invest=r2(stockVal+credit+cashBank-payable);
+  roi:{t:'Return on investment (ROI)',b:(from,to)=>{const p=pnl(from,to);
+    const inv=netInvest(to);const invest=inv.invest;
     const days=from&&to?Math.max(1,Math.round((new Date(to+'T00:00:00')-new Date(from+'T00:00:00'))/86400000)+1):30;
     const roiPct=invest>0?r2(p.net/invest*100):0;const monthly=r2(roiPct*30/days);const annual=r2(monthly*12);
     return{cards:[['Net investment',money(invest)],['Net profit (period)',money(p.net)],['ROI (period)',roiPct+'%'],['ROI (monthly avg)',monthly+'%'],['ROI (annualized)',annual+'%']],
      cols:[{t:'Item'},{t:'Amount',n:1},{t:'How it is worked out'}],
-     rows:[['Closing stock (at cost)',r2(stockVal),'Godown stock as on '+fmtDate(to)],['Market credit',r2(credit),'Shops ka total due'],['Cash + bank',r2(cashBank),'Saare accounts ka balance'],['Less: supplier payable',r2(-payable),'Company ko dena hai'],['Net investment',invest,'Stock + credit + cash − payable'],['Net profit (period)',p.net,'P&L report se — period ka'],['Expenses (period)',p.exp,'P&L report se'],['Salaries (period)',p.sal,'P&L report se']],
+     rows:[['Closing stock (at cost)',r2(inv.stockVal),'Godown stock as on '+fmtDate(to)],['Market credit',r2(inv.credit),'Shops ka total due'],['Cash + bank',r2(inv.cashBank),'Saare accounts ka balance'],['Less: supplier payable',r2(-inv.payable),'Company ko dena hai'],['Net investment',invest,'Stock + credit + cash − payable'],['Net profit (period)',p.net,'P&L report se — period ka'],['Expenses (period)',p.exp,'P&L report se'],['Salaries (period)',p.sal,'P&L report se']],
      sub:'ROI = Net profit ÷ Net investment × 100 • S&D style distributor ROI • Period: '+(from?fmtDate(from):'Start')+' to '+fmtDate(to)}}},
   targets:{t:'Target vs achievement',f:()=>F('Month',inp('rMo',thisMonth(),'month')),b:()=>{const mo=V('rMo')||thisMonth();const rows=[];
     usersByRole('booker').forEach(u=>{const tg=N(u.targetMonthly),ac=bookerMonthSales(u.id,mo);if(tg>0||ac>0)rows.push([u.name||u.username,'Booker',tg,r2(ac),tg>0?Math.round(ac/tg*100):0,r2(Math.max(0,tg-ac))])});
