@@ -1214,14 +1214,17 @@ function dtColApply(w){
    visible hon to purana behavior bilkul waisa hi rehta hai. */
 const dtHidN=w=>w.__hid?w.__hid.size:0;
 function dtTitle(w){const card=w.closest('.card');const h=card&&card.querySelector('h3');const t=h?h.textContent.replace(/\s+/g,' ').trim():'';return t||'Report'}
-function dtData(w){
+function dtData(w,opt){
   const hid=w.__hid||new Set();const ths=[...w.querySelectorAll('thead th')];
   const skip=i=>hid.has(i)||!/[\w]/.test(ths[i].textContent)||/actions/i.test(ths[i].textContent);
   const cols=ths.map((th,i)=>({t:th.textContent.trim(),n:th.classList.contains('n')})).filter((c,i)=>!skip(i));
   const q=((w.querySelector('[data-dt=q]')||{}).value||'').toLowerCase();
-  const rows=[...w.querySelectorAll('tbody tr')].filter(r=>!q||r.textContent.toLowerCase().includes(q)).map(tr=>[...tr.cells].filter((td,i)=>!skip(i)).map(td=>td.textContent.trim()));
+  let rowsF=[...w.querySelectorAll('tbody tr')].filter(r=>!q||r.textContent.toLowerCase().includes(q)).map(tr=>[...tr.cells].map(td=>td.textContent.trim()));
+  if(opt&&opt.dropTest)rowsF=rowsF.filter(r=>!opt.dropTest(r)); /* masalan zero-stock wali rows print se bahar — column filter se pehle, taake index na badle */
+  const rows=rowsF.map(r=>r.filter((td,i)=>!skip(i)));
   const tf=w.querySelector('tfoot tr');
-  const foot=tf?[...tf.cells].filter((td,i)=>!skip(i)).map(td=>td.textContent.trim()):null;
+  const footSrc=(opt&&opt.footFull)?opt.footFull:(tf?[...tf.cells].map(td=>td.textContent.trim()):null);
+  const foot=footSrc?footSrc.filter((v,i)=>!skip(i)):null;
   return{cols,rows,foot};
 }
 function dtCSV(w){
@@ -1244,8 +1247,8 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
   else if(act==='colbtn'){const p=w.querySelector('.dtcols');dtColsBuild(w);if(p)p.hidden=!p.hidden}
   else if(act==='csv'){if(w.__dt&&w.__dt.csv)w.__dt.csv();else dtCSV(w)}
   else if(act==='xls'){if(w.__dt&&w.__dt.xls&&!dtHidN(w))w.__dt.xls();else{const d=dtData(w);exportExcel(dtTitle(w),d.cols,d.rows,d.foot)}}
-  else if(act==='pdf'){if(w.__dt&&w.__dt.pdf&&!dtHidN(w))w.__dt.pdf();else{const d=dtData(w);const m=w.__rmeta?w.__rmeta():null;exportPDF(m?m.title:dtTitle(w),d.cols,d.rows,d.foot,m?m.sub:'',m?m.orient:'')}}
-  else if(act==='print'){if(w.__dt&&w.__dt.print&&!dtHidN(w))w.__dt.print();else{const d=dtData(w);const m=w.__rmeta?w.__rmeta():null;const body=(m&&m.cards?`<table class="kv">${m.cards.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td></tr>`).join('')}</table>`:'')+tableHTMLPrint(d.cols,d.rows,d.foot);printDoc(m?m.printType:'report',body,{title:m?(m.printType!=='report'?undefined:m.title):dtTitle(w),sub:m?m.sub:undefined,orientation:m?m.orient:''})}}});
+  else if(act==='pdf'){if(w.__dt&&w.__dt.pdf&&!dtHidN(w))w.__dt.pdf();else{const m=w.__rmeta?w.__rmeta():null;const d=dtData(w,(m&&m.nz)?{dropTest:m.nz.dropTest,footFull:m.nz.footFull}:null);exportPDF(m?m.title:dtTitle(w),d.cols,d.rows,d.foot,m?m.sub:'',m?m.orient:'')}}
+  else if(act==='print'){if(w.__dt&&w.__dt.print&&!dtHidN(w))w.__dt.print();else{const m=w.__rmeta?w.__rmeta():null;const d=dtData(w,(m&&m.nz)?{dropTest:m.nz.dropTest,footFull:m.nz.footFull}:null);const body=(m&&m.cards?`<table class="kv">${m.cards.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td></tr>`).join('')}</table>`:'')+tableHTMLPrint(d.cols,d.rows,d.foot);printDoc(m?m.printType:'report',body,{title:m?(m.printType!=='report'?undefined:m.title):dtTitle(w),sub:m?m.sub:undefined,orientation:m?m.orient:''})}}});
 /* baqi tamam bari list tables ko bhi khud toolbar de do — siwaye dashboard, modal, selection (✓) aur entry wali (input) tables ke */
 function dtUpgrade(){
   document.querySelectorAll('.tbl:not(.dtup):not(.dtskip)').forEach(t=>{
@@ -1713,7 +1716,7 @@ function printDoc(type,body,o){
   .doc .cn{font-size:${fs+(dual?6:8)}px;font-weight:700}.doc .cd{font-size:${fs-2}px;color:#333;margin-top:2px}
   .doc .pt{text-align:center;font-weight:700;font-size:${fs+3}px;margin:6px 0 4px;letter-spacing:.5px;clear:both}.doc .ps{text-align:center;font-size:${fs-1}px;color:#333;margin-bottom:6px}
   .doc table{width:100%;border-collapse:collapse;margin-top:6px}.doc th,.doc td{border:1px solid #777;padding:3px 5px;font-size:${fs-1}px;vertical-align:top}.doc th{background:#eee}.doc td.n,.doc th.n{text-align:right;white-space:nowrap}
-  .doc thead{display:table-header-group}.doc tr{break-inside:avoid;page-break-inside:avoid}
+  .doc thead{display:table-header-group}.doc tfoot{display:table-row-group}.doc tr{break-inside:avoid;page-break-inside:avoid}
   .doc .meta{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;font-size:${fs-1}px;margin-top:6px}
   .doc .tot{margin-left:auto;width:60%;margin-top:6px}.doc .tot td{border:0;border-bottom:1px solid #ccc}.doc .tot tr:last-child td{font-weight:700;font-size:${fs+1}px;border-bottom:2px solid #222}
   .doc .sig{display:flex;gap:18px;justify-content:space-between;margin-top:${dual?22:34}px;font-size:${fs-1}px;break-inside:avoid}.doc .sig div{flex:1;text-align:center}.doc .sig span{display:block;border-top:1px solid #222;margin-bottom:3px}
@@ -2162,25 +2165,26 @@ document.addEventListener('click',e=>{
 function reportBlock(el,def){
   // def:{title, printType, filters:html, build:()=>({cols,rows,foot,sub,cards,printBody})}
   el.innerHTML=`<div class="card"><h3>${esc(def.title)}<span class="sp"></span><button class="btn sm" data-r="print">🖨️ Print</button><button class="btn sm" data-r="xls">📊 Excel</button><button class="btn sm" data-r="pdf">📄 PDF</button></h3>
-   <div class="row" style="margin-top:10px"><span class="sp"></span><label class="small muted">Print page</label><select data-r="orient" style="width:auto;min-width:150px"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></div>
+   <div class="row" style="margin-top:10px"><span class="sp"></span>${def.noZero?'<label class="small" style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" data-r="nozero" style="width:16px;height:16px;min-height:0;accent-color:var(--accent)"> Zero stock wale products print mein na ayen</label>':''}<label class="small muted">Print page</label><select data-r="orient" style="width:auto;min-width:150px"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></div>
    ${def.filters?`<div class="grid">${def.filters}</div><div class="row mt"><button class="btn pri" data-r="run">Generate report</button></div>`:''}
    <div data-r="out" class="mt"></div></div>`;
   const orientSel=el.querySelector('[data-r=orient]');const orientVal=()=>orientSel?orientSel.value:'';
   if(orientSel)orientSel.value=(S().print[def.printType||'report']||{}).orientation||'portrait';
+  const nzChk=el.querySelector('[data-r=nozero]');const nzOn=()=>!!(nzChk&&nzChk.checked&&def.noZeroBuild);
   let R=null;const out=el.querySelector('[data-r=out]');
   const run=()=>{R=def.build();out.innerHTML=(R.cards?`<div class="kpis">${R.cards.map(c=>`<div class="kpi"><small>${esc(c[0])}</small><b>${c[1]}</b></div>`).join('')}</div>`:'')+(R.html||'')+(R.cols?table(R.cols,R.rows.map(r=>r.map(v=>typeof v==='number'?fmt(v):esc(v))),R.foot&&R.foot.map(v=>typeof v==='number'?fmt(v):esc(v)),{dt:1}):'');def.after&&def.after(out,R);
     /* table toolbar wali report par header ke purane Print/Excel/PDF button chhupa do — wahi kaam ab toolbar se hoga */
     const dw=out.querySelector('.dtwrap');const hbs=el.querySelectorAll('[data-r=print],[data-r=xls],[data-r=pdf]');
     if(dw){hbs.forEach(b=>b.style.display='none');dw.__dt={print:()=>el.querySelector('[data-r=print]').click(),xls:()=>el.querySelector('[data-r=xls]').click(),pdf:()=>el.querySelector('[data-r=pdf]').click()};
-    dw.__rmeta=()=>({title:def.title,printType:def.printType||'report',sub:R?R.sub:'',cards:R?R.cards:null,orient:orientVal()})}
+    dw.__rmeta=()=>({title:def.title,printType:def.printType||'report',sub:R?R.sub:'',cards:R?R.cards:null,orient:orientVal(),nz:(nzChk&&nzChk.checked&&def.noZeroMeta)?def.noZeroMeta():null})}
     else hbs.forEach(b=>b.style.display='')};
   el.querySelector('[data-r=run]')&&(el.querySelector('[data-r=run]').onclick=run);
   /* filter badalte hi report khud dobara banti hai — Generate dabana nahi parta */
   const fg=el.querySelector('.grid');if(fg)fg.querySelectorAll('input,select,textarea').forEach(c=>c.addEventListener('change',()=>run()));
   const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
-  el.querySelector('[data-r=print]').onclick=()=>{if(!R)run();printDoc(def.printType||'report',R.printBody||((R.cards?`<table class="kv">${R.cards.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td></tr>`).join('')}</table>`:'')+(R.cols?tableHTMLPrint(R.cols,R.rows.map(fx),R.foot&&fx(R.foot)):'')),{title:(def.printType&&def.printType!=='report'?undefined:def.title),sub:R.sub,orientation:orientVal()})};
+  el.querySelector('[data-r=print]').onclick=()=>{if(!R)run();const useR=nzOn()?def.noZeroBuild():R;printDoc(def.printType||'report',useR.printBody||((useR.cards?`<table class="kv">${useR.cards.map(c=>`<tr><td>${esc(c[0])}</td><td>${c[1]}</td></tr>`).join('')}</table>`:'')+(useR.cols?tableHTMLPrint(useR.cols,useR.rows.map(fx),useR.foot&&fx(useR.foot)):'')),{title:(def.printType&&def.printType!=='report'?undefined:def.title),sub:useR.sub,orientation:orientVal()})};
   el.querySelector('[data-r=xls]').onclick=()=>{if(!R)run();if(!R.cols)return toast('Excel is not available for this report.',true);exportExcel(def.title,R.cols,R.rows,R.foot)};
-  el.querySelector('[data-r=pdf]').onclick=()=>{if(!R)run();if(!R.cols)return toast('Use the Print button and choose Save as PDF.',true);exportPDF(def.title,R.cols,R.rows.map(fx),R.foot&&fx(R.foot),R.sub,orientVal())};
+  el.querySelector('[data-r=pdf]').onclick=()=>{if(!R)run();const useR=nzOn()?def.noZeroBuild():R;if(!useR.cols)return toast('Use the Print button and choose Save as PDF.',true);exportPDF(def.title,useR.cols,useR.rows.map(fx),useR.foot&&fx(useR.foot),useR.sub,orientVal())};
   run();return{run};
 }
 const dateRange=(p,from,to)=>F('From',inp(p+'From',from||thisMonth()+'-01','date'))+F('To',inp(p+'To',to||today(),'date'));
@@ -3274,13 +3278,14 @@ const REPORTS={
     if(pr==='today'){from=to=tdy}else if(pr==='yesterday'){from=to=addDays(tdy,-1)}else if(pr==='7d'){from=addDays(tdy,-6);to=tdy}else if(pr==='30d'){from=addDays(tdy,-29);to=tdy}else if(pr==='month'){from=thisMonth()+'-01';to=tdy}else if(pr==='lmonth'){const lm=addDays(thisMonth()+'-01',-1);from=lm.slice(0,7)+'-01';to=lm}else if(pr==='all'){from='0000-00-00';to=tdy}else{from=V('rFrom')||'0000-00-00';to=V('rTo')||tdy}
     const at=(pid,d)=>{const p=byId('products',pid);let x=N(p?p.openingPcs:0);DB.purchases.forEach(pu=>{if(pu.date<=d)pu.items.forEach(it=>{if(it.productId===pid)x+=N(it.pcs)})});activeInv().forEach(iv=>{if(iv.date<=d&&iv.picklist)iv.items.forEach(it=>{if(it.productId===pid)x-=soldQty(it)})});DB.returns.forEach(r=>{if(r.toStock&&r.date<=d&&r.productId===pid)x+=N(r.pcs)});DB.claims.forEach(c=>{if(c.deductStock&&c.date<=d&&c.productId===pid)x-=N(c.pcs)});DB.stockAdj.forEach(a=>{if(a.date<=d&&a.productId===pid)x+=N(a.diff)});return x};
     const inR=d=>d>=from&&d<=to;
-    const l=DB.products.filter(p=>!V('rBr')||p.brand===V('rBr')).map(p=>{const op=from==='0000-00-00'?N(p.openingPcs):at(p.id,addDays(from,-1));
+    let l=DB.products.filter(p=>!V('rBr')||p.brand===V('rBr')).map(p=>{const op=from==='0000-00-00'?N(p.openingPcs):at(p.id,addDays(from,-1));
       let pur=0,sold=0,booked=0,ret=0,clm=0,adj=0;DB.purchases.forEach(pu=>{if(inR(pu.date))pu.items.forEach(it=>{if(it.productId===p.id)pur+=N(it.pcs)})});activeInv().forEach(iv=>{if(inR(iv.date))iv.items.forEach(it=>{if(it.productId===p.id){if(iv.picklist)sold+=soldQty(it);else booked+=soldQty(it)}})});DB.returns.forEach(r=>{if(r.toStock&&inR(r.date)&&r.productId===p.id)ret+=N(r.pcs)});DB.claims.forEach(c=>{if(c.deductStock&&inR(c.date)&&c.productId===p.id)clm+=N(c.pcs)});DB.stockAdj.forEach(a=>{if(inR(a.date)&&a.productId===p.id)adj+=N(a.diff)});
       const cl=at(p.id,to),FF=fifoAt(p.id,to),c=cl>0&&FF.pcs>0?FF.val/cl:costPerPc(p.id);const bkTo=sum(activeInv().filter(iv=>iv.date<=to&&!iv.picklist),iv=>sum(iv.items.filter(it=>it.productId===p.id),it=>soldQty(it)));const av=cl-bkTo;return[p.name,p.brand||'',p.packing,op,pur,sold,booked,ret,clm,adj,cl,av,r2(c),r2(c*N(p.packing)),N(p.tradePc),r2(N(p.tradePc)*N(p.packing)),cl>0?r2(FF.val):0,r2(Math.max(0,cl)*N(p.tradePc)),r2(Math.max(0,cl)*(N(p.tradePc)-c))]});
+    if(window.__STNZ)l=l.filter(r=>r[10]!==0); /* print ke liye: jin ka Closing stock zero hai wo bahar (screen wali report par asar nahi) */
     /* Quantities carton + pieces mein dikhao (sirf pieces ka hisaab nahi) — Pack column packing batata hai.
        Asal numbers l mein rehte hain, footer totals aur cards unhi se bante hain. */
     const disp=l.map(r=>r.map((v,ix)=>ix>=3&&ix<=11?splitPcs({packing:r[2]},v):v));
-    return{cols:[{t:'Product'},{t:'Brand'},{t:'Packing size',n:1},{t:'Opening',n:1},{t:'Purchased',n:1},{t:'Sold (picked)',n:1},{t:'Booked',n:1},{t:'Returned',n:1},{t:'Claim ded.',n:1},{t:'Adj',n:1},{t:'Closing (godown)',n:1},{t:'Available',n:1},{t:'Cost/pc',n:1},{t:'Cost/ctn',n:1},{t:'Trade/pc',n:1},{t:'Trade/ctn',n:1},{t:'Closing value (cost)',n:1},{t:'Stock value (sale)',n:1},{t:'Potential profit',n:1}],rows:disp,foot:['Total','','',sum(l,r=>r[3]),sum(l,r=>r[4]),sum(l,r=>r[5]),sum(l,r=>r[6]),sum(l,r=>r[7]),sum(l,r=>r[8]),sum(l,r=>r[9]),sum(l,r=>r[10]),sum(l,r=>r[11]),'','','','',sum(l,r=>r[16]),sum(l,r=>r[17]),sum(l,r=>r[18])],cards:[['Total stock value (purchase)',money(sum(l,r=>r[16]))],['Total stock value (sale)',money(sum(l,r=>r[17]))],['Total potential profit',money(sum(l,r=>r[18]))]],sub:'Quantities carton + pieces mein hain — Pack = aik carton mein kitne pieces; footer ke totals pieces mein hain (mukhtalif packings ki wajah se). Godown model: stock sirf picklist banne par minus hota hai. Sold (picked) = picklist wali sale, Booked = abhi picklist ki muntazir booking, Adj = stock taking / adjustment se farq, Closing = godown mein asal stock, Available = Closing − Booked (nayi booking ke liye). Free pieces bhi shamil hain.'}},a:(out,R)=>{$$('.rCus').forEach(e=>e.style.display=V('rPreset')==='custom'?'':'none')}},
+    return{cols:[{t:'Product'},{t:'Brand'},{t:'Packing size',n:1},{t:'Opening',n:1},{t:'Purchased',n:1},{t:'Sold (picked)',n:1},{t:'Booked',n:1},{t:'Returned',n:1},{t:'Claim ded.',n:1},{t:'Adj',n:1},{t:'Closing (godown)',n:1},{t:'Available',n:1},{t:'Cost/pc',n:1},{t:'Cost/ctn',n:1},{t:'Trade/pc',n:1},{t:'Trade/ctn',n:1},{t:'Closing value (cost)',n:1},{t:'Stock value (sale)',n:1},{t:'Potential profit',n:1}],rows:disp,foot:['Total','','',sum(l,r=>r[3]),sum(l,r=>r[4]),sum(l,r=>r[5]),sum(l,r=>r[6]),sum(l,r=>r[7]),sum(l,r=>r[8]),sum(l,r=>r[9]),sum(l,r=>r[10]),sum(l,r=>r[11]),'','','','',sum(l,r=>r[16]),sum(l,r=>r[17]),sum(l,r=>r[18])],cards:[['Total stock value (purchase)',money(sum(l,r=>r[16]))],['Total stock value (sale)',money(sum(l,r=>r[17]))],['Total potential profit',money(sum(l,r=>r[18]))]],sub:'Quantities carton + pieces mein hain — Pack = aik carton mein kitne pieces; footer ke totals pieces mein hain (mukhtalif packings ki wajah se). Godown model: stock sirf picklist banne par minus hota hai. Sold (picked) = picklist wali sale, Booked = abhi picklist ki muntazir booking, Adj = stock taking / adjustment se farq, Closing = godown mein asal stock, Available = Closing − Booked (nayi booking ke liye). Free pieces bhi shamil hain.'}},nz:1,nzb:()=>{window.__STNZ=1;try{return REPORTS.stock.b()}finally{window.__STNZ=0}},nzm:()=>{const FR=REPORTS.stock.nzb();return{dropTest:row=>{const t=String(row&&row[10]||'').trim();return t==='0 ctn'||t==='0 pcs'},footFull:FR.foot.map(v=>typeof v==='number'?fmt(v):String(v??''))}},a:(out,R)=>{$$('.rCus').forEach(e=>e.style.display=V('rPreset')==='custom'?'':'none')}},
   discount:{t:'Discount report',f:()=>dateRange('r'),b:()=>{const l=activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))&&N(i.discount)>0);return{cols:[{t:'Inv #'},{t:'Date'},{t:'Shop'},{t:'Booker'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Net',n:1}],rows:l.map(i=>[i.no,fmtDate(i.date),i.shopName,i.bookerName,i.gross,i.discount,i.net]),foot:['Total','','','',sum(l,i=>i.gross),sum(l,i=>i.discount),sum(l,i=>i.net)],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Sirf wo invoices jin par discount diya gaya.',ids:l.map(i=>i.id),html:'<p class="small muted">Kisi bhi row par click karein — invoice screen par khul jayegi (View), wahi se print bhi ho jayegi.</p>',a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids||!R.ids[i])return;tr.classList.add('clk');tr.title='View invoice';tr.onclick=()=>{const iv=byId('invoices',R.ids[i]);if(iv)printDoc('invoice',invoiceBody(iv),{view:true})}})}}},
   tax:{t:'Shop wise tax',f:()=>dateRange('r'),b:()=>{const a={};activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))).forEach(i=>{const x=a[i.shopId]=a[i.shopId]||{n:i.shopName,c:0,s:0,t:0,id:i.shopId};x.c++;x.s+=N(i.net);x.t+=N(i.tax)});const l=Object.values(a);return{cols:[{t:'Shop'},{t:'Invoices',n:1},{t:'Sales',n:1},{t:'Tax',n:1}],rows:l.map(x=>[x.n,x.c,x.s,x.t]),foot:['Total',sum(l,x=>x.c),sum(l,x=>x.s),sum(l,x=>x.t)],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Tax wohi hai jo invoices par lagaya gaya tha.',ids:l.map(x=>x.id),html:'<p class="small muted">Kisi bhi row par click karein — dukaan ka ledger khul jayega.</p>',a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids||!R.ids[i])return;tr.classList.add('clk');tr.title='Open ledger';tr.onclick=()=>showLedger(R.ids[i])})}}},
   expenses:{t:'Expense report',f:()=>dateRange('r')+F('Head',sel('rH',[...new Set(DB.expenses.map(e=>e.head))],'','All')),b:()=>{const l=DB.expenses.filter(e=>inRange(e.date,V('rFrom'),V('rTo'))&&(!V('rH')||e.head===V('rH')));const h={};l.forEach(e=>h[e.head]=(h[e.head]||0)+N(e.amount));
@@ -3331,7 +3336,7 @@ VIEWS.reports=el=>{
   const okR=allowedReports();if(!okR.length){el.innerHTML='<div class="card"><div class="empty">No reports are allowed for your user. Ask the admin.</div></div>';return}
   if(!REPORTS[REP_CUR]||!okR.includes(REP_CUR))REP_CUR=okR[0];
   el.innerHTML=`<div class="rp-pick f">${F('Report',`<select id="rpPick">${REPORT_GROUP_ORDER.map(g=>{const gi=Object.entries(REPORTS).filter(([k])=>okR.includes(k)&&(REPORT_GROUPS[k]||'System')===g);return gi.length?`<optgroup label="${esc(g)}">${gi.map(([k,r])=>`<option value="${k}"${k===REP_CUR?' selected':''}>${esc(r.t)}</option>`).join('')}</optgroup>`:''}).join('')}</select>`)}</div><div id="rpO"></div>`;
-  const show=k=>{REP_CUR=k;const r=REPORTS[k];$('#pageTitle').textContent='Reports — '+r.t;$$('#nav [data-rp]').forEach(b=>b.classList.toggle('on',b.dataset.rp===k));reportBlock($('#rpO'),{title:r.t,printType:r.type,filters:r.f?r.f():'',build:r.b,after:(out,R)=>{const fn=r.a||R.a;if(fn)fn(out,R)}})};
+  const show=k=>{REP_CUR=k;const r=REPORTS[k];$('#pageTitle').textContent='Reports — '+r.t;$$('#nav [data-rp]').forEach(b=>b.classList.toggle('on',b.dataset.rp===k));reportBlock($('#rpO'),{title:r.t,printType:r.type,filters:r.f?r.f():'',build:r.b,noZero:r.nz,noZeroBuild:r.nzb,noZeroMeta:r.nzm,after:(out,R)=>{const fn=r.a||R.a;if(fn)fn(out,R)}})};
   $('#rpPick').onchange=()=>show(V('rpPick'));show(REP_CUR);
 };
 /* =====================================================================
