@@ -566,8 +566,8 @@ body.s-neon .theme-card,body.s-corp .theme-card{clip-path:none;border-radius:6px
 @media (max-width:900px){.top .mode-btn{background:color-mix(in srgb,var(--side-head) 10%,transparent);border-color:transparent;width:36px;height:36px}body.s-corp .top .mode-btn{background:var(--soft)}}
 
 /* buttons hidden for users without the print / download right */
-body.no-print :is([data-pr],[data-pp],[data-ppl],[data-prt],[data-pc],[data-rpr],[data-ist],#ivPrintSel,#pSavePrint,[data-r=print],#lgPr,#prPrint,#mnPr,#sgPr){display:none!important}
-body.no-export :is(#ivXls,#prXls,[data-r=xls],[data-r=pdf],#lgX,#lgPdf){display:none!important}
+body.no-print :is([data-pr],[data-pp],[data-ppl],[data-prt],[data-pc],[data-rpr],[data-ist],#ivPrintSel,#pSavePrint,[data-r=print],#lgPr,#prPrint,#mnPr,#sgPr,#phPr){display:none!important}
+body.no-export :is(#ivXls,#prXls,[data-r=xls],[data-r=pdf],#lgX,#lgPdf,#phX,#phPdf){display:none!important}
 
 /* ---------- HELP ASSISTANT ---------- */
 #aiFab{position:fixed;right:20px;bottom:20px;z-index:45;width:56px;height:56px;border-radius:50%;border:0;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--hot));color:#fff;box-shadow:0 10px 28px color-mix(in srgb,var(--accent) 45%,transparent);display:none;place-items:center;transition:transform .2s}
@@ -928,7 +928,7 @@ const PRINT_TYPES={
   dailySummary:{label:'Daily summary',title:'DAILY BUSINESS SUMMARY',paper:'A4'},
   investor:{label:'Investor statement',title:'INVESTOR STATEMENT',paper:'A4'}
 };
-function defaultPrint(){const o={};for(const k in PRINT_TYPES){o[k]={title:PRINT_TYPES[k].title,paper:PRINT_TYPES[k].paper,orientation:'portrait',showLogo:true,showPrincipal:true,letterhead:'none',showCompany:true,fontSize:k==='invoice'?11:12,mTop:10,mRight:10,mBottom:10,mLeft:10,lhTop:38,lhBottom:22,copyLabels:k==='invoice'?'Customer copy, Office copy':'',footer:'',signatures:k==='invoice'?'Booker, Supply Man, Customer':k==='salary'?'Accountant, Employee':'Prepared by, Approved by',copies:1,logoFree:0,lgD:'',lgP:''}}return o}
+function defaultPrint(){const o={};for(const k in PRINT_TYPES){o[k]={title:PRINT_TYPES[k].title,paper:PRINT_TYPES[k].paper,orientation:'portrait',showLogo:true,showPrincipal:true,letterhead:'none',showCompany:true,fontSize:k==='invoice'?11:k==='picklist'?14:12,mTop:10,mRight:10,mBottom:10,mLeft:10,lhTop:38,lhBottom:22,copyLabels:k==='invoice'?'Customer copy, Office copy':'',footer:'',signatures:k==='invoice'?'Booker, Supply Man, Customer':k==='salary'?'Accountant, Employee':'Prepared by, Approved by',copies:1,logoFree:0,lgD:'',lgP:''}}return o}
 const MODULES=[
   {id:'dashboard',label:'Dashboard',icon:'📊',group:'Main'},
   {id:'pos',label:'Order booking / POS',icon:'🛒',group:'Sales'},
@@ -1028,6 +1028,8 @@ function normalize(d){
      warna system lock aur sirf developer kholta hai. Rule 2026-12-10 ke business din se shuru;
      fresh/demo database par nahi lagta, sirf pehle se chale hue asal data par. */
   if(wasLiveDb&&!out.meta.dayLockFrom)out.meta.dayLockFrom='2026-12-10';
+  /* picklist print font 2 number bara (Khan 2026-12-11) — aik dafa, developer print settings se badla ja sakta hai */
+  if(out.meta.plFontFix!==1){if(out.settings.print&&out.settings.print.picklist&&N(out.settings.print.picklist.fontSize)===12)out.settings.print.picklist.fontSize=14;out.meta.plFontFix=1}
   /* premium redesign: existing browsers get the Royal theme once (user can switch back in the theme picker) */
   if(out.meta.premiumV!==1){out.settings.theme='royal';out.meta.premiumV=1}
   /* aurora redesign: existing browsers get the new Aurora Emerald look once (user can switch back in the theme picker) */
@@ -2423,7 +2425,7 @@ VIEWS._dash=el=>{
       <div class="kpi"><small>Purchases received today</small><b>${purT.length}</b></div>
       <div class="kpi"><small>Pending company claims</small><b>${pendC.length}</b></div></div>
      <div class="grid g2">
-      <div class="card"><h3>Today's vehicle load<span class="sp"></span>${canSee('picklist')?'<button class="btn sm" data-go="picklist">Open picklist</button>':''}</h3>${table(PL_COLS.slice(0,6),load.rows.map(r=>plRow(r).slice(0,6).map(v=>typeof v==='number'?fmt(v):esc(v))))}</div>
+      <div class="card"><h3>Today's vehicle load<span class="sp"></span>${canSee('picklist')?'<button class="btn sm" data-go="picklist">Open picklist</button>':''}</h3>${table([0,1,2,5,6,7].map(i=>PL_COLS[i]),load.rows.map((r,ix)=>[0,1,2,5,6,7].map(i=>plRow(r,ix)[i]).map(v=>typeof v==='number'?fmt(v):esc(v))))}</div>
       <div class="card"><h3>Out of stock / low stock${canSee('products')?'<span class="sp"></span><button class="btn sm" data-go="products">View all</button>':''}</h3>${table([{t:'Product'},{t:'Stock'}],[...out,...low].slice(0,15).map(([p,s])=>[esc(p.name),`<span class="badge ${s<=0?'bad':'warn'}">${splitPcs(p,s)}</span>`]))}</div>
      </div>
      <div class="card"><h3>Quick actions</h3><div class="row">${['purchase','picklist','products','returns','claims'].filter(canSee).map(id=>{const m=MODULES.find(x=>x.id===id);return`<button class="btn" data-go="${id}">${m.icon} ${esc(m.label)}</button>`}).join('')}</div></div>`;
@@ -2535,7 +2537,7 @@ VIEWS.pos=el=>{
   const draftStockHTML=()=>{const p=findP();if(!p)return '—';const inCart=sum(POS.items.filter(i=>i.productId===p.id),i=>soldQty(i));const before=whStockOf(p.id,V('pWH'),POS.editId)-inCart;const pcs=N(V('pCtn'))*N(p.packing)+N(V('pPcs'));const free=N(p.schemeBuy)>0?Math.floor(pcs/N(p.schemeBuy))*N(p.schemeFree):0;return stockHTML(p,before,before-(pcs+free))};
   const refreshStock=()=>{POS.items.forEach((it,ix)=>{const c=$(`#pGridBody [data-stock="${ix}"]`);if(c)c.innerHTML=rowStockHTML(it,ix)});const d=$('#pDraftStock');if(d)d.innerHTML=draftStockHTML()};
   const rowHTML=(it,ix)=>`<tr><td>${ix+1}</td>
-   <td class="g-prod"><input data-ix="${ix}" data-f="name" list="pProdList" value="${esc(it.name)}"></td>
+   <td class="g-prod"><input data-ix="${ix}" data-f="name" list="pProdList" value="${esc(it.name)}">${(byId('products',it.productId)||{}).sku?`<br><small class="muted">SKU: ${esc(byId('products',it.productId).sku)}</small>`:''}</td>
    <td class="g-pack">${it.packing}</td>
    <td class="g-stock" data-stock="${ix}"></td>
    <td><input data-ix="${ix}" data-f="ctn" type="number" min="0" value="${rowCtn(it)}"></td>
@@ -2647,8 +2649,8 @@ function invoiceBody(iv){
   if(DB.invoices.includes(iv)&&iv.shopId){const L=shopLedger(iv.shopId);const ix=L.findIndex(x=>x.type==='Sale invoice'&&x.ref===iv.no);prevDue=ix>=0?r2(L[ix].bal-N(L[ix].dr)):(shopDue(iv.shopId)-invDue(iv))}
   const payable=iv.payType==='credit'?r2(prevDue+N(iv.net)):iv.net;
   const showRetail=iv.items.some(it=>{const pr=byId('products',it.productId);return pr&&N(pr.retailPc)>0&&N(pr.retailPc)!==N(pr.tradePc)});
-  const invCols=[{t:'#'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1}];if(showRetail)invCols.push({t:'Retail',n:1});invCols.push({t:'Amount',n:1});
-  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,it.name,pk>1?pk+' pcs / ctn':pk,ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross-it.disc));return row});
+  const invCols=[{t:'#'},{t:'SKU'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1}];if(showRetail)invCols.push({t:'Retail',n:1});invCols.push({t:'Amount',n:1});
+  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,pk>1?pk+' pcs / ctn':pk,ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross-it.disc));return row});
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
@@ -2707,48 +2709,48 @@ function picklistData(dateType,date,bookerId,smId){
      invoice is list se hat jati hai; sirf picklist delete karne par wapas ati hai.
      Isi liye duplicate picklist banna mumkin nahi. */
   const inv=activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!bookerId||i.bookerId===bookerId)&&(!smId||i.supplymanId===smId));const agg={};
-  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:actPack(it),pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,sku:(byId('products',it.productId)||{}).sku||'',brand:it.brand,packing:actPack(it),pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
   return{inv,rows:Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name))};
 }
-const PL_COLS=[{t:'Product'},{t:'Brand'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Loose pcs',n:1},{t:'Total pcs',n:1},{t:'Amount',n:1}];
-const plRow=r=>[r.name,r.brand||'',r.packing,Math.floor(r.pcs/r.packing),r.pcs%r.packing,r.pcs,r.amount];
-const plFoot=rows=>['Total','','',sum(rows,r=>Math.floor(r.pcs/r.packing)),'',sum(rows,r=>r.pcs),sum(rows,r=>r.amount)];
+const PL_COLS=[{t:'S#',n:1},{t:'SKU'},{t:'Product'},{t:'Brand'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Loose pcs',n:1},{t:'Total pcs',n:1},{t:'Amount',n:1}];
+const plRow=(r,ix)=>[ix+1,r.sku||'',r.name,r.brand||'',r.packing,Math.floor(r.pcs/r.packing),r.pcs%r.packing,r.pcs,r.amount];
+const plFoot=rows=>['Total','','','','',sum(rows,r=>Math.floor(r.pcs/r.packing)),sum(rows,r=>r.pcs%r.packing),sum(rows,r=>r.pcs),sum(rows,r=>r.amount)];
 function plBookers(dateType,date,smId){const ids=[...new Set(activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!smId||i.supplymanId===smId)).map(i=>i.bookerId))];return ids.map(id=>({id,name:(byId('users',id)||{}).name||(activeInv().find(i=>i.bookerId===id)||{}).bookerName||'Booker'})).sort((a,b)=>a.name.localeCompare(b.name))}
 function ginBody(p){
   const inv=DB.invoices.filter(i=>p.invoices.includes(i.no));const agg={};
-  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,packing:actPack(it),pcs:0};a.pcs+=soldQty(it)}));
-  const rows=Object.values(agg).map(a=>[a.name,a.packing,splitPcs(a,a.pcs),a.pcs]);
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,sku:(byId('products',it.productId)||{}).sku||'',packing:actPack(it),pcs:0};a.pcs+=soldQty(it)}));
+  const rows=Object.values(agg).map((a,ix)=>[ix+1,a.sku||'',a.name,a.packing,splitPcs(a,a.pcs),a.pcs]);
   const sm=(byId('users',p.smId)||{}).name||'';
   return `<div class="meta"><div><b>GIN #:</b> ${esc(p.no)}</div><div><b>Date:</b> ${fmtDate(p.date)}</div><div><b>Booker:</b> ${esc(p.label)}</div>${sm?`<div><b>Supply man:</b> ${esc(sm)}</div>`:''}<div><b>Invoices:</b> ${p.invoices.length}</div></div>
    <p class="small">Godown se goods issue kar diye gaye hain — neeche sign karke receive karein.</p>
-   ${tableHTMLPrint([{t:'Product'},{t:'Packing size',n:1},{t:'Qty issued'},{t:'Total pcs',n:1}],rows,['Total','','',fmt(sum(rows,r=>r[3]))])}
+   ${tableHTMLPrint([{t:'S#',n:1},{t:'SKU'},{t:'Product'},{t:'Packing size',n:1},{t:'Qty issued'},{t:'Total pcs',n:1}],rows,['','Total','','','',fmt(sum(rows,r=>r[5]))])}
    <div class="meta" style="margin-top:26px"><div><b>Issued by (store):</b> ____________</div><div><b>Received by:</b> ____________</div></div>`;
 }
 function grnBody(p){
   return `<div class="meta"><div><b>GRN #:</b> ${esc(p.no)}</div><div><b>Date:</b> ${fmtDate(p.date)}</div><div><b>Supplier:</b> ${esc(p.supplier)}</div>${p.ref?`<div><b>Supplier invoice #:</b> ${esc(p.ref)}</div>`:''}</div>
    <p class="small">Neeche ka maal godown mein receive kar liya gaya hai.</p>
-   ${tableHTMLPrint([{t:'#'},{t:'Product'},{t:'Packing size',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Total pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1}],p.items.map((it,ix)=>[ix+1,it.name,actPack(it),it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount)]),['','Total','','','',fmt(sum(p.items,i=>i.pcs)),'',fmt(p.total)])}
+   ${tableHTMLPrint([{t:'#'},{t:'SKU'},{t:'Product'},{t:'Packing size',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Total pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1}],p.items.map((it,ix)=>[ix+1,(byId('products',it.productId)||{}).sku||'',it.name,actPack(it),it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount)]),['','','Total','','','',fmt(sum(p.items,i=>i.pcs)),'',fmt(p.total)])}
    <div class="meta" style="margin-top:26px"><div><b>Received by:</b> ____________</div><div><b>Checked by:</b> ____________</div></div>`;
 }
 function picklistPrintBody(p){
   /* Hamesha is picklist ki APNI invoices se banta hai — date se dobara hisaab nahi,
      taake reprint par wohi maal aye jo asal mein issue hua tha. */
   const inv=DB.invoices.filter(i=>p.invoices.includes(i.no)&&i.status!=='cancelled');const agg={};
-  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:actPack(it),pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,sku:(byId('products',it.productId)||{}).sku||'',brand:it.brand,packing:actPack(it),pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
   const rows=Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name));const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
   const sms=[...new Set(inv.map(i=>i.supplyman).filter(Boolean))].join(', ');
   return`<div class="meta"><div><b>Picklist #:</b> ${esc(p.no)}</div><div><b>${p.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p.date)}</div><div><b>Booker:</b> ${esc(p.label)}</div><div><b>Supply man:</b> ${esc(sms||'—')}</div><div><b>Invoices:</b> ${inv.length} • <b>Shops:</b> ${new Set(inv.map(i=>i.shopId)).size}</div><div><b>Total cartons:</b> ${sum(rows,r=>Math.floor(r.pcs/r.packing))}</div></div>`+
-   tableHTMLPrint(PL_COLS,rows.map(r=>fx(plRow(r))),fx(plFoot(rows)))+
-   `<h4>Invoices / shops</h4>`+tableHTMLPrint([{t:'Inv #'},{t:'Shop'},{t:'Route'},{t:'Type'},{t:'Amount',n:1}],inv.map(i=>[i.no,i.shopName,i.route,i.payType==='cash'?'Cash':'Credit',fmt(i.net)]),['','','','Total',fmt(sum(inv,i=>i.net))]);
+   tableHTMLPrint(PL_COLS,rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(rows)))+
+   `<h4>Invoices / shops</h4>`+tableHTMLPrint([{t:'S#',n:1},{t:'Inv #'},{t:'Shop'},{t:'Route'},{t:'Type'},{t:'Amount',n:1}],inv.map((i,ix)=>[ix+1,i.no,i.shopName,i.route,i.payType==='cash'?'Cash':'Credit',fmt(i.net)]),['','','','','Total',fmt(sum(inv,i=>i.net))]);
 }
 function picklistTotalBody(recs){
   const nos=recs.flatMap(p=>p.invoices);const inv=DB.invoices.filter(i=>nos.includes(i.no)&&i.status!=='cancelled');const agg={};
-  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,brand:it.brand,packing:actPack(it),pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
+  inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,sku:(byId('products',it.productId)||{}).sku||'',brand:it.brand,packing:actPack(it),pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
   const rows=Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name));const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
   const p0=recs[0]||{};
   return`<div class="meta"><div><b>Total vehicle load</b></div><div><b>${p0.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p0.date)}</div><div><b>Bookers:</b> ${recs.length}</div><div><b>Invoices:</b> ${inv.length}</div></div>`+
-   tableHTMLPrint(PL_COLS,rows.map(r=>fx(plRow(r))),fx(plFoot(rows)))+
-   `<h4>Booker wise summary</h4>`+tableHTMLPrint([{t:'Booker'},{t:'Invoices',n:1},{t:'Cartons',n:1},{t:'Amount',n:1}],recs.map(p=>{const pi=DB.invoices.filter(i=>p.invoices.includes(i.no)&&i.status!=='cancelled');const pa={};pi.forEach(i=>i.items.forEach(it=>pa[it.productId]=(pa[it.productId]||0)+soldQty(it)));return[p.label,pi.length,sum(Object.entries(pa),e=>Math.floor(e[1]/((byId('products',e[0])||{}).packing||1))),fmt(p.amount)]}),['Total',inv.length,sum(rows,r=>Math.floor(r.pcs/r.packing)),fmt(sum(recs,p=>p.amount))]);
+   tableHTMLPrint(PL_COLS,rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(rows)))+
+   `<h4>Booker wise summary</h4>`+tableHTMLPrint([{t:'S#',n:1},{t:'Booker'},{t:'Invoices',n:1},{t:'Cartons',n:1},{t:'Amount',n:1}],recs.map((p,ix)=>{const pi=DB.invoices.filter(i=>p.invoices.includes(i.no)&&i.status!=='cancelled');const pa={};pi.forEach(i=>i.items.forEach(it=>pa[it.productId]=(pa[it.productId]||0)+soldQty(it)));return[ix+1,p.label,pi.length,sum(Object.entries(pa),e=>Math.floor(e[1]/((byId('products',e[0])||{}).packing||1))),fmt(p.amount)]}),['','Total',inv.length,sum(rows,r=>Math.floor(r.pcs/r.packing)),fmt(sum(recs,p=>p.amount))]);
 }
 let JP={bookerId:'',weekday:new Date().getDay()};
 const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -2786,9 +2788,9 @@ VIEWS.picklist=el=>{
   const targets=()=>V('plB')?[{id:V('plB'),name:(byId('users',V('plB'))||{}).name||''}]:plBookers(V('plDT'),V('plD'),V('plS'));
   const gen=()=>{const bks=targets();const fx=a=>a.map(v=>typeof v==='number'?fmt(v):esc(v));
     if(!bks.length){$('#plOut').innerHTML='<div class="empty">Is date par koi pending invoice nahi hai — ya koi booking hi nahi, ya sab ki picklist pehle hi ban chuki hai.</div>';return bks}
-    $('#plOut').innerHTML=bks.map(b=>{const d=picklistData(V('plDT'),V('plD'),b.id,V('plS'));return`<h4 style="margin:16px 0 6px">${esc(b.name)} — ${d.inv.length} invoices • ${money(sum(d.inv,i=>i.net))}</h4>`+table(PL_COLS,d.rows.map(r=>fx(plRow(r))),fx(plFoot(d.rows)))+
+    $('#plOut').innerHTML=bks.map(b=>{const d=picklistData(V('plDT'),V('plD'),b.id,V('plS'));return`<h4 style="margin:16px 0 6px">${esc(b.name)} — ${d.inv.length} invoices • ${money(sum(d.inv,i=>i.net))}</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(d.rows)))+
      (d.inv.length?`<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Inv #</th><th>Shop</th><th>Delivery date — picklist se pehle yahin badlein</th><th class="n">Amount</th></tr></thead><tbody>${d.inv.map(i=>`<tr><td>${esc(i.no)}</td><td>${esc(i.shopName)}</td><td><input type="date" data-pldd="${i.id}" value="${i.deliveryDate||i.date}" style="padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--field-bg);color:var(--ink)"></td><td class="n">${fmt(i.net)}</td></tr>`).join('')}</tbody></table></div>`:'')}).join('')+
-     (bks.length>1?(()=>{const d=picklistData(V('plDT'),V('plD'),'',V('plS'));return`<h4 style="margin:18px 0 6px">Total vehicle load (all bookers)</h4>`+table(PL_COLS,d.rows.map(r=>fx(plRow(r))),fx(plFoot(d.rows)))})():'');
+     (bks.length>1?(()=>{const d=picklistData(V('plDT'),V('plD'),'',V('plS'));return`<h4 style="margin:18px 0 6px">Total vehicle load (all bookers)</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(d.rows)))})():'');
     $$('#plOut [data-pldd]').forEach(inp=>inp.onchange=()=>{const iv=byId('invoices',inp.dataset.pldd);if(!iv)return;if(!guard(inp.value)){inp.value=iv.deliveryDate||iv.date;return}iv.deliveryDate=inp.value;log('Sales','Delivery date changed',iv.no,fmtDate(inp.value));save();toast('Delivery date badal gayi — '+iv.no+' → '+fmtDate(inp.value));gen()});
     return bks};
   $('#plGen').onclick=gen;['plDT','plD','plB','plS'].forEach(i=>$('#'+i).onchange=gen);
@@ -2945,7 +2947,7 @@ VIEWS.purchase=el=>{
 };
 function purchaseBody(p){const due=r2(N(p.total)-N(p.paidNow));return`<div class="party"><div class="pb"><h5>SUPPLIER</h5><b class="nm">${esc(p.supplier)}</b>${p.ref?`<br>Supplier invoice #: ${esc(p.ref)}`:''}</div>
    <div class="pb"><h5>PURCHASE DETAILS</h5><b>No:</b> ${esc(p.no)}<br><b>Date:</b> ${fmtDate(p.date)}<br><b>Items:</b> ${p.items.length}</div></div>`+
-  tableHTMLPrint([{t:'#'},{t:'Product'},{t:'Packing size',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1}],p.items.map((it,x)=>[x+1,it.name,actPack(it),it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount)]))+
+  tableHTMLPrint([{t:'#'},{t:'SKU'},{t:'Product'},{t:'Packing size',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1}],p.items.map((it,x)=>[x+1,(byId('products',it.productId)||{}).sku||'',it.name,actPack(it),it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount)]))+
   `<table class="tot"><tr><td>Total</td><td class="n">${fmt(p.total)}</td></tr><tr><td>Paid</td><td class="n">${fmt(p.paidNow)}</td></tr><tr class="grand"><td>Balance due</td><td class="n">${fmt(due)}</td></tr></table>
    <div class="words">Amount in words: <b>Rupees ${numWords(p.total)} only</b></div>`}
 VIEWS.purchases=el=>{
@@ -3094,8 +3096,8 @@ VIEWS.products=el=>{
   const stats=()=>{const all=DB.products.map(p=>({p,st:stockOf(p.id),bk:bookedOf(p.id),c:costPerPc(p.id)})).map(x=>({...x,gd:x.st+x.bk}));
     $('#prStats').innerHTML=`<div class="kpis"><div class="kpi"><small>Total products</small><b>${all.length}</b></div><div class="kpi"><small>Stock value (godown)</small><b>${money(sum(all,x=>Math.max(0,x.gd)*x.c))}</b></div><div class="kpi"><small>Low stock</small><b>${all.filter(x=>x.st>0&&x.st<N(x.p.packing)).length}</b></div><div class="kpi"><small>Out of stock</small><b>${all.filter(x=>x.st<=0).length}</b></div></div>`};
   const run=()=>{const q=V('prQ').toLowerCase();rows=DB.products.filter(p=>(!q||[p.name,p.brand,p.sku,p.category].join(' ').toLowerCase().includes(q))&&(!V('prB')||p.brand===V('prB'))&&(!V('prC')||p.category===V('prC'))).map(p=>({p,st:stockOf(p.id),bk:bookedOf(p.id),c:costPerPc(p.id)})).map(x=>({...x,gd:x.st+x.bk})).filter(x=>!V('prS')||(V('prS')==='out'?x.st<=0:x.st<N(x.p.packing)));
-    $('#prO').innerHTML=table([{t:'Product'},{t:'Brand'},{t:'Category'},{t:'Packing size',n:1},{t:'In godown'},{t:'Booked (not loaded)'},{t:'Available to book'},{t:'Status'},{t:'Cost/pc',n:1},{t:'Cost/ctn',n:1},{t:'Trade/pc',n:1},{t:'Trade/ctn',n:1},{t:'Retail/pc',n:1},{t:'Godown value',n:1},{t:'Potential profit',n:1},{t:''}],rows.map(x=>{const p=x.p;return [`<div class="row" style="gap:10px;align-items:center">${p.image?`<img class="thumb" src="${p.image}">`:`<span class="thumb" style="display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent,#0e7a5f) 14%,transparent);font-weight:800">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</span>`}<span><b>${esc(p.name)}</b>${p.sku?`<br><small class="muted">Code: ${esc(p.sku)}</small>`:''}</span></div>`,esc(p.brand||''),esc(p.category||''),p.packing,splitPcs(p,x.gd),x.bk?splitPcs(p,x.bk):'—',`<span class="badge ${x.st<=0?'bad':x.st<N(p.packing)?'warn':'ok'}">${splitPcs(p,x.st)}</span>`,statusOf(x),fmt(x.c),fmt(r2(x.c*N(p.packing))),fmt(p.tradePc),fmt(r2(N(p.tradePc)*N(p.packing))),fmt(p.retailPc),fmt(Math.max(0,x.gd)*x.c),fmt(Math.max(0,x.st)*(N(p.tradePc)-x.c)),can('edit')?`<button class="btn sm" data-pe="${p.id}">✏️</button>`:'']}),[rows.length+' products','','','',fmt(sum(rows,x=>x.gd))+' pcs',fmt(sum(rows,x=>x.bk))+' pcs',fmt(sum(rows,x=>x.st))+' pcs','','','','','','',fmt(sum(rows,x=>Math.max(0,x.gd)*x.c)),fmt(sum(rows,x=>Math.max(0,x.st)*(N(x.p.tradePc)-x.c))),'']);
-    $$('#prO [data-pe]').forEach(b=>b.onclick=()=>editProduct(byId('products',b.dataset.pe)))};
+    $('#prO').innerHTML=table([{t:'Product'},{t:'SKU'},{t:'Brand'},{t:'Category'},{t:'Packing size',n:1},{t:'In godown'},{t:'Booked (not loaded)'},{t:'Available to book'},{t:'Status'},{t:'Cost/pc',n:1},{t:'Cost/ctn',n:1},{t:'Trade/pc',n:1},{t:'Trade/ctn',n:1},{t:'Retail/pc',n:1},{t:'Godown value',n:1},{t:'Potential profit',n:1},{t:''}],rows.map(x=>{const p=x.p;return [`<div class="row" style="gap:10px;align-items:center">${p.image?`<img class="thumb" src="${p.image}">`:`<span class="thumb" style="display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--accent,#0e7a5f) 14%,transparent);font-weight:800">${esc((p.name||'?').trim().charAt(0).toUpperCase())}</span>`}<span><b>${esc(p.name)}</b></span></div>`,esc(p.sku||'—'),esc(p.brand||''),esc(p.category||''),p.packing,splitPcs(p,x.gd),x.bk?splitPcs(p,x.bk):'—',`<span class="badge ${x.st<=0?'bad':x.st<N(p.packing)?'warn':'ok'}">${splitPcs(p,x.st)}</span>`,statusOf(x),fmt(x.c),fmt(r2(x.c*N(p.packing))),fmt(p.tradePc),fmt(r2(N(p.tradePc)*N(p.packing))),fmt(p.retailPc),fmt(Math.max(0,x.gd)*x.c),fmt(Math.max(0,x.st)*(N(p.tradePc)-x.c)),`<div class="row"><button class="btn sm" data-ph="${p.id}" title="Product history">📜</button>${can('edit')?`<button class="btn sm" data-pe="${p.id}">✏️</button>`:''}</div>`]}),[rows.length+' products','','','','',fmt(sum(rows,x=>x.gd))+' pcs',fmt(sum(rows,x=>x.bk))+' pcs',fmt(sum(rows,x=>x.st))+' pcs','','','','','','',fmt(sum(rows,x=>Math.max(0,x.gd)*x.c)),fmt(sum(rows,x=>Math.max(0,x.st)*(N(x.p.tradePc)-x.c))),'']);
+    $$('#prO [data-pe]').forEach(b=>b.onclick=()=>editProduct(byId('products',b.dataset.pe)));$$('#prO [data-ph]').forEach(b=>b.onclick=()=>showProductHistory(b.dataset.ph))};
   ['prQ','prB','prC','prS'].forEach(i=>$('#'+i).oninput=run);stats();run();
   const cols=[{t:'Product'},{t:'Code'},{t:'Brand'},{t:'Category'},{t:'Packing size',n:1},{t:'In godown'},{t:'Godown pcs',n:1},{t:'Booked (not loaded) pcs',n:1},{t:'Available pcs',n:1},{t:'Cost/pc',n:1},{t:'Cost/ctn',n:1},{t:'Trade/pc',n:1},{t:'Trade/ctn',n:1},{t:'Retail/pc',n:1},{t:'Godown value',n:1},{t:'Potential profit',n:1}];
   const data=()=>rows.map(({p,st,bk,gd,c})=>[p.name,p.sku||'',p.brand||'',p.category||'',p.packing,splitPcs(p,gd),gd,bk,st,r2(c),r2(c*p.packing),p.tradePc,r2(N(p.tradePc)*p.packing),p.retailPc,r2(Math.max(0,gd)*c),r2(Math.max(0,st)*(N(p.tradePc)-c))]);
@@ -3263,6 +3265,45 @@ function showLedger(shopId,tab){const sh=byId('shops',shopId);if(!sh)return;
     const d=stData();return{cols:stCols,name:'Payment statement',rows:d.rows.map(r=>[dt(r[0]),r[1],r[2],r[3]===''?'':fmt(r[3]),r[4]===''?'':fmt(r[4]),fmt(r[5]),r[6],r[7]]),raw:d.rows.map(r=>[dt(r[0]),...r.slice(1)])}};
   $('#lgPr').onclick=()=>{const o=out();printDoc('ledger',`<div class="meta"><div><b>Shop:</b> ${esc(sh.name)}</div><div><b>Route:</b> ${esc(sh.route||'')}</div><div><b>Owner:</b> ${esc(sh.owner||'')} ${esc(sh.phone||'')}</div><div><b>Period:</b> ${fmtDate(V('lgFrom'))||'Start'} — ${fmtDate(V('lgTo'))}</div><div><b>${o.name}</b></div><div><b>Balance due:</b> ${money(shopDue(shopId))}</div></div>`+tableHTMLPrint(o.cols,o.rows,o.foot))};
   $('#lgX').onclick=()=>{const o=out();exportExcel(o.name+' '+sh.name,o.cols,o.raw,o.foot)};$('#lgPdf').onclick=()=>{const o=out();exportPDF(o.name+' '+sh.name,o.cols,o.rows,o.foot)};
+}
+/* ---------- Product history (Khan 2026-12-11): har product ki poori kahani —
+   kab purchase hua, kitna, kahan kahan sale hua, returns/claims/adjustments,
+   running godown balance ke sath. Booked (picklist baqi) sale balance se
+   minus nahi hoti kyun ke maal abhi godown mein hai. ---------- */
+function productHistory(pid){
+  const p=byId('products',pid);if(!p)return null;
+  const ev=[];
+  if(N(p.openingPcs))ev.push({date:'',type:'Opening stock',ref:'',party:'',inn:N(p.openingPcs),out:0,amt:0,note:''});
+  DB.purchases.forEach(pu=>pu.items.forEach(it=>{if(it.productId===pid)ev.push({date:pu.date,type:'Purchase',ref:pu.no||'',party:pu.supplier||'',inn:N(it.pcs),out:0,amt:N(it.amount),note:it.costCtn?fmt(it.costCtn)+' /ctn':''})}));
+  DB.invoices.forEach(iv=>{if(iv.status==='cancelled')return;iv.items.forEach(it=>{if(it.productId===pid)ev.push({date:iv.date,type:iv.picklist?'Sale':'Sale (booked)',ref:iv.no,party:iv.shopName+(iv.bookerName?' • '+iv.bookerName:''),inn:0,out:soldQty(it),amt:r2(N(it.gross)-N(it.disc)),note:(N(it.freePcs)?N(it.freePcs)+' free ':'')+(iv.picklist?'':'picklist baqi'),booked:!iv.picklist})})});
+  DB.returns.forEach(r=>{if(r.productId===pid)ev.push({date:r.date,type:'Return',ref:'',party:r.shopName||'',inn:r.toStock?N(r.pcs):0,out:0,amt:N(r.amount),note:(r.toStock?'':'damaged — stock mein nahi ')+(r.reason||'')})});
+  DB.claims.forEach(c=>{if(c.productId===pid&&c.deductStock)ev.push({date:c.date,type:'Claim',ref:c.no||'',party:c.supplier||'',inn:0,out:N(c.pcs),amt:N(c.amount),note:c.reason||''})});
+  DB.stockAdj.forEach(a=>{if(a.productId===pid)ev.push({date:a.date,type:'Stock adjustment',ref:a.no||'',party:'',inn:N(a.diff)>0?N(a.diff):0,out:N(a.diff)<0?-N(a.diff):0,amt:0,note:a.reason||''})});
+  ev.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  let bal=0;ev.forEach(x=>{if(!x.booked)bal+=x.inn-x.out;x.bal=bal});
+  return{p,ev,bal};
+}
+function showProductHistory(pid){
+  const H=productHistory(pid);if(!H)return;const p=H.p;
+  const pur=H.ev.filter(x=>x.type==='Purchase'),sal=H.ev.filter(x=>x.type.indexOf('Sale')===0),ret=H.ev.filter(x=>x.type==='Return');
+  modal('Product history: '+p.name,`<div class="prod-hint">SKU: <b>${esc(p.sku||'—')}</b> • Brand: <b>${esc(p.brand||'—')}</b> • Packing: <b>${N(p.packing)} pcs/ctn</b> • Godown: <b>${splitPcs(p,stockOf(p.id)+bookedOf(p.id))}</b> • Booked: <b>${splitPcs(p,bookedOf(p.id))}</b> • Available: <b>${splitPcs(p,stockOf(p.id))}</b></div>
+   <div class="kpis mt"><div class="kpi"><small>Kul purchase</small><b>${splitPcs(p,sum(pur,x=>x.inn))}</b><small>${money(sum(pur,x=>x.amt))}</small></div>
+   <div class="kpi"><small>Kul sale</small><b>${splitPcs(p,sum(sal,x=>x.out))}</b><small>${money(sum(sal,x=>x.amt))}</small></div>
+   <div class="kpi"><small>Returns</small><b>${splitPcs(p,sum(ret,x=>x.inn))}</b><small>${money(sum(ret,x=>x.amt))}</small></div>
+   <div class="kpi"><small>Mojooda godown</small><b>${splitPcs(p,H.bal)}</b><small>${fmt(H.bal)} pcs</small></div></div>
+   <div class="grid mt">${dateRange('ph','',today())}</div>
+   <div class="row mt"><button class="btn" id="phPr">🖨️ Print</button><button class="btn" id="phX">📊 Excel</button><button class="btn" id="phPdf">📄 PDF</button></div><div id="phO" class="mt"></div>`);
+  $('.modal').classList.add('wide');$('#phFrom').value='';
+  const cols=[{t:'S#',n:1},{t:'Date'},{t:'Type'},{t:'Ref'},{t:'Supplier / Shop'},{t:'Qty in',n:1},{t:'Qty out',n:1},{t:'Godown balance',n:1},{t:'Amount',n:1},{t:'Note'}];
+  const data=()=>{const rows=H.ev.filter(x=>inRange(x.date||'0000-00-00',V('phFrom'),V('phTo'))||(!x.date&&!V('phFrom')));
+    return{rows:rows.map((x,ix)=>[ix+1,x.date?fmtDate(x.date):'—',x.type,x.ref,x.party,x.inn?splitPcs(p,x.inn):'',x.out?splitPcs(p,x.out):'',splitPcs(p,x.bal),x.amt?fmt(x.amt):'',x.note]),
+     raw:rows.map((x,ix)=>[ix+1,x.date,x.type,x.ref,x.party,x.inn||'',x.out||'',x.bal,x.amt||'',x.note]),
+     foot:['','','','Total','',fmt(sum(rows,x=>x.inn))+' pcs',fmt(sum(rows,x=>x.out))+' pcs','','','']}};
+  const draw=()=>{const d=data();$('#phO').innerHTML=table(cols,d.rows.map(r=>r.map(v=>esc(v))),d.foot)};
+  ['phFrom','phTo'].forEach(i=>$('#'+i).onchange=draw);draw();
+  $('#phPr').onclick=()=>{const d=data();printDoc('report',`<div class="meta"><div><b>Product:</b> ${esc(p.name)}</div><div><b>SKU:</b> ${esc(p.sku||'—')}</div><div><b>Packing:</b> ${N(p.packing)} pcs/ctn</div><div><b>Period:</b> ${fmtDate(V('phFrom'))||'Start'} — ${fmtDate(V('phTo'))}</div><div><b>Mojooda godown:</b> ${splitPcs(p,H.bal)}</div></div>`+tableHTMLPrint(cols,d.rows,d.foot),{title:'Product history'})};
+  $('#phX').onclick=()=>{const d=data();exportExcel('Product history '+p.name,cols,d.raw,d.foot)};
+  $('#phPdf').onclick=()=>{const d=data();exportPDF('Product history '+p.name,cols,d.rows,d.foot)};
 }
 /* =====================================================================
    EXPENSES / ACCOUNTS / INVESTORS
@@ -3441,19 +3482,19 @@ const REPORTS={
     const rows=[...l.map(r=>[fmtDate(r.date),'Recovery',r.shopName,r.collector,r.method,r.amount,r.short]),...(V('rS')==='approved'?c.map(x=>[fmtDate(x.date),'Supply man',x.shopName,x.supplyman,'Cash',x.amount,0]):[])];
     return{cols:[{t:'Date'},{t:'Type'},{t:'Shop'},{t:'Collector'},{t:'Method'},{t:'Amount',n:1},{t:'Short',n:1}],rows,foot:['Total','','','','',sum(rows,r=>r[5]),sum(rows,r=>r[6])]}}},
   stock:{t:'Stock report',f:()=>F('Warehouse',sel('rSWh',[{v:'',t:'All godowns (total)'},...whOptions()],''))+F('Brand',sel('rBr',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))],'','All'))+F('Date range',sel('rPreset',[{v:'all',t:'All time'},{v:'today',t:'Today'},{v:'yesterday',t:'Yesterday'},{v:'7d',t:'Last 7 days'},{v:'30d',t:'Last 30 days'},{v:'month',t:'This month'},{v:'lmonth',t:'Last month'},{v:'custom',t:'Custom range'}],'all'))+F('From',inp('rFrom','','date'),'rCus')+F('To',inp('rTo','','date'),'rCus'),b:()=>{const sw=V('rSWh');if(sw){const wrows=DB.products.map(p=>({p,st:whStockOf(p.id,sw),bk:whBookedOf(p.id,sw)})).map(x=>({...x,gd:x.st+x.bk})).filter(x=>x.gd!==0);const fv=x=>{const w=fifoInfo(x.p.id).byWh[sw];return x.gd>0&&w?r2(w.val):0};
-    return{cards:[['Warehouse',(byId('warehouses',sw)||{name:'Main godown'}).name],['Products',wrows.length],['Godown pcs',fmt(sum(wrows,x=>x.gd))],['Stock value (purchase)',money(sum(wrows,x=>fv(x)))]],cols:[{t:'Product'},{t:'Packing size',n:1},{t:'Available',n:1},{t:'Booked',n:1},{t:'In godown',n:1},{t:'Value (cost)',n:1}],rows:wrows.map(x=>[x.p.name,x.p.packing,x.st,x.bk,x.gd,r2(fv(x))]),foot:['Total','',sum(wrows,x=>x.st),sum(wrows,x=>x.bk),sum(wrows,x=>x.gd),r2(sum(wrows,x=>fv(x)))],sub:'Warehouse: '+(byId('warehouses',sw)||{name:'Main godown'}).name+' • Available = godown − booked'}}
+    return{cards:[['Warehouse',(byId('warehouses',sw)||{name:'Main godown'}).name],['Products',wrows.length],['Godown pcs',fmt(sum(wrows,x=>x.gd))],['Stock value (purchase)',money(sum(wrows,x=>fv(x)))]],cols:[{t:'Product'},{t:'SKU'},{t:'Packing size',n:1},{t:'Available',n:1},{t:'Booked',n:1},{t:'In godown',n:1},{t:'Value (cost)',n:1}],rows:wrows.map(x=>[x.p.name,x.p.sku||'',x.p.packing,x.st,x.bk,x.gd,r2(fv(x))]),foot:['Total','','',sum(wrows,x=>x.st),sum(wrows,x=>x.bk),sum(wrows,x=>x.gd),r2(sum(wrows,x=>fv(x)))],sub:'Warehouse: '+(byId('warehouses',sw)||{name:'Main godown'}).name+' • Available = godown − booked'}}
     const pr=V('rPreset'),tdy=today();let from,to;
     if(pr==='today'){from=to=tdy}else if(pr==='yesterday'){from=to=addDays(tdy,-1)}else if(pr==='7d'){from=addDays(tdy,-6);to=tdy}else if(pr==='30d'){from=addDays(tdy,-29);to=tdy}else if(pr==='month'){from=thisMonth()+'-01';to=tdy}else if(pr==='lmonth'){const lm=addDays(thisMonth()+'-01',-1);from=lm.slice(0,7)+'-01';to=lm}else if(pr==='all'){from='0000-00-00';to=tdy}else{from=V('rFrom')||'0000-00-00';to=V('rTo')||tdy}
     const at=(pid,d)=>{const p=byId('products',pid);let x=N(p?p.openingPcs:0);DB.purchases.forEach(pu=>{if(pu.date<=d)pu.items.forEach(it=>{if(it.productId===pid)x+=N(it.pcs)})});activeInv().forEach(iv=>{if(iv.date<=d&&iv.picklist)iv.items.forEach(it=>{if(it.productId===pid)x-=soldQty(it)})});DB.returns.forEach(r=>{if(r.toStock&&r.date<=d&&r.productId===pid)x+=N(r.pcs)});DB.claims.forEach(c=>{if(c.deductStock&&c.date<=d&&c.productId===pid)x-=N(c.pcs)});DB.stockAdj.forEach(a=>{if(a.date<=d&&a.productId===pid)x+=N(a.diff)});return x};
     const inR=d=>d>=from&&d<=to;
     let l=DB.products.filter(p=>!V('rBr')||p.brand===V('rBr')).map(p=>{const op=from==='0000-00-00'?N(p.openingPcs):at(p.id,addDays(from,-1));
       let pur=0,sold=0,booked=0,ret=0,clm=0,adj=0;DB.purchases.forEach(pu=>{if(inR(pu.date))pu.items.forEach(it=>{if(it.productId===p.id)pur+=N(it.pcs)})});activeInv().forEach(iv=>{if(inR(iv.date))iv.items.forEach(it=>{if(it.productId===p.id){if(iv.picklist)sold+=soldQty(it);else booked+=soldQty(it)}})});DB.returns.forEach(r=>{if(r.toStock&&inR(r.date)&&r.productId===p.id)ret+=N(r.pcs)});DB.claims.forEach(c=>{if(c.deductStock&&inR(c.date)&&c.productId===p.id)clm+=N(c.pcs)});DB.stockAdj.forEach(a=>{if(inR(a.date)&&a.productId===p.id)adj+=N(a.diff)});
-      const cl=at(p.id,to),FF=fifoAt(p.id,to),c=cl>0&&FF.pcs>0?FF.val/cl:costPerPc(p.id);const bkTo=sum(activeInv().filter(iv=>iv.date<=to&&!iv.picklist),iv=>sum(iv.items.filter(it=>it.productId===p.id),it=>soldQty(it)));const av=cl-bkTo;return[p.name,p.brand||'',p.packing,op,pur,sold,booked,ret,clm,adj,cl,av,r2(c),r2(c*N(p.packing)),N(p.tradePc),r2(N(p.tradePc)*N(p.packing)),cl>0?r2(FF.val):0,r2(Math.max(0,cl)*N(p.tradePc)),r2(Math.max(0,cl)*(N(p.tradePc)-c))]});
-    if(window.__STNZ)l=l.filter(r=>r[10]!==0); /* print ke liye: jin ka Closing stock zero hai wo bahar (screen wali report par asar nahi) */
+      const cl=at(p.id,to),FF=fifoAt(p.id,to),c=cl>0&&FF.pcs>0?FF.val/cl:costPerPc(p.id);const bkTo=sum(activeInv().filter(iv=>iv.date<=to&&!iv.picklist),iv=>sum(iv.items.filter(it=>it.productId===p.id),it=>soldQty(it)));const av=cl-bkTo;return[p.name,p.sku||'',p.brand||'',p.packing,op,pur,sold,booked,ret,clm,adj,cl,av,r2(c),r2(c*N(p.packing)),N(p.tradePc),r2(N(p.tradePc)*N(p.packing)),cl>0?r2(FF.val):0,r2(Math.max(0,cl)*N(p.tradePc)),r2(Math.max(0,cl)*(N(p.tradePc)-c))]});
+    if(window.__STNZ)l=l.filter(r=>r[11]!==0); /* print ke liye: jin ka Closing stock zero hai wo bahar (screen wali report par asar nahi) */
     /* Quantities carton + pieces mein dikhao (sirf pieces ka hisaab nahi) — Pack column packing batata hai.
        Asal numbers l mein rehte hain, footer totals aur cards unhi se bante hain. */
-    const disp=l.map(r=>r.map((v,ix)=>ix>=3&&ix<=11?splitPcs({packing:r[2]},v):v));
-    return{cols:[{t:'Product'},{t:'Brand'},{t:'Packing size',n:1},{t:'Opening',n:1},{t:'Purchased',n:1},{t:'Sold (picked)',n:1},{t:'Booked',n:1},{t:'Returned',n:1},{t:'Claim ded.',n:1},{t:'Adj',n:1},{t:'Closing (godown)',n:1},{t:'Available',n:1},{t:'Cost/pc',n:1},{t:'Cost/ctn',n:1},{t:'Trade/pc',n:1},{t:'Trade/ctn',n:1},{t:'Closing value (cost)',n:1},{t:'Stock value (sale)',n:1},{t:'Potential profit',n:1}],rows:disp,foot:['Total','','',sum(l,r=>r[3]),sum(l,r=>r[4]),sum(l,r=>r[5]),sum(l,r=>r[6]),sum(l,r=>r[7]),sum(l,r=>r[8]),sum(l,r=>r[9]),sum(l,r=>r[10]),sum(l,r=>r[11]),'','','','',sum(l,r=>r[16]),sum(l,r=>r[17]),sum(l,r=>r[18])],cards:[['Total stock value (purchase)',money(sum(l,r=>r[16]))],['Total stock value (sale)',money(sum(l,r=>r[17]))],['Total potential profit',money(sum(l,r=>r[18]))]],sub:'Quantities carton + pieces mein hain — Pack = aik carton mein kitne pieces; footer ke totals pieces mein hain (mukhtalif packings ki wajah se). Godown model: stock sirf picklist banne par minus hota hai. Sold (picked) = picklist wali sale, Booked = abhi picklist ki muntazir booking, Adj = stock taking / adjustment se farq, Closing = godown mein asal stock, Available = Closing − Booked (nayi booking ke liye). Free pieces bhi shamil hain.'}},nz:1,nzb:()=>{window.__STNZ=1;try{return REPORTS.stock.b()}finally{window.__STNZ=0}},nzm:()=>{const FR=REPORTS.stock.nzb();return{dropTest:row=>{const t=String(row&&row[10]||'').trim();return t==='0 ctn'||t==='0 pcs'},footFull:FR.foot.map(v=>typeof v==='number'?fmt(v):String(v??''))}},a:(out,R)=>{$$('.rCus').forEach(e=>e.style.display=V('rPreset')==='custom'?'':'none')}},
+    const disp=l.map(r=>r.map((v,ix)=>ix>=4&&ix<=12?splitPcs({packing:r[3]},v):v));
+    return{cols:[{t:'Product'},{t:'SKU'},{t:'Brand'},{t:'Packing size',n:1},{t:'Opening',n:1},{t:'Purchased',n:1},{t:'Sold (picked)',n:1},{t:'Booked',n:1},{t:'Returned',n:1},{t:'Claim ded.',n:1},{t:'Adj',n:1},{t:'Closing (godown)',n:1},{t:'Available',n:1},{t:'Cost/pc',n:1},{t:'Cost/ctn',n:1},{t:'Trade/pc',n:1},{t:'Trade/ctn',n:1},{t:'Closing value (cost)',n:1},{t:'Stock value (sale)',n:1},{t:'Potential profit',n:1}],rows:disp,foot:['Total','','','',sum(l,r=>r[4]),sum(l,r=>r[5]),sum(l,r=>r[6]),sum(l,r=>r[7]),sum(l,r=>r[8]),sum(l,r=>r[9]),sum(l,r=>r[10]),sum(l,r=>r[11]),sum(l,r=>r[12]),'','','','',sum(l,r=>r[17]),sum(l,r=>r[18]),sum(l,r=>r[19])],cards:[['Total stock value (purchase)',money(sum(l,r=>r[17]))],['Total stock value (sale)',money(sum(l,r=>r[18]))],['Total potential profit',money(sum(l,r=>r[19]))]],sub:'Quantities carton + pieces mein hain — Pack = aik carton mein kitne pieces; footer ke totals pieces mein hain (mukhtalif packings ki wajah se). Godown model: stock sirf picklist banne par minus hota hai. Sold (picked) = picklist wali sale, Booked = abhi picklist ki muntazir booking, Adj = stock taking / adjustment se farq, Closing = godown mein asal stock, Available = Closing − Booked (nayi booking ke liye). Free pieces bhi shamil hain.'}},nz:1,nzb:()=>{window.__STNZ=1;try{return REPORTS.stock.b()}finally{window.__STNZ=0}},nzm:()=>{const FR=REPORTS.stock.nzb();return{dropTest:row=>{const t=String(row&&row[11]||'').trim();return t==='0 ctn'||t==='0 pcs'},footFull:FR.foot.map(v=>typeof v==='number'?fmt(v):String(v??''))}},a:(out,R)=>{$$('.rCus').forEach(e=>e.style.display=V('rPreset')==='custom'?'':'none')}},
   discount:{t:'Discount report',f:()=>dateRange('r'),b:()=>{const l=activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))&&N(i.discount)>0);return{cols:[{t:'Inv #'},{t:'Date'},{t:'Shop'},{t:'Booker'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Net',n:1}],rows:l.map(i=>[i.no,fmtDate(i.date),i.shopName,i.bookerName,i.gross,i.discount,i.net]),foot:['Total','','','',sum(l,i=>i.gross),sum(l,i=>i.discount),sum(l,i=>i.net)],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Sirf wo invoices jin par discount diya gaya.',ids:l.map(i=>i.id),html:'<p class="small muted">Kisi bhi row par click karein — invoice screen par khul jayegi (View), wahi se print bhi ho jayegi.</p>',a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids||!R.ids[i])return;tr.classList.add('clk');tr.title='View invoice';tr.onclick=()=>{const iv=byId('invoices',R.ids[i]);if(iv)printDoc('invoice',invoiceBody(iv),{view:true})}})}}},
   tax:{t:'Shop wise tax',f:()=>dateRange('r'),b:()=>{const a={};activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))).forEach(i=>{const x=a[i.shopId]=a[i.shopId]||{n:i.shopName,c:0,s:0,t:0,id:i.shopId};x.c++;x.s+=N(i.net);x.t+=N(i.tax)});const l=Object.values(a);return{cols:[{t:'Shop'},{t:'Invoices',n:1},{t:'Sales',n:1},{t:'Tax',n:1}],rows:l.map(x=>[x.n,x.c,x.s,x.t]),foot:['Total',sum(l,x=>x.c),sum(l,x=>x.s),sum(l,x=>x.t)],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Tax wohi hai jo invoices par lagaya gaya tha.',ids:l.map(x=>x.id),html:'<p class="small muted">Kisi bhi row par click karein — dukaan ka ledger khul jayega.</p>',a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids||!R.ids[i])return;tr.classList.add('clk');tr.title='Open ledger';tr.onclick=()=>showLedger(R.ids[i])})}}},
   expenses:{t:'Expense report',f:()=>dateRange('r')+F('Head',sel('rH',[...new Set(DB.expenses.map(e=>e.head))],'','All')),b:()=>{const l=DB.expenses.filter(e=>inRange(e.date,V('rFrom'),V('rTo'))&&(!V('rH')||e.head===V('rH')));const h={};l.forEach(e=>h[e.head]=(h[e.head]||0)+N(e.amount));
