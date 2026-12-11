@@ -985,7 +985,7 @@ function defaultSettings(){return{
   devCredit:'Developed by Fatima-Tech',
   taxPercent:0,invoicePrefix:'INV-',purchasePrefix:'PUR-',claimPrefix:'CLM-',
   maxDeliveryExtend:7,allowNegativeStock:false,defaultCreditLimit:0,
-  bookerOwnShopsOnly:true,recoveryNeedsApproval:true,creditLimitBlock:false,defaultSM:'',
+  bookerOwnShopsOnly:true,recoveryNeedsApproval:true,creditLimitBlock:false,defaultSM:'',leaveDay:5,
   expenseHeads:'Fuel, Vehicle repair, Rent, Electricity, Tea / food, Labour, Misc',
   productCategories:'General',
   theme:'aurora',mode:'auto',
@@ -1209,11 +1209,27 @@ function guard(...dates){if(dates.some(isLocked)){toast('Day end is done up to '
    login kholta hai. Chhutti wala din (koi entry nahi) lazmi nahi. */
 const effNow=()=>Math.max(Date.now(),N(DB.meta.lastSeenAt)); /* clock peeche karne se lock nahi talta */
 function dayHasActivity(d){return DB.invoices.some(x=>x.date===d)||DB.purchases.some(x=>x.date===d)||DB.recoveries.some(x=>x.date===d)||DB.collections.some(x=>x.date===d)||DB.returns.some(x=>x.date===d)||DB.expenses.some(x=>x.date===d)||DB.supplierPayments.some(x=>x.date===d)}
+/* Leave setup (Khan 2026-12-11): haftawar leave ka din admin apni marzi se
+   chunta hai (settings.leaveDay, default Friday). Us din day-end lock nahi
+   lagta. Us ke ilawa extra leave admin pehle se mark karta hai — reason
+   likhna lazmi hai, activity log mein record rehta hai. */
+const LEAVE_DAYS=[['1','Monday'],['2','Tuesday'],['3','Wednesday'],['4','Thursday'],['5','Friday'],['6','Saturday'],['0','Sunday']];
+function isLeaveDay(d){
+  const ld=S().leaveDay==null?5:N(S().leaveDay);
+  return new Date(d+'T12:00:00').getDay()===ld||!!(DB.meta.extraLeaves||{})[d];
+}
+function markExtraLeave(date,reason){
+  if(!date||!String(reason||'').trim())return false;
+  DB.meta.extraLeaves=DB.meta.extraLeaves||{};
+  DB.meta.extraLeaves[date]={by:ME?ME.username:'admin',at:nowStamp(),reason:String(reason).trim()};
+  log('Backup','Extra leave',date,String(reason).trim());
+  return true;
+}
 function dayLockPendingAll(nowMs){
   const from=DB.meta.dayLockFrom;if(!from)return[];
   const t=dstr(new Date(nowMs==null?effNow():nowMs)),closed=lastClosed(),waived=DB.meta.dayWaivers||{};
   let d=from;if(closed&&closed>=d)d=addDays(closed,1);
-  const out=[];for(;d<t;d=addDays(d,1)){if(!waived[d]&&dayHasActivity(d))out.push(d)}
+  const out=[];for(;d<t;d=addDays(d,1)){if(!waived[d]&&!isLeaveDay(d)&&dayHasActivity(d))out.push(d)}
   return out;
 }
 function dayLockCheck(nowMs){
@@ -3538,10 +3554,23 @@ VIEWS.backup=el=>{
   const last=DB.dayEnds[DB.dayEnds.length-1];const fbB=S().firebase||{enabled:false,config:'',path:''};
   el.innerHTML=`<div class="grid g2"><div class="card"><h3>Backup & restore</h3><p class="muted">Keep at least one backup daily on a computer or Google Drive. All data is stored in this browser.</p><div class="row"><button class="btn pri" id="bkDl">📥 Full backup download</button><button class="btn" id="bkRs">📤 Restore from backup</button></div><p class="small muted mt" id="bkUse"></p><p class="small muted">Last backup: ${DB.meta.lastBackup?esc(new Date(DB.meta.lastBackup).toLocaleString()):'never'}</p></div>
    <div class="card"><h3>Day end (close the day)</h3><div class="grid">${F('Business date',inp('deD',today(),'date'))}${F('Note',inp('deN'))}</div><p class="small muted mt">${last?'Last day end: '+fmtDate(last.date)+' — '+esc(last.by):'No day end yet.'}</p><p class="small muted">After day end, no new entry, edit or delete is allowed up to that date.</p><div class="row mt"><button class="btn pri" id="deGo">🔒 Day end + backup</button>${last&&isAdmin()?'<button class="btn bad" id="deOpen">🔓 Reopen last day end</button>':''}</div></div></div>
+   <div class="card"><h3>Leave setup</h3><div class="grid">
+   ${F('Haftawar leave ka din',sel('lvDay',LEAVE_DAYS.map(x=>({v:x[0],t:x[1]})),String(S().leaveDay==null?5:S().leaveDay)))}
+   ${F('Extra leave ki date',inp('lvDate',today(),'date'))}
+   ${F('Extra leave ki wajah (lazmi)',inp('lvWhy'),'wide')}
+   </div><p class="small muted mt">Haftawar leave wale din day-end lock nahi lagega. Us ke ilawa kisi din leave rakhni ho to date aur <b>asal wajah</b> likh kar mark kar dein — wajah ke baghair extra leave save nahi hogi, aur ye activity log mein record rahegi. Jo din pehle se mark na ho aur day-end miss ho jaye, wahan purana rule chalega: lock + developer waiver.</p>
+   <div class="row mt"><button class="btn pri" id="lvGo">Extra leave mark karo</button></div>
+   ${Object.keys(DB.meta.extraLeaves||{}).length?table([{t:'Extra leave date'},{t:'Wajah'},{t:'Mark karne wala'},{t:''}],Object.entries(DB.meta.extraLeaves).sort().reverse().map(([d,x])=>[fmtDate(d),esc(x.reason),esc(x.by),isAdmin()?`<button class="btn sm bad" data-lvd="${d}">🗑️</button>`:''])):''}
+   </div>
    <div class="card"><h3>\u2601\ufe0f Cloud sync (auto)</h3><p class="muted">Sync on ho to har entry aur change <b>khud</b> cloud par upload ho jata hai — Upload dabane ki zaroorat nahi. Koi upload reh jaye (internet kata, tab band) to system khud dobara koshish karta hai. Cloud setup app ke andar pehle se laga hota hai — yahan koi config nahi dalni parti. Company name ke sath wala chhota dot: green = connected, red = not connected.</p><p class="small mt">${Cloud.ready?badge('Connected','ok'):badge(fbB.enabled?'Not connected':'Sync off','warn')} <span class="muted" style="margin-left:6px">Last upload: ${DB.meta.lastSyncUp?esc(new Date(DB.meta.lastSyncUp).toLocaleString()):'never'} \u2022 Last download: ${DB.meta.lastSyncDown?esc(new Date(DB.meta.lastSyncDown).toLocaleString()):'never'}</span></p><div class="row mt"><button class="btn" id="bkPush">\u2b06\ufe0f Upload now</button><button class="btn" id="bkPull">\u2b07\ufe0f Download now</button></div></div>
    <div class="card"><h3>Day end history</h3>${table([{t:'Date'},{t:'By'},{t:'Time'},{t:'Sales',n:1},{t:'Recovery',n:1},{t:'Expenses',n:1},{t:'Cash + bank',n:1},{t:'Note'}],DB.dayEnds.slice().reverse().map(d=>[fmtDate(d.date),esc(d.by),esc(d.at),fmt(d.sales),fmt(d.recovery),fmt(d.exp),fmt(d.cash),esc(d.note||'')]))}</div>`;
   $('#bkDl').onclick=()=>{DB.meta.lastBackup=Date.now();downloadJSON(DB,backupName());log('Backup','Downloaded');save(true);render()};
   if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(e=>{const u=$('#bkUse');if(u)u.textContent='Data size: '+fmt(JSON.stringify(DB).length/1048576)+' MB • Browser storage used: '+fmt((e.usage||0)/1048576)+' MB / '+fmt((e.quota||0)/1048576)+' MB'});$('#bkRs').onclick=restoreFromFile;
+  $('#lvDay').onchange=()=>{S().leaveDay=N(V('lvDay'));log('Backup','Haftawar leave ka din',(LEAVE_DAYS.find(x=>x[0]===V('lvDay'))||[])[1]||V('lvDay'));save();toast('Haftawar leave ka din save ho gaya.')};
+  $('#lvGo').onclick=()=>{if(!isAdmin())return toast('Extra leave sirf admin mark kar sakta hai.',true);
+    if(!markExtraLeave(V('lvDate'),V('lvWhy')))return toast('Date aur wajah dono lazmi hain — wajah likhe baghair extra leave nahi hogi.',true);
+    save();toast(fmtDate(V('lvDate'))+' extra leave mark ho gayi.');render()};
+  $$('[data-lvd]').forEach(b=>b.onclick=()=>{const d=b.dataset.lvd;confirmBox(fmtDate(d)+' ki extra leave khatam kar dein? Us din ka day-end phir lazmi ho jayega.',()=>{delete DB.meta.extraLeaves[d];log('Backup','Extra leave khatam',d);save();render()})});
   $('#bkPush').onclick=()=>{if(!Cloud.ready)return toast('Connect first.',true);Cloud.push(true);toast('Uploading\u2026')};
   $('#bkPull').onclick=()=>Cloud.pull();
   $('#deGo').onclick=()=>{const d=V('deD');if(d>today())return toast('Day end cannot be done for a future date.',true);if(d<=lastClosed())return toast('Day end is already done up to '+fmtDate(lastClosed())+'.',true);
@@ -3565,7 +3594,7 @@ Roz ke kaam mein aksar pooche jane wale sawal aur un ke mukhtasar jawab. Apna sa
 Login screen par khud reset ka button nahi hai. **Admin** se kahen: woh **Users & access** mein aap ke user ko khol kar naya password set kar dega. Login screen ke "Forgot password" wale raste se developer ki tasdeeq ke baad bhi password reset ho sakta hai. Naya user pehli dafa login kare to system use apna password khud rakhne ko kehta hai. Apna password kisi ke sath share na karen.
 
 ### Day end kya hai aur kyun karte hain?
-Day end ka matlab hai roz ka hisaab band karna. **Backup & day end** screen par date select karke **Day end + backup** dabayen: us din ki sales, recovery, expenses aur cash + bank ka summary history mein save ho jata hai aur poora backup khud download ho jata hai. Day end ke baad us date tak ki purani entries lock ho jati hain taake hisaab badla na ja sake. **Aham rule:** jis din kaam hua ho us ka day-end **agli subha 10 baje** tak lazmi hai — na ho to poora system lock ho jata hai aur sirf developer hi kholta hai. Chhutti wale din (koi entry nahi) ka day-end lazmi nahi.
+Day end ka matlab hai roz ka hisaab band karna. **Backup & day end** screen par date select karke **Day end + backup** dabayen: us din ki sales, recovery, expenses aur cash + bank ka summary history mein save ho jata hai aur poora backup khud download ho jata hai. Day end ke baad us date tak ki purani entries lock ho jati hain taake hisaab badla na ja sake. **Aham rule:** jis din kaam hua ho us ka day-end **agli subha 10 baje** tak lazmi hai — na ho to poora system lock ho jata hai aur sirf developer hi kholta hai. Chhutti wale din (koi entry nahi) ka day-end lazmi nahi. **Leave setup** bhi isi screen par hai: haftawar leave ka din apni marzi se chunein (default Friday) — us din lock nahi lagega. Us ke ilawa extra leave rakhni ho to date ke sath **asal wajah likhna lazmi** hai (bemari, zaati kaam, safar waghera); wajah activity log mein save rehti hai taake record rahe ke us din kaam kyun ruka tha. Jo din pehle se mark na ho aur day-end miss ho jaye, wahan lock + developer waiver wala rule chalega.
 
 ### Day end ke baad purani entry kyun nahi ho rahi?
 Kyuke wo date **lock** ho chuki hai — day end wali date tak nayi entry, edit aur delete band hai. Agar koi ghalti theek karni ho to **admin** usi screen par **Reopen last day end** karega; is ke liye wajah (reason) likhna lazmi hai aur woh activity log mein save hoti hai. Theek karne ke baad dobara day end kar lein.
