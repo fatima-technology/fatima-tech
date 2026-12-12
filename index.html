@@ -2704,11 +2704,12 @@ VIEWS.delivery=el=>{
 };
 
 /* ---------- PICKLIST / LOAD SHEET (booker wise) ---------- */
-function picklistData(dateType,date,bookerId,smId){
+function invRoute(i){return (i.route||(byId('shops',i.shopId)||{}).route||'').trim()}
+function picklistData(dateType,date,bookerId,smId,route){
   /* Sirf wo invoices jin ki picklist abhi NAHI bani — aik dafa picklist ban jaye to
      invoice is list se hat jati hai; sirf picklist delete karne par wapas ati hai.
      Isi liye duplicate picklist banna mumkin nahi. */
-  const inv=activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!bookerId||i.bookerId===bookerId)&&(!smId||i.supplymanId===smId));const agg={};
+  const inv=activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!bookerId||i.bookerId===bookerId)&&(!smId||i.supplymanId===smId)&&(route===undefined||invRoute(i)===route));const agg={};
   inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,sku:(byId('products',it.productId)||{}).sku||'',brand:it.brand,packing:actPack(it),pcs:0,amount:0};a.pcs+=soldQty(it);a.amount+=N(it.gross)-N(it.disc)}));
   return{inv,rows:Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name))};
 }
@@ -2716,6 +2717,12 @@ const PL_COLS=[{t:'S#',n:1},{t:'SKU'},{t:'Product'},{t:'Brand'},{t:'Packing size
 const plRow=(r,ix)=>[ix+1,r.sku||'',r.name,r.brand||'',r.packing,Math.floor(r.pcs/r.packing),r.pcs%r.packing,r.pcs,r.amount];
 const plFoot=rows=>['Total','','','','',sum(rows,r=>Math.floor(r.pcs/r.packing)),sum(rows,r=>r.pcs%r.packing),sum(rows,r=>r.pcs),sum(rows,r=>r.amount)];
 function plBookers(dateType,date,smId){const ids=[...new Set(activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!smId||i.supplymanId===smId)).map(i=>i.bookerId))];return ids.map(id=>({id,name:(byId('users',id)||{}).name||(activeInv().find(i=>i.bookerId===id)||{}).bookerName||'Booker'})).sort((a,b)=>a.name.localeCompare(b.name))}
+/* Booker ke pending bills route ke hisaab se group — aik din 2 route hon to
+   har route ki alag picklist banti hai (Khan 2026-12-12). */
+function plRouteGroups(dateType,date,bookerId,smId){
+  const routes=[...new Set(activeInv().filter(i=>!i.picklist&&i[dateType]===date&&i.bookerId===bookerId&&(!smId||i.supplymanId===smId)).map(invRoute))].sort((a,b)=>a.localeCompare(b));
+  return routes.map(r=>({route:r,data:picklistData(dateType,date,bookerId,smId,r)}));
+}
 function ginBody(p){
   const inv=DB.invoices.filter(i=>p.invoices.includes(i.no));const agg={};
   inv.forEach(i=>i.items.forEach(it=>{const a=agg[it.productId]=agg[it.productId]||{name:it.name,sku:(byId('products',it.productId)||{}).sku||'',packing:actPack(it),pcs:0};a.pcs+=soldQty(it)}));
@@ -2783,20 +2790,27 @@ VIEWS.picklist=el=>{
   el.innerHTML=`<div class="card"><h3>Picklist / vehicle load sheet</h3><div class="grid">
    ${F('Date by',sel('plDT',[{v:'deliveryDate',t:'Delivery date'},{v:'date',t:'Order date'}],'deliveryDate'))}${F('Date',inp('plD',today(),'date'))}
    ${F('Booker',sel('plB',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),'','All bookers (separate per booker)'))}${F('Supply man',sel('plS',usersByRole('supplyman').map(u=>({v:u.id,t:u.name||u.username})),'','All'))}</div>
+   <label class="small" style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer"><input type="checkbox" id="plRoute" checked style="width:18px;height:18px;min-height:0;accent-color:var(--acc)"> <b>Route-wise alag picklist</b> — booker ne aik din 2 route kiye hon to har route ki picklist, print aur GIN alag banega</label>
    <div class="row mt"><button class="btn pri" id="plGen">View picklist</button><button class="btn" id="plSave">💾 ${can('print')?'Save & print':'Save picklist'}</button></div><div id="plOut" data-nodt class="mt"></div></div>
    <div class="card"><h3>Saved picklists</h3>${table([{t:'#'},{t:'Date'},{t:'Booker'},{t:'Invoices',n:1},{t:'Amount',n:1},{t:'Time'},{t:''}],DB.picklists.slice().reverse().slice(0,150).map(p=>[esc(p.no),fmtDate(p.date),esc(p.label),p.invoices.length,fmt(p.amount),esc(p.at||''),`<button class="btn sm" data-ppl="${p.id}">🖨️</button> <button class="btn sm" data-gin="${p.id}">📋 GIN</button>${can('delete')?` <button class="btn sm bad" data-dpl="${p.id}">🗑️</button>`:''}`]))}</div>`;
   const targets=()=>V('plB')?[{id:V('plB'),name:(byId('users',V('plB'))||{}).name||''}]:plBookers(V('plDT'),V('plD'),V('plS'));
   const gen=()=>{const bks=targets();const fx=a=>a.map(v=>typeof v==='number'?fmt(v):esc(v));
     if(!bks.length){$('#plOut').innerHTML='<div class="empty">Is date par koi pending invoice nahi hai — ya koi booking hi nahi, ya sab ki picklist pehle hi ban chuki hai.</div>';return bks}
-    $('#plOut').innerHTML=bks.map(b=>{const d=picklistData(V('plDT'),V('plD'),b.id,V('plS'));return`<h4 style="margin:16px 0 6px">${esc(b.name)} — ${d.inv.length} invoices • ${money(sum(d.inv,i=>i.net))}</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(d.rows)))+
-     (d.inv.length?`<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Inv #</th><th>Shop</th><th>Delivery date — picklist se pehle yahin badlein</th><th class="n">Amount</th></tr></thead><tbody>${d.inv.map(i=>`<tr><td>${esc(i.no)}</td><td>${esc(i.shopName)}</td><td><input type="date" data-pldd="${i.id}" value="${i.deliveryDate||i.date}" style="padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--field-bg);color:var(--ink)"></td><td class="n">${fmt(i.net)}</td></tr>`).join('')}</tbody></table></div>`:'')}).join('')+
+    const routeWise=$('#plRoute')&&$('#plRoute').checked;
+    $('#plOut').innerHTML=bks.map(b=>{const groups=routeWise?plRouteGroups(V('plDT'),V('plD'),b.id,V('plS')):[{route:'',data:picklistData(V('plDT'),V('plD'),b.id,V('plS'))}];
+     return groups.map(g=>{const d=g.data;const head=b.name+(routeWise&&g.route?' — '+g.route:'');
+      return`<h4 style="margin:16px 0 6px">${esc(head)} — ${d.inv.length} invoices • ${money(sum(d.inv,i=>i.net))}</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(d.rows)))+
+     (d.inv.length?`<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Inv #</th><th>Shop</th><th>Delivery date — picklist se pehle yahin badlein</th><th class="n">Amount</th></tr></thead><tbody>${d.inv.map(i=>`<tr><td>${esc(i.no)}</td><td>${esc(i.shopName)}</td><td><input type="date" data-pldd="${i.id}" value="${i.deliveryDate||i.date}" style="padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--field-bg);color:var(--ink)"></td><td class="n">${fmt(i.net)}</td></tr>`).join('')}</tbody></table></div>`:'')}).join('')}).join('')+
      (bks.length>1?(()=>{const d=picklistData(V('plDT'),V('plD'),'',V('plS'));return`<h4 style="margin:18px 0 6px">Total vehicle load (all bookers)</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(d.rows)))})():'');
     $$('#plOut [data-pldd]').forEach(inp=>inp.onchange=()=>{const iv=byId('invoices',inp.dataset.pldd);if(!iv)return;if(!guard(inp.value)){inp.value=iv.deliveryDate||iv.date;return}iv.deliveryDate=inp.value;log('Sales','Delivery date changed',iv.no,fmtDate(inp.value));save();toast('Delivery date badal gayi — '+iv.no+' → '+fmtDate(inp.value));gen()});
     return bks};
-  $('#plGen').onclick=gen;['plDT','plD','plB','plS'].forEach(i=>$('#'+i).onchange=gen);
+  $('#plGen').onclick=gen;['plDT','plD','plB','plS','plRoute'].forEach(i=>$('#'+i).onchange=gen);
   $('#plSave').onclick=()=>{const bks=gen();if(!bks.length)return toast('Is date par koi pending invoice nahi hai.',true);const smId=V('plS');const recs=[];
-    bks.forEach(b=>{const d=picklistData(V('plDT'),V('plD'),b.id,smId);if(!d.inv.length)return;const p={id:uid(),no:nextNo('pick','PL-'),dateType:V('plDT'),date:V('plD'),bookerId:b.id,smId,label:b.name,invoices:d.inv.map(i=>i.no),amount:sum(d.inv,i=>i.net),at:nowStamp(),by:ME.username};
-      d.inv.forEach(i=>i.picklist=p.no);DB.picklists.push(p);recs.push(p)});
+    const routeWise=$('#plRoute')&&$('#plRoute').checked;
+    bks.forEach(b=>{const groups=routeWise?plRouteGroups(V('plDT'),V('plD'),b.id,smId):[{route:'',data:picklistData(V('plDT'),V('plD'),b.id,smId)}];
+     groups.forEach(g=>{const d=g.data;if(!d.inv.length)return;const label=b.name+(routeWise&&g.route?' — '+g.route:'');
+      const p={id:uid(),no:nextNo('pick','PL-'),dateType:V('plDT'),date:V('plD'),bookerId:b.id,smId,route:g.route||'',label,invoices:d.inv.map(i=>i.no),amount:sum(d.inv,i=>i.net),at:nowStamp(),by:ME.username};
+      d.inv.forEach(i=>i.picklist=p.no);DB.picklists.push(p);recs.push(p)})});
     if(!recs.length)return toast('Koi nayi picklist nahi bani — in invoices ki picklist pehle hi bani hui hai. Dobara banani ho to pehle purani picklist delete karein.',true);
     log('Sales','Picklist saved',recs.map(r=>r.no).join(', '),fmtDate(V('plD')));save();
     const bodies=recs.map(picklistPrintBody);if(recs.length>1)bodies.push(picklistTotalBody(recs));
