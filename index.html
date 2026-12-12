@@ -2665,21 +2665,28 @@ function printInvoice(iv){printDoc('invoice',invoiceBody(iv))}
 /* ---------- SALES INVOICES LIST ---------- */
 VIEWS.invoices=el=>{
   el.innerHTML=`<div class="card"><h3>Sales invoices<span class="sp"></span><button class="btn sm" id="ivPrintSel">🖨️ Selected print</button><button class="btn sm" id="ivXls">📊 Excel</button></h3>
-   <div class="grid">${dateRange('iv',addDays(today(),-7),today())}${F('Date type',sel('ivDT',[{v:'date',t:'Order date'},{v:'deliveryDate',t:'Delivery date'}],'date'))}${F('Search',inp('ivQ','','search','placeholder="Shop, booker, invoice #"'))}${F('Status',sel('ivSt',[{v:'',t:'All'},{v:'booked',t:'Active'},{v:'cancelled',t:'Cancelled'}],''))}</div>
+   <div class="grid">${dateRange('iv',addDays(today(),-7),today())}${F('Date type',sel('ivDT',[{v:'date',t:'Order date'},{v:'deliveryDate',t:'Delivery date'}],'date'))}${F('Search',inp('ivQ','','search','placeholder="Shop, booker, invoice #"'))}${F('Status',sel('ivSt',[{v:'',t:'All'},{v:'booked',t:'Active'},{v:'cancelled',t:'Cancelled'}],''))}${F('Booker',sel('ivBk',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),'','All bookers'))}</div>
+   <div class="row mt" style="align-items:center;gap:14px"><label class="small" style="display:flex;align-items:center;gap:8px;cursor:pointer"><input type="checkbox" id="ivAll" style="width:18px;height:18px;min-height:0;accent-color:var(--acc)"> <b>Sab select karo (check all)</b></label><span class="small muted" id="ivSelN"></span></div>
    <div class="mt" id="ivOut"></div></div>`;
   let list=[];
   const run=()=>{const q=V('ivQ').toLowerCase(),dt=V('ivDT');
-    list=DB.invoices.filter(i=>inRange(i[dt],V('ivFrom'),V('ivTo'))&&(!V('ivSt')||i.status===V('ivSt'))&&(!q||[i.no,i.shopName,i.bookerName,i.supplyman].join(' ').toLowerCase().includes(q))&&(ME.role!=='booker'||i.bookerId===ME.id)).sort((a,b)=>b.no.localeCompare(a.no));
+    list=DB.invoices.filter(i=>inRange(i[dt],V('ivFrom'),V('ivTo'))&&(!V('ivSt')||i.status===V('ivSt'))&&(!V('ivBk')||i.bookerId===V('ivBk'))&&(!q||[i.no,i.shopName,i.bookerName,i.supplyman].join(' ').toLowerCase().includes(q))&&(ME.role!=='booker'||i.bookerId===ME.id)).sort((a,b)=>b.no.localeCompare(a.no));
     $('#ivOut').innerHTML=table([{t:'✓'},{t:'Inv #'},{t:'Date'},{t:'Delivery'},{t:'Shop'},{t:'Booker'},{t:'Type'},{t:'Net',n:1},{t:'Due',n:1},{t:'Status'},{t:'Actions'}],
       list.map(i=>[`<input type="checkbox" data-ck="${i.id}">`,esc(i.no),fmtDate(i.date),fmtDate(i.deliveryDate),esc(i.shopName),esc(i.bookerName),i.payType,fmt(i.net),fmt(invDue(i)),i.status==='cancelled'?badge('Cancelled','bad'):invDue(i)<=0?badge('Paid','ok'):badge('Due','warn'),
        `<div class="row"><button class="btn sm" data-vw="${i.id}">👁️</button><button class="btn sm" data-pr="${i.id}">🖨️</button>${i.status!=='cancelled'&&can('edit')&&(isAdmin()||ME.role==='kpo'||i.bookerId===ME.id)?`<button class="btn sm" data-ed="${i.id}">✏️</button>`:''}${can('delete')?`<button class="btn sm bad" data-del="${i.id}">🗑️</button>`:''}</div>`]),
       ['',list.length+' invoices','','','','','',fmt(sum(list.filter(i=>i.status!=='cancelled'),i=>i.net)),fmt(sum(list,invDue)),'','']);
+    const updSel=()=>{const n=$$('#ivOut [data-ck]:checked').length;const t=$$('#ivOut [data-ck]').length;
+      $('#ivSelN').textContent=n?n+' / '+t+' invoices select hain':'';
+      const all=$('#ivAll');all.checked=t>0&&n===t;all.indeterminate=n>0&&n<t};
+    $$('#ivOut [data-ck]').forEach(c=>c.onchange=updSel);updSel();
     $$('#ivOut [data-pr]').forEach(b=>b.onclick=()=>printInvoice(byId('invoices',b.dataset.pr)));
     $$('#ivOut [data-vw]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.vw);printDoc('invoice',invoiceBody(iv),{view:true})});
     $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{if(!can('edit'))return noRight('edit');const iv=byId('invoices',b.dataset.ed);if(!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id,billDisc:iv.billDisc?{type:iv.billDisc.type,val:iv.billDisc.val}:null};go('pos')});
     $$('#ivOut [data-del]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.del);if(!guard(iv.date))return;confirmBox(`Delete invoice ${iv.no} permanently? (Better to cancel it from "Returns" so the record is kept.)`,()=>{DB.invoices=DB.invoices.filter(x=>x.id!==iv.id);DB.collections=DB.collections.filter(c=>c.invoiceId!==iv.id);log('Sales','Invoice deleted',iv.no,money(iv.net));save();run();toast('Deleted.')})});
   };
-  ['ivFrom','ivTo','ivDT','ivQ','ivSt'].forEach(id=>$('#'+id).oninput=run);
+  ['ivFrom','ivTo','ivDT','ivQ','ivSt','ivBk'].forEach(id=>$('#'+id).oninput=run);
+  $('#ivAll').onchange=()=>{$$('#ivOut [data-ck]').forEach(c=>c.checked=$('#ivAll').checked);
+    const n=$$('#ivOut [data-ck]:checked').length;$('#ivSelN').textContent=n?n+' invoices select hain':''};
   $('#ivPrintSel').onclick=()=>{const ids=$$('#ivOut [data-ck]:checked').map(c=>c.dataset.ck);if(!ids.length)return toast('Tick the invoices first.',true);printDoc('invoice',ids.map(id=>invoiceBody(byId('invoices',id))))};
   $('#ivXls').onclick=()=>exportExcel('Sales invoices',[{t:'Inv #'},{t:'Date'},{t:'Delivery'},{t:'Shop'},{t:'Booker'},{t:'Supply man'},{t:'Type'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Net',n:1},{t:'Due',n:1},{t:'Status'}],list.map(i=>[i.no,i.date,i.deliveryDate,i.shopName,i.bookerName,i.supplyman,i.payType,i.gross,i.discount,i.net,invDue(i),i.status]));
   run();
