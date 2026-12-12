@@ -1497,7 +1497,7 @@ function allLedgers(){
     if(i.payType==='cash')P(i.shopId,{date:i.date,type:'Cash on invoice',ref:i.no,dr:0,cr:N(i.net),note:'',tgt:i.no})});
   DB.collections.forEach(c=>P(c.shopId,{date:c.date,type:'Supply man cash',ref:c.invoiceNo,dr:0,cr:N(c.amount),note:c.remarks||'',src:'col',sid:c.id,tgt:c.invoiceNo}));
   approvedRec().forEach(r=>{P(r.shopId,{date:r.date,type:'Recovery',ref:r.method||'',dr:0,cr:N(r.amount),note:r.note||'',src:'rec',sid:r.id});if(N(r.adjust))P(r.shopId,{date:r.date,type:'Short adjusted ('+r.adjustType+')',ref:'',dr:0,cr:N(r.adjust),note:r.staffName||''})});
-  DB.returns.forEach(r=>{if(r.settle==='credit')P(r.shopId,{date:r.date,type:r.kind==='udhaar'?'Credit stock return':'Item return',ref:r.productName,dr:0,cr:N(r.amount),note:r.reason||''})});
+  DB.returns.forEach(r=>{if(r.settle==='credit')P(r.shopId,{date:r.date,type:r.kind==='udhaar'?'Credit stock return':r.kind==='invoice'?'Invoice return':'Item return',ref:r.kind==='invoice'?r.invoiceNo:r.productName,dr:0,cr:N(r.amount),note:(r.kind==='invoice'?r.productName+' — ':'')+(r.reason||''),tgt:r.kind==='invoice'?r.invoiceNo:undefined})});
   for(const id in G){const L=G[id];L.sort((a,b)=>String(a.date).localeCompare(String(b.date)));let bal=0;L.forEach(x=>{bal+=x.dr-x.cr;x.bal=bal})}
   return CACHE.led=G;
 }
@@ -2808,12 +2808,72 @@ VIEWS.picklist=el=>{
 };
 
 /* ---------- RETURNS ---------- */
+/* Invoice se return (Khan 2026-12-12): bill select karke usi bill ke items
+   wapas — rate bill wala, qty bill se zyada nahi (pehle ke returns minus),
+   rakam usi bill ke due se kam hoti hai. Seedha return (old stock, invoice
+   dhundna mushkil) pehle ki tarah alag maujood hai. */
+function invoiceReturnRemaining(iv,productId){
+  const it=iv.items.find(x=>x.productId===productId);if(!it)return 0;
+  const done=sum(DB.returns.filter(r=>r.kind==='invoice'&&r.invoiceId===iv.id&&r.productId===productId),r=>N(r.pcs));
+  return Math.max(0,soldQty(it)-done);
+}
+function saveInvoiceReturn(iv,lines,opts){
+  if(!iv)return{err:'Invoice select karen.'};
+  if(!opts.reason||!String(opts.reason).trim())return{err:'Wajah likhen.'};
+  const use=lines.filter(l=>N(l.pcs)>0);
+  if(!use.length)return{err:'Kisi item ki return quantity likhen.'};
+  for(const l of use){
+    const it=iv.items.find(x=>x.productId===l.productId);
+    if(!it)return{err:'Ye item is bill mein nahi hai.'};
+    if(N(l.pcs)>invoiceReturnRemaining(iv,l.productId))return{err:it.name+': bill mein sirf '+invoiceReturnRemaining(iv,l.productId)+' pcs baqi hain, is se zyada return nahi ho sakta.'};
+  }
+  let total=0;const recs=[];
+  use.forEach(l=>{
+    const it=iv.items.find(x=>x.productId===l.productId);
+    const netRate=soldQty(it)>0?(N(it.gross)-N(it.disc))/soldQty(it):N(it.rate);
+    const amount=r2(N(l.pcs)*netRate);total=r2(total+amount);
+    const r={id:uid(),kind:'invoice',date:opts.date,shopId:iv.shopId,shopName:iv.shopName,productId:l.productId,productName:it.name,pcs:N(l.pcs),rate:r2(netRate),amount,settle:opts.settle,accountId:opts.settle==='cash'?(opts.accountId||'acc_cash'):'',toStock:!!opts.toStock,reason:String(opts.reason).trim(),invoiceId:iv.id,invoiceNo:iv.no,whId:whOf(iv)};
+    DB.returns.push(r);recs.push(r);
+  });
+  log('Returns','Invoice return',iv.no+' — '+iv.shopName,money(total));
+  return{ok:true,total,recs};
+}
 VIEWS.returns=el=>{
   const shops=visibleShops();const prodOpt=DB.products.map(p=>({v:p.id,t:p.name}));
-  el.innerHTML=`<div class="tabs"><button class="on" data-rt="item">Item return</button><button data-rt="udhaar">Credit stock return</button>${can('delete')?'<button data-rt="cancel">Full invoice cancel</button>':''}</div>
+  el.innerHTML=`<div class="tabs"><button class="on" data-rt="item">Item return</button><button data-rt="invret">🧾 Invoice se return</button><button data-rt="udhaar">Credit stock return</button>${can('delete')?'<button data-rt="cancel">Full invoice cancel</button>':''}</div>
   <div class="card" id="rtForm"></div>
-  <div class="card"><h3>Returns record</h3>${table([{t:'Date'},{t:'Kind'},{t:'Shop'},{t:'Product'},{t:'Pcs',n:1},{t:'Amount',n:1},{t:'Settle'},{t:'Stock'},{t:'Reason'},{t:''}],DB.returns.slice().reverse().slice(0,300).map(r=>[fmtDate(r.date),r.kind==='udhaar'?'Credit return':'Item return',esc(r.shopName),esc(r.productName),r.pcs,fmt(r.amount),r.settle==='cash'?'Cash refund':'Balance minus',r.toStock?badge('In stock','ok'):badge('Damaged','warn'),esc(r.reason||''),`<button class="btn sm" data-prt="${r.id}">🖨️</button>${can('delete')?` <button class="btn sm bad" data-drt="${r.id}">🗑️</button>`:''}`]))}</div>`;
+  <div class="card"><h3>Returns record</h3>${table([{t:'Date'},{t:'Kind'},{t:'Shop'},{t:'Product'},{t:'Pcs',n:1},{t:'Amount',n:1},{t:'Settle'},{t:'Stock'},{t:'Reason'},{t:''}],DB.returns.slice().reverse().slice(0,300).map(r=>[fmtDate(r.date),r.kind==='udhaar'?'Credit return':r.kind==='invoice'?'Invoice return ('+esc(r.invoiceNo||'')+')':'Item return',esc(r.shopName),esc(r.productName),r.pcs,fmt(r.amount),r.settle==='cash'?'Cash refund':'Balance minus',r.toStock?badge('In stock','ok'):badge('Damaged','warn'),esc(r.reason||''),`<button class="btn sm" data-prt="${r.id}">🖨️</button>${can('delete')?` <button class="btn sm bad" data-drt="${r.id}">🗑️</button>`:''}`]))}</div>`;
   const form=k=>{$$('[data-rt]').forEach(b=>b.classList.toggle('on',b.dataset.rt===k));const f=$('#rtForm');
+    if(k==='invret'){
+      f.innerHTML=`<h3>Invoice se return</h3><p class="small muted">Bill select karen — usi bill ke items ayenge, rate bill wala hoga aur rakam usi bill ke due se kam hogi. Old stock jis ki invoice na mile, us ke liye <b>Item return</b> wala seedha tareeqa hai.</p><div class="grid">
+      ${F('Date',inp('irDate',today(),'date'))}${F('Shop (filter)',sel('irShop',shops.map(x=>({v:x.id,t:x.name})),'','Sab shops'),'full-m')}
+      ${F('Invoice',sel('irInv',[],'','Select invoice'),'wide')}</div><div id="irItems" class="mt"></div>
+      <div class="grid mt">${F('Settle',sel('irSettle',[{v:'credit',t:'Balance minus (bill ka due kam)'},{v:'cash',t:'Cash refunded'}],'credit'))}
+      ${F('Cash account',sel('irAcc',accOptions(),'acc_cash'))}
+      ${F('Goods condition',sel('irCond',[{v:'1',t:'Good — back to stock'},{v:'0',t:'Damaged / expiry — not to stock'}],'1'))}
+      ${F('Reason',inp('irWhy'),'wide')}</div>
+      <div class="row mt"><button class="btn pri" id="irGo">💾 Save invoice return</button><b id="irTot"></b></div>`;
+      const fillInv=()=>{const sh=V('irShop');const l=activeInv().filter(i=>!sh||i.shopId===sh).slice().reverse().slice(0,500);
+        $('#irInv').innerHTML='<option value="">Select invoice</option>'+l.map(i=>`<option value="${i.id}">${esc(i.no)} — ${esc(i.shopName)} — ${fmtDate(i.date)} — ${fmt(i.net)}</option>`).join('');drawItems()};
+      const drawItems=()=>{const iv=byId('invoices',V('irInv'));const box=$('#irItems');
+        if(!iv){box.innerHTML='';$('#irTot').textContent='';return}
+        box.innerHTML=table([{t:'S#',n:1},{t:'SKU'},{t:'Item'},{t:'Bill qty'},{t:'Baqi return ho sakta hai'},{t:'Rate/pc',n:1},{t:'Return cartons',n:1},{t:'Return pcs',n:1},{t:'Amount',n:1}],
+        iv.items.map((it,ix)=>{const rem=invoiceReturnRemaining(iv,it.productId);const pk=actPack(it);
+          return[ix+1,esc((byId('products',it.productId)||{}).sku||'—'),esc(it.name),splitPcs({packing:pk},soldQty(it)),splitPcs({packing:pk},rem),fmt(soldQty(it)>0?(N(it.gross)-N(it.disc))/soldQty(it):N(it.rate)),
+          `<input data-irctn="${ix}" type="number" min="0" style="width:80px">`,`<input data-irpcs="${ix}" type="number" min="0" style="width:80px">`,`<span data-iramt="${ix}">0</span>`]}));
+        const calc=()=>{let t=0;iv.items.forEach((it,ix)=>{const pk=actPack(it);const pcs=N(document.querySelector('[data-irctn="'+ix+'"]').value)*pk+N(document.querySelector('[data-irpcs="'+ix+'"]').value);
+          const amt=r2(pcs*(soldQty(it)>0?(N(it.gross)-N(it.disc))/soldQty(it):N(it.rate)));t=r2(t+amt);
+          document.querySelector('[data-iramt="'+ix+'"]').textContent=fmt(amt)});
+          $('#irTot').textContent=t>0?'Kul return: '+money(t):''};
+        $$('#irItems input').forEach(i=>i.oninput=calc);calc()};
+      $('#irShop').onchange=fillInv;$('#irInv').onchange=drawItems;fillInv();
+      $('#irGo').onclick=()=>{const iv=byId('invoices',V('irInv'));if(!iv)return toast('Invoice select karen.',true);
+        if(!guard(V('irDate')))return;
+        const lines=iv.items.map((it,ix)=>({productId:it.productId,pcs:N(document.querySelector('[data-irctn="'+ix+'"]').value)*actPack(it)+N(document.querySelector('[data-irpcs="'+ix+'"]').value)}));
+        const r=saveInvoiceReturn(iv,lines,{date:V('irDate'),settle:V('irSettle'),accountId:V('irAcc'),toStock:V('irCond')==='1',reason:V('irWhy')});
+        if(r.err)return toast(r.err,true);
+        save();toast('Invoice return save ho gaya: '+money(r.total)+' ('+iv.no+')');render()};
+      return}
     if(k==='cancel'){f.innerHTML=`<h3>Full invoice cancel / return</h3><div class="grid">${F('Invoice',sel('rcInv',activeInv().slice().reverse().slice(0,500).map(i=>({v:i.id,t:i.no+' — '+i.shopName+' — '+fmt(i.net)})),'','Select'),'wide')}${F('Reason',inp('rcWhy'),'wide')}</div><p class="note mt">Cancelling returns all goods to stock and reduces the shop balance. The record is kept safe.</p><div class="row mt"><button class="btn pri bad" id="rcGo">Cancel invoice</button></div>`;
       $('#rcGo').onclick=()=>{if(!can('delete'))return noRight('delete');const iv=byId('invoices',V('rcInv'));if(!iv)return toast('Select an invoice.',true);if(!V('rcWhy'))return toast('Enter a reason.',true);if(!guard(iv.date,today()))return;if(invCollected(iv.id)>0&&!confirm('The supply man has already collected cash on this invoice; that record will stay. Cancel the invoice?'))return;
         iv.status='cancelled';iv.cancelReason=V('rcWhy');iv.cancelledBy=ME.username;iv.cancelledAt=nowStamp();log('Returns','Invoice cancelled',iv.no,V('rcWhy'));save();toast('Invoice cancelled.');render()};return}
