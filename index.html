@@ -864,6 +864,35 @@ function freshCompanyDB(co){
   }
   return d;
 }
+/* Company password (Khan 2026-12-13): Treat-Quice doosre larke ko jayega, is liye
+   company badalne par us company ka password lazmi hai. Hash settings.companyPass
+   mein rehta hai aur cloud par ftErp/<cloud>-lock node mein bhi, taake naye phone
+   par bhi password manga jaye jahan us company ka data abhi aya hi nahi. */
+const coPassHash=(co,pass)=>hashPass('company:'+co.id,pass);
+function fbCfgObj(){try{const fb=S().firebase;const raw=(fb&&fb.config)||lsGet('ft_fb_config')||'';const j=raw.slice(raw.indexOf('{'),raw.lastIndexOf('}')+1);try{return JSON.parse(j)}catch(e){return (new Function('return ('+j+')'))()}}catch(e){return null}}
+function coLockUrl(co){const cfg=fbCfgObj();if(!cfg||!cfg.databaseURL)return '';return cfg.databaseURL.replace(/\/+$/,'')+'/ftErp/'+co.cloud+'-lock.json'}
+async function coPassStored(co){
+  const url=coLockUrl(co);
+  if(url){try{const r=await fetch(url);if(r.ok){const v=await r.json();if(v&&v.hash)return v.hash;if(v===null)return ''}}catch(e){}}
+  try{const raw=localStorage.getItem(co.key);if(raw){const d=JSON.parse(raw);return (d.settings&&d.settings.companyPass)||''}}catch(e){}
+  return '';
+}
+let coPassFails=0,coPassWaitUntil=0;
+async function guardCompanySwitch(id,done){
+  const co=COMPANIES.find(c=>c.id===id);if(!co||id===curCompany().id)return;
+  const stored=await coPassStored(co);
+  if(!stored){done();return}
+  modal(co.name+' — password',`<p class="note">Ye company password se band hai. ${esc(co.name)} kholne ke liye company password likhein.</p>
+   <div class="grid">${F('Company password',inp('coPw','','password'))}</div>
+   <div class="row mt"><button class="btn pri" id="coPwOk">Khol dein</button><button class="btn" id="coPwNo">Cancel</button></div>`);
+  const tryOpen=()=>{
+    if(Date.now()<coPassWaitUntil){toast('Zyada ghalat koshish — thodi der ruk kar try karein.',true);return}
+    if(coPassHash(co,V('coPw'))===stored){coPassFails=0;closeModal();done()}
+    else{coPassFails++;if(coPassFails>=5){coPassWaitUntil=Date.now()+30000;coPassFails=0;toast('5 ghalat koshish — 30 second rukna hoga.',true)}else toast('Password ghalat hai.',true)}
+  };
+  $('#coPwOk').onclick=tryOpen;$('#coPwNo').onclick=closeModal;
+  const pw=$('#coPw');if(pw){pw.focus();pw.onkeydown=e=>{if(e.key==='Enter')tryOpen()}}
+}
 function switchCompany(id){
   const co=COMPANIES.find(c=>c.id===id);if(!co||id===curCompany().id)return;
   persist();lsSet('ft_company',id);
@@ -872,14 +901,14 @@ function switchCompany(id){
 function renderLoginCompanies(){
   const el=$('#lgCompanies');if(!el)return;
   el.innerHTML=COMPANIES.map(c=>`<button type="button" class="lg-role${c.id===curCompany().id?' on':''}" data-co="${c.id}">${esc(c.name)}</button>`).join('');
-  el.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>switchCompany(b.dataset.co));
+  el.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>guardCompanySwitch(b.dataset.co,()=>switchCompany(b.dataset.co)));
 }
 function renderCoSwitch(){
   const el=$('#coSwitch');if(!el)return;
   if(!isAdmin()){el.classList.add('hidden');return}
   el.classList.remove('hidden');
   el.innerHTML='<div class="small muted" style="margin-bottom:6px">Company</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+COMPANIES.map(c=>`<button type="button" class="btn sm${c.id===curCompany().id?' pri':''}" data-co="${c.id}">${esc(c.name)}</button>`).join('')+'</div>';
-  el.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>{if(b.dataset.co===curCompany().id)return;const co=COMPANIES.find(c=>c.id===b.dataset.co);confirmBox('Company badal kar '+co.name+' kholna hai? System dobara khulega aur login karna hoga. Jo entry save nahi ki, wo khatam ho jayegi.',()=>switchCompany(co.id))});
+  el.querySelectorAll('[data-co]').forEach(b=>b.onclick=()=>{if(b.dataset.co===curCompany().id)return;const co=COMPANIES.find(c=>c.id===b.dataset.co);confirmBox('Company badal kar '+co.name+' kholna hai? System dobara khulega aur login karna hoga. Jo entry save nahi ki, wo khatam ho jayegi.',()=>guardCompanySwitch(co.id,()=>switchCompany(co.id)))});
 }
 
 /* ---------- small helpers ---------- */
@@ -3679,9 +3708,29 @@ VIEWS.users=el=>{
    <p class="note mt">"Supply man (no login)" and "Staff (no login)" cannot log in. Supply men are chosen on the invoice and picklist by name; staff are only for salary / advance.</p></div>
    <div class="card"><h3>Default supply man</h3><div class="grid">
    ${F('Default supply man',sel('usDefSM',usersByRole('supplyman').map(u=>({v:u.id,t:u.name||u.username})),S().defaultSM||'','— koi nahi (har bill par select) —'))}
-   </div><p class="note mt">Naya bill (Order booking) khulte hi ye supply man khud select milega — bill par badalna ho to wahi se badal sakte hain. Agar sirf aik supply man hai to wo set kiye baghair bhi default rehta hai.</p></div>`;
+   </div><p class="note mt">Naya bill (Order booking) khulte hi ye supply man khud select milega — bill par badalna ho to wahi se badal sakte hain. Agar sirf aik supply man hai to wo set kiye baghair bhi default rehta hai.</p></div>
+   <div class="card"><h3>Company password — ${esc(curCompany().name)}</h3>
+   <p class="note">${S().companyPass?'✅ Is company par password laga hai — doosri company se is mein ane par password manga jata hai.':'⚠️ Is company par abhi password nahi hai — koi bhi login screen se ye company select kar sakta hai (login phir bhi chahiye hoga).'}</p>
+   <div class="grid">${F('Naya company password',inp('coPwNew','','password'))}${F('Dobara likhein',inp('coPwNew2','','password'))}</div>
+   <div class="row mt"><button class="btn pri" id="coPwSet">${S().companyPass?'Password badal dein':'Password laga dein'}</button>${S().companyPass?'<button class="btn" id="coPwDel">Password hata dein</button>':''}</div>
+   <p class="note mt">Har company ka password alag hota hai. Shahi ka password yahan (Shahi mein login ho kar) set karein, Treat-Quice ka wahan login ho kar. Password cloud par bhi save hota hai taake naye phone par bhi manga jaye.</p></div>`;
   $('#usNew').onclick=()=>userEditor(null);$$('[data-ue]').forEach(b=>b.onclick=()=>userEditor(byId('users',b.dataset.ue)));
   $('#usDefSM').onchange=()=>{S().defaultSM=V('usDefSM');log('Users','Default supply man',(byId('users',S().defaultSM)||{}).name||'koi nahi');save();toast('Default supply man save ho gaya.')};
+  const coPwSave=async hash=>{
+    S().companyPass=hash;save();
+    const url=coLockUrl(curCompany());
+    if(url){try{await fetch(url,{method:hash?'PUT':'DELETE',headers:{'Content-Type':'application/json'},body:hash?JSON.stringify({hash,at:Date.now()}):undefined})}catch(e){}}
+  };
+  if($('#coPwSet'))$('#coPwSet').onclick=async()=>{
+    const a=V('coPwNew'),b=V('coPwNew2');
+    if(a.length<4)return toast('Password kam az kam 4 harf ka rakhein.',true);
+    if(a!==b)return toast('Dono password aik jaisay nahi hain.',true);
+    await coPwSave(coPassHash(curCompany(),a));
+    log('Users','Company password set',curCompany().name);save();toast('Company password lag gaya — ab company badalne par manga jayega.');render();
+  };
+  if($('#coPwDel'))$('#coPwDel').onclick=()=>confirmBox('Company password hata dein? Phir company baghair password ke badli ja sakegi.',async()=>{
+    await coPwSave('');log('Users','Company password hataya',curCompany().name);save();toast('Company password hat gaya.');render();
+  });
 };
 
 /* =====================================================================
