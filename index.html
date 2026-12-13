@@ -1755,6 +1755,14 @@ const Cloud={ready:false,ref:null,pulling:false,_t:null,_rt:null,_retry:0,
       await loadScript('https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js');
       await loadScript('https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js');
       if(!firebase.apps.length)firebase.initializeApp(cfg);
+      /* Firebase lock (Khan 2026-12-13): pehle anonymous sign-in, phir data.
+         Rules mein sirf signed-in ko ijazat hogi to bahar wala link se data
+         nahi parh sakega. Auth fail ho to purana tareeqa chalta rahe taake
+         sync na ruke. */
+      try{
+        await loadScript('https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js');
+        if(!firebase.auth().currentUser)await firebase.auth().signInAnonymously();
+      }catch(e){console.warn('Firebase auth nahi hua, baghair auth koshish:',e&&e.message)}
       const path='ftErp/'+(fb.path||S().companyName||'default').toLowerCase().replace(/[^a-z0-9]+/g,'-');
       this.ref=firebase.database().ref(path);this.ready=true;
       const snap=await this.ref.once('value');const remote=snap.val();
