@@ -3256,6 +3256,12 @@ function editProduct(p){
     {t:'Save',pri:1,fn:async()=>{if(!V('epN'))return toast('Enter a name.',true);const pk=N(V('epP'))||1;
      Object.assign(p,{name:V('epN'),sku:V('epS'),brand:V('epB'),category:V('epC'),packing:pk,costCtn:N(V('epCost')),tradePc:N(V('epT')),retailPc:N(V('epR')),wholesalePc:N(V('epW')),schemeBuy:N(V('epSB')),schemeFree:N(V('epSF')),openingPcs:N(V('epOC'))*pk+N(V('epOP'))});
      const f=$('#epI').files[0];if(f)p.image=await readImage(f,160,.75);if(n){p.id=uid();DB.products.push(p)}log('Products',n?'Product added':'Product edited',p.name);save();closeModal();render()}}]);
+  /* Packing badalne se quantity na badle (Khan 2026-12-13): opening ke kul piece
+     wahi rahen, carton/loose nayi packing ke hisaab se dobara bhar jayen. */
+  const epP=$('#epP');
+  if(epP)epP.oninput=()=>{const pk=N(epP.value)||1;const total=N($('#epOC').value)*(N(epP.dataset.oldPk)||pk)+N($('#epOP').value);
+    $('#epOC').value=Math.floor(total/pk);$('#epOP').value=total%pk;epP.dataset.oldPk=pk};
+  if(epP)epP.dataset.oldPk=N(p.packing)||1;
 }
 
 /* =====================================================================
