@@ -1762,7 +1762,17 @@ const Cloud={ready:false,ref:null,pulling:false,_t:null,_rt:null,_retry:0,
     }catch(e){console.error(e);refreshSyncPill();toast('Cloud sync could not connect: '+e.message,true)}
   },
   client:uid(),
-  push(now){if(!this.ready)return;clearTimeout(this._t);this._t=setTimeout(()=>{const upAt=N(DB.meta.updated);try{const pr=this.ref.set({data:JSON.stringify(DB),by:this.client,at:Date.now()});if(pr&&typeof pr.then==='function')pr.then(()=>{DB.meta.lastSyncUp=Date.now();DB.meta.syncedUpd=upAt;this._retry=0;persist();refreshSyncPill();if(ME&&CUR==='dashboard')render()},e=>{console.error(e);this.retry()})}catch(e){console.error(e);this.retry()}},now?0:1200)},
+  push(now){if(!this.ready)return;clearTimeout(this._t);this._t=setTimeout(async()=>{const upAt=N(DB.meta.updated);
+    /* Hifazat (13-12-2026 incident): purani device ka data taza cloud ko na kuchle.
+       Push se pehle cloud dekho — agar cloud is device ke aakhri sync se naya hai aur
+       us mein records zyada hain, to ye device peeche hai: push roko, pehle pull karo. */
+    try{const snap=await this.ref.once('value');const v=snap.val();
+      if(v&&v.data&&v.by!==this.client){const r=JSON.parse(v.data);
+        const cloudNewer=N(r.meta&&r.meta.updated)>Math.max(N(DB.meta.syncedUpd),N(DB.meta.lastSyncDown));
+        const cloudMore=(r.invoices||[]).length+(r.recoveries||[]).length>(DB.invoices||[]).length+(DB.recoveries||[]).length;
+        if(cloudNewer&&cloudMore){console.warn('Sync guard: cloud taza hai, push roka, pull ho raha hai');await this.pull();return}
+      }}catch(e){console.error(e)}
+    try{const pr=this.ref.set({data:JSON.stringify(DB),by:this.client,at:Date.now()});if(pr&&typeof pr.then==='function')pr.then(()=>{DB.meta.lastSyncUp=Date.now();DB.meta.syncedUpd=upAt;this._retry=0;persist();refreshSyncPill();if(ME&&CUR==='dashboard')render()},e=>{console.error(e);this.retry()})}catch(e){console.error(e);this.retry()}},now?0:1200)},
   /* upload fail ho (internet kata waghera) to khud dobara koshish — user ko Upload nahi dabana */
   retry(){if(!this.ready)return;const d=[5000,20000,60000][Math.min(this._retry,2)];this._retry++;clearTimeout(this._rt);this._rt=setTimeout(()=>{if(this.pending())this.push(true)},d)},
   async pull(){if(!this.ready)return toast('Connect first.',true);try{const snap=await this.ref.once('value');const v=snap.val();if(!v||!v.data)return toast('Cloud par koi data nahi hai.',true);const r=JSON.parse(v.data);if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();FRESH_DB=false;save(true);this.markSynced();if(ME)ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render();toast('Cloud se naya data download ho gaya.')}else toast('Cloud ka data is device ke data se naya nahi hai.')}catch(e){console.error(e);toast('Download failed: '+e.message,true)}}
