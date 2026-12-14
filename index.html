@@ -1912,7 +1912,7 @@ function printDoc(type,body,o){
   .doc table{width:100%;border-collapse:collapse;margin-top:6px}.doc th,.doc td{border:1px solid #777;padding:3px 5px;font-size:${fs-1}px;vertical-align:top}.doc th{background:#eee}.doc td.n,.doc th.n{text-align:right;white-space:nowrap}
   .doc thead{display:table-header-group}.doc tfoot{display:table-row-group}.doc tr{break-inside:avoid;page-break-inside:avoid}
   .doc .meta{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;font-size:${fs-1}px;margin-top:6px}
-  .doc .tot{margin-left:auto;width:60%;margin-top:6px}.doc .tot td{border:0;border-bottom:1px solid #ccc}.doc .tot tr:last-child td{font-weight:700;font-size:${fs+1}px;border-bottom:2px solid #222}
+  .doc .tot{margin-left:auto;width:60%;margin-top:6px}.doc .tot td{border:0;border-bottom:1px solid #ccc}.doc .tot tr:last-child td{font-weight:700;font-size:${fs+1}px;border-bottom:2px solid #222}.doc .tot tr.netline td{font-weight:700;font-size:${Math.round(fs*1.5)}px;padding:2px 5px;line-height:1.15}
   .doc .sig{display:flex;gap:18px;justify-content:space-between;margin-top:${dual?22:34}px;font-size:${fs-1}px;break-inside:avoid}.doc .sig div{flex:1;text-align:center}.doc .sig span{display:block;border-top:1px solid #222;margin-bottom:3px}
   .doc .pf{text-align:center;margin-top:10px;font-size:${fs-1}px}.doc .pd{text-align:center;margin-top:6px;font-size:9px;color:#666}
   .doc .kv td{padding:4px 6px}.doc .kv td:last-child{text-align:right;font-weight:700}
@@ -2723,7 +2723,7 @@ function invoiceBody(iv){
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
    ${tableHTMLPrint(invCols,invRows)}
    <table class="tot"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount</td><td class="n">${fmt(discShown)}</td></tr>${showBillDisc?`<tr><td>Bill discount</td><td class="n">${fmt(billDiscAmt)}</td></tr>`:''}${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
-   <tr><td>Net (this bill)</td><td class="n">${fmt(iv.net)}</td></tr>${iv.payType==='credit'?`<tr><td>Previous balance</td><td class="n">${fmt(prevDue)}</td></tr><tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`:`<tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`}</table>
+   <tr class="netline"><td>Net (this bill)</td><td class="n">${fmt(iv.net)}</td></tr>${iv.payType==='credit'?`<tr><td>Previous balance</td><td class="n">${fmt(prevDue)}</td></tr><tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`:`<tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`}</table>
    <div class="words">Amount in words: <b>Rupees ${numWords(payable)} only</b></div>`;
 }
 function numWords(n){n=Math.round(Math.abs(N(n)));if(n===0)return'Zero';const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];const b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];const two=x=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?' '+a[x%10]:'');const three=x=>x>99?a[Math.floor(x/100)]+' Hundred'+(x%100?' ':'')+two(x%100):two(x);let out='';const cr=Math.floor(n/1e7),lk=Math.floor(n%1e7/1e5),th=Math.floor(n%1e5/1e3),rm=n%1e3;if(cr)out+=three(cr)+' Crore ';if(lk)out+=two(lk)+' Lakh ';if(th)out+=two(th)+' Thousand ';if(rm)out+=three(rm);return out.trim()}
