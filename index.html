@@ -2540,14 +2540,21 @@ let POS={items:[],editId:null,taxPct:null};
 /* Bill discount: poore bill par diya gaya discount har line ke (gross - line discount)
    ke hisaab se khud bant kar line discount mein jama ho jata hai — taake print par
    har line ka discount aur product-wise profit bilkul sahi rahe. */
+/* Product-wise discount (Khan 2026-12-14): har line ka apna discount % ya Rs
+   (poori line par). Bill discount alag rehta hai, items mein taqseem nahi hota —
+   line discounts ke baad minus hota hai. */
+function lineDiscOf(it){
+  let d=it.discType==='pct'?it.gross*N(it.discVal)/100:it.discType==='pc'?it.pcs*N(it.discVal):N(it.discVal);
+  d=r2(d+N(it.schemeDisc));
+  return Math.max(0,Math.min(d,it.gross));
+}
 function applyBillDisc(){
-  POS.items.forEach(it=>{it.disc=r2((it.discType==='pct'?it.gross*N(it.discVal)/100:it.discType==='pc'?it.pcs*N(it.discVal):N(it.discVal))+N(it.schemeDisc));it.billShare=0});
+  POS.items.forEach(it=>{it.disc=lineDiscOf(it);it.billShare=0});
   const bd=POS.billDisc||{type:'flat',val:0};const base=sum(POS.items,i=>i.gross-i.disc);
   let amt=bd.type==='pct'?r2(base*N(bd.val)/100):Math.min(N(bd.val),base);amt=Math.max(0,r2(amt));
-  if(amt>0&&base>0){let done=0;POS.items.forEach((it,ix)=>{let sh=ix===POS.items.length-1?r2(amt-done):r2(amt*(it.gross-it.disc)/base);sh=Math.max(0,Math.min(sh,it.gross-it.disc));it.billShare=sh;done=r2(done+sh);it.disc=r2(it.disc+sh)})}
   return amt;
 }
-function posItemTotals(){const bdAmt=applyBillDisc();const g=sum(POS.items,i=>i.gross),d=sum(POS.items,i=>i.disc);const tp=POS.taxPct!=null?N(POS.taxPct):N(S().taxPercent);const tax=r2((g-d)*tp/100);return{g,d,tax,tp,net:r2(g-d+tax),bdAmt}}
+function posItemTotals(){const bdAmt=applyBillDisc();const g=sum(POS.items,i=>i.gross),d=r2(sum(POS.items,i=>i.disc)+bdAmt);const tp=POS.taxPct!=null?N(POS.taxPct):N(S().taxPercent);const tax=r2((g-d)*tp/100);return{g,d,tax,tp,net:r2(g-d+tax),bdAmt}}
 VIEWS.pos=el=>{
   const ed=POS.editId?byId('invoices',POS.editId):null;
   POS.taxPct=ed&&ed.taxPct!=null?N(ed.taxPct):N(S().taxPercent);
@@ -2595,7 +2602,7 @@ VIEWS.pos=el=>{
    <td><input data-ix="${ix}" data-f="pcs" type="number" min="0" value="${rowRem(it)}"${unitOf(byId('products',it.productId))==='Carton'?' disabled title="Carton unit hai — sale sirf carton mein hogi"':''}></td>
    <td><input data-ix="${ix}" data-f="rate" type="number" step="0.01" value="${it.rateBasis==='ctn'&&it.rateCtn?it.rateCtn:it.rate}"></td>
    <td><select data-ix="${ix}" data-f="per"><option value="pc"${it.rateBasis!=='ctn'?' selected':''}>/pc</option><option value="ctn"${it.rateBasis==='ctn'?' selected':''}>/ctn</option></select></td>
-   <td><select data-ix="${ix}" data-f="dt"><option value="pct"${it.discType==='pct'?' selected':''}>%</option><option value="pc"${it.discType==='pc'?' selected':''}>Rs/pc</option><option value="flat"${it.discType==='flat'?' selected':''}>Rs flat</option></select></td>
+   <td><select data-ix="${ix}" data-f="dt"><option value="pct"${it.discType==='pct'?' selected':''}>%</option><option value="flat"${it.discType!=='pct'?' selected':''}>Rs</option></select></td>
    <td><input data-ix="${ix}" data-f="dv" type="number" step="0.01" value="${it.discVal||''}"></td>
    <td class="amt" data-amt="${ix}">${fmt(it.gross-it.disc)}${N(it.freePcs)?`<br><small class="muted">+${N(it.freePcs)} free</small>`:''}</td>
    <td><button class="btn sm bad" data-rm="${ix}">✕</button></td></tr>`;
@@ -2607,7 +2614,7 @@ VIEWS.pos=el=>{
    <td><input id="pPcs" type="number" min="0"></td>
    <td><input id="pRate" type="number" step="0.01"></td>
    <td><select id="pRatePer"><option value="pc">/pc</option><option value="ctn">/ctn</option></select></td>
-   <td><select id="pDType"><option value="pct">%</option><option value="pc">Rs/pc</option><option value="flat">Rs flat</option></select></td>
+   <td><select id="pDType"><option value="pct">%</option><option value="flat">Rs</option></select></td>
    <td><input id="pDVal" type="number" step="0.01"></td>
    <td class="amt" id="pDraftAmt">0</td><td></td></tr>`;
   const drawTotals=()=>{dueBar();const ps=$('#pScheme');if(ps){const pv=!POS.editId&&POS.items.length?schemePreview(POS.items,V('pDate')):[];ps.innerHTML=pv.length?'🎁 Scheme lagegi: '+pv.map(a=>esc(a.scheme.name)+' — '+esc(a.benefit)).join(' • '):''}const T=posItemTotals();$('#pTotals').innerHTML=`<span>Gross</span><b>${money(T.g)}</b><span>Discount</span><b>${money(T.d)}</b><span>Bill discount <input id=\"pBillVal\" type=\"number\" step=\"0.01\" min=\"0\" value=\"${(POS.billDisc&&POS.billDisc.val)||''}\" style=\"width:70px;padding:2px 5px;border:1px solid var(--line);border-radius:6px\" title=\"Poore bill par discount — har line mein hisaab se bant jayega\"> <select id=\"pBillType\" style=\"padding:2px 4px;border:1px solid var(--line);border-radius:6px\"><option value=\"pct\"${POS.billDisc&&POS.billDisc.type==='pct'?' selected':''}>%</option><option value=\"flat\"${!POS.billDisc||POS.billDisc.type!=='pct'?' selected':''}>Rs</option></select></span><b>${money(T.bdAmt)}</b><span>Tax <input id=\"pTaxPct\" type=\"number\" step=\"0.01\" min=\"0\" value=\"${T.tp}\" style=\"width:64px;padding:2px 5px;border:1px solid var(--line);border-radius:6px\" title=\"Tax percent — is invoice par\"> %</span><b>${money(T.tax)}</b><span class=\"big\">Net total</span><b class=\"big\">${money(T.net)}</b>`;const tpi=$('#pTaxPct');if(tpi)tpi.onchange=()=>{POS.taxPct=N(tpi.value);drawTotals()};const bvi=$('#pBillVal'),bti=$('#pBillType');if(bvi&&bti){const bw=()=>{POS.billDisc={type:bti.value,val:N(bvi.value)};applyBillDisc();POS.items.forEach((it,ix)=>{const c=$(`#pGridBody [data-amt="${ix}"]`);if(c)c.innerHTML=fmt(it.gross-it.disc)+(N(it.freePcs)?`<br><small class="muted">+${N(it.freePcs)} free</small>`:'')});drawTotals()};bvi.onchange=bw;bti.onchange=bw}};
@@ -2631,7 +2638,7 @@ VIEWS.pos=el=>{
     const inCart=sum(POS.items.filter(i=>i.productId===p.id),i=>soldQty(i));const st=whStockOf(p.id,V('pWH'),POS.editId)-inCart;
     if(pcs+freePcs>st&&!S().allowNegativeStock)return toast(`Not enough stock. Only ${splitPcs(p,st)} available.`,true);
     const rateRaw=N(V('pRate'))||(V('pRatePer')==='ctn'?r2(priceFor(p,byId('shops',V('pShop')))*N(p.packing)):priceFor(p,byId('shops',V('pShop'))));const rate=V('pRatePer')==='ctn'?r2(rateRaw/N(p.packing)):rateRaw;const gross=r2(pcs*rate);const dt=V('pDType'),dv=N(V('pDVal'));
-    const disc=r2(dt==='pct'?gross*dv/100:dt==='pc'?pcs*dv:dv);
+    const disc=Math.max(0,Math.min(r2(dt==='pct'?gross*dv/100:dv),gross));
     POS.items.push({productId:p.id,name:p.name,brand:p.brand||'',packing:N(p.packing),pcs,freePcs,rate,rateBasis:V('pRatePer'),rateCtn:r2(rate*N(p.packing)),retail:N(p.retailPc),gross,discType:dt,discVal:dv,disc,cost:r2(costPerPc(p.id))});
     $('#pHint').textContent='';draw();const np=$('#pProd');if(np)np.focus();
   };
@@ -2646,7 +2653,7 @@ VIEWS.pos=el=>{
     else if(f==='dt')it.discType=val;
     else if(f==='dv')it.discVal=N(val);
     const pr=byId('products',it.productId);it.freePcs=N(pr&&pr.schemeBuy)>0?Math.floor(it.pcs/N(pr.schemeBuy))*N(pr.schemeFree):0;
-    it.gross=r2(it.pcs*it.rate);it.disc=r2(it.discType==='pct'?it.gross*N(it.discVal)/100:it.discType==='pc'?it.pcs*N(it.discVal):N(it.discVal));
+    it.gross=r2(it.pcs*it.rate);it.disc=lineDiscOf(it);
     applyBillDisc();const cell=$(`#pGridBody [data-amt="${ix}"]`);if(cell)cell.innerHTML=fmt(it.gross-it.disc)+(N(it.freePcs)?`<br><small class="muted">+${N(it.freePcs)} free</small>`:'');
     if(f==='per'){const ri=$(`#pGridBody [data-ix="${ix}"][data-f="rate"]`);if(ri)ri.value=it.rateBasis==='ctn'?it.rateCtn:it.rate}
     if(f==='name')draw();
@@ -2699,16 +2706,23 @@ function invoiceBody(iv){
   const sh=byId('shops',iv.shopId)||{};let prevDue=iv.shopId?shopDue(iv.shopId):0;
   if(DB.invoices.includes(iv)&&iv.shopId){const L=shopLedger(iv.shopId);const ix=L.findIndex(x=>x.type==='Sale invoice'&&x.ref===iv.no);prevDue=ix>=0?r2(L[ix].bal-N(L[ix].dr)):(shopDue(iv.shopId)-invDue(iv))}
   const payable=iv.payType==='credit'?r2(prevDue+N(iv.net)):iv.net;
+  /* Purane bills mein bill discount lines mein banta hua save hai — un par
+     Discount kul wala hi dikhega, alag bill discount line nahi ayegi. */
+  const lineDiscTotal=r2(sum(iv.items,it=>N(it.disc)));
+  const billDiscAmt=N(iv.billDisc&&iv.billDisc.amount);
+  const oldStyle=billDiscAmt>0&&lineDiscTotal>r2(N(iv.discount)-billDiscAmt)+0.01;
+  const showBillDisc=billDiscAmt>0&&!oldStyle;
+  const discShown=showBillDisc?r2(N(iv.discount)-billDiscAmt):N(iv.discount);
   const showRetail=iv.items.some(it=>{const pr=byId('products',it.productId);return pr&&N(pr.retailPc)>0&&N(pr.retailPc)!==N(pr.tradePc)});
-  const invCols=[{t:'#'},{t:'SKU'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1}];if(showRetail)invCols.push({t:'Retail',n:1});invCols.push({t:'Amount',n:1});
+  const invCols=[{t:'#'},{t:'SKU'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1}];if(showRetail)invCols.push({t:'Retail',n:1});invCols.push({t:'Amount',n:1},{t:'Discount',n:1},{t:'Net',n:1});
   /* Amount column GROSS (Khan 2026-12-14): Qty x Rate, discount lines mein
      taqseem nahi hota — kul discount neeche aik baar minus hota hai. */
-  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,packLabel(byId('products',it.productId)||{packing:pk}),ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross));return row});
+  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,packLabel(byId('products',it.productId)||{packing:pk}),ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross),N(it.disc)>0?fmt(it.disc):'—',fmt(it.gross-N(it.disc)));return row});
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
    ${tableHTMLPrint(invCols,invRows)}
-   <table class="tot"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount${iv.billDisc&&N(iv.billDisc.amount)>0?` <small>(bill discount ${fmt(iv.billDisc.amount)} shamil hai)</small>`:''}</td><td class="n">${fmt(iv.discount)}</td></tr>${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
+   <table class="tot"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount</td><td class="n">${fmt(discShown)}</td></tr>${showBillDisc?`<tr><td>Bill discount</td><td class="n">${fmt(billDiscAmt)}</td></tr>`:''}${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
    <tr><td>Net (this bill)</td><td class="n">${fmt(iv.net)}</td></tr>${iv.payType==='credit'?`<tr><td>Previous balance</td><td class="n">${fmt(prevDue)}</td></tr><tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`:`<tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`}</table>
    <div class="words">Amount in words: <b>Rupees ${numWords(payable)} only</b></div>`;
 }
