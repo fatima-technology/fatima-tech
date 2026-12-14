@@ -1341,7 +1341,7 @@ function table(cols,rows,foot,opts){
   if(!rows.length)return`<div class="tbl"><div class="empty">No records yet.</div></div>`;
   const h=cols.map(c=>`<th class="${c.n?'n':''}">${esc(c.t)}</th>`).join('');
   const b=rows.map(r=>'<tr>'+r.map((v,i)=>`<td class="${cols[i]&&cols[i].n?'n':''}">${v}</td>`).join('')+'</tr>').join('');
-  const fo=foot?'<tfoot><tr>'+foot.map((v,i)=>`<td class="${cols[i]&&cols[i].n?'n':''}">${v}</td>`).join('')+'</tr></tfoot>':'';
+  let fci=0;const fo=foot?'<tfoot><tr>'+foot.map(v=>{if(v&&typeof v==='object'){fci+=v.span||1;return`<td colspan="${v.span||1}">${v.html}</td>`}const c=cols[fci++];return`<td class="${c&&c.n?'n':''}">${v}</td>`}).join('')+'</tr></tfoot>':'';
   const tbl=`<div class="tbl"><table><thead><tr>${h}</tr></thead><tbody>${b}</tbody>${fo}</table></div>`;
   if(!opts||!opts.dt)return tbl;
   return`<div class="dtwrap">${dtBarHTML()}${tbl}${dtFootHTML()}</div>`;
@@ -1973,7 +1973,7 @@ function printDoc(type,body,o){
   const imgs=Array.from(d.images);let left=imgs.length;if(!left)setTimeout(go,150);else imgs.forEach(im=>{const done=()=>{if(--left===0)setTimeout(go,100)};im.complete?done():(im.onload=im.onerror=done)});
   return fr;
 }
-function tableHTMLPrint(cols,rows,foot){return`<table><thead><tr>${cols.map(c=>`<th class="${c.n?'n':''}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map((v,i)=>`<td class="${cols[i]&&cols[i].n?'n':''}">${esc(v)}</td>`).join('')+'</tr>').join('')}</tbody>${foot?`<tfoot><tr>${foot.map((v,i)=>`<td class="${cols[i]&&cols[i].n?'n':''}"><b>${esc(v)}</b></td>`).join('')}</tr></tfoot>`:''}</table>`}
+function tableHTMLPrint(cols,rows,foot){return`<table><thead><tr>${cols.map(c=>`<th class="${c.n?'n':''}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map((v,i)=>`<td class="${cols[i]&&cols[i].n?'n':''}">${esc(v)}</td>`).join('')+'</tr>').join('')}</tbody>${foot?`<tfoot><tr>${(()=>{let ci=0;return foot.map(v=>{if(v&&typeof v==='object'){ci+=v.span||1;return`<td colspan="${v.span||1}"><b>${v.html}</b></td>`}const c=cols[ci++];return`<td class="${c&&c.n?'n':''}"><b>${esc(v)}</b></td>`}).join('')})()}</tr></tfoot>`:''}</table>`}
 
 /* ---------- Excel / PDF export ---------- */
 function exportExcel(name,cols,rows,foot){
@@ -2801,8 +2801,11 @@ const plFoot=rows=>['Total','','','','',sum(rows,r=>Math.floor(r.pcs/r.packing))
    nahi, Amount full amount, Total ke sath chota discount aur total amount. */
 function plFootDisc(inv){
   const disc=r2(sum(inv,i=>N(i.discount))),net=r2(sum(inv,i=>N(i.net)));
-  return disc>0?` <small>(discount ${fmt(disc)} — total ${fmt(net)})</small>`:'';
+  return disc>0?` <small style="font-size:.78em;font-weight:400">(discount ${fmt(disc)} — total ${fmt(net)})</small>`:'';
 }
+/* Total label pehle 5 columns (S#..Packing) par phaila hota hai — S# wale
+   chhote column mein lamba label dalne se poori table dab jati thi. */
+function plFootRow(rows,inv,fx){return[{html:'Total'+plFootDisc(inv),span:5},...fx(plFoot(rows).slice(5))]}
 function plBookers(dateType,date,smId){const ids=[...new Set(activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!smId||i.supplymanId===smId)).map(i=>i.bookerId))];return ids.map(id=>({id,name:(byId('users',id)||{}).name||(activeInv().find(i=>i.bookerId===id)||{}).bookerName||'Booker'})).sort((a,b)=>a.name.localeCompare(b.name))}
 /* Booker ke pending bills route ke hisaab se group — aik din 2 route hon to
    har route ki alag picklist banti hai (Khan 2026-12-12). */
@@ -2853,7 +2856,7 @@ function picklistPrintBody(p){
   const rows=Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name));const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
   const sms=[...new Set(inv.map(i=>i.supplyman).filter(Boolean))].join(', ');
   return`<div class="meta"><div><b>Picklist #:</b> ${esc(p.no)}</div><div><b>${p.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p.date)}</div><div><b>Booker:</b> ${esc(p.label)}</div><div><b>Supply man:</b> ${esc(sms||'—')}</div><div><b>Invoices:</b> ${inv.length} • <b>Shops:</b> ${new Set(inv.map(i=>i.shopId)).size}</div><div><b>Total cartons:</b> ${sum(rows,r=>Math.floor(r.pcs/r.packing))}</div></div>`+
-   tableHTMLPrint(PL_COLS,rows.map((r,ix)=>fx(plRow(r,ix))),(()=>{const f=fx(plFoot(rows));f[0]='Total'+plFootDisc(inv);return f})())+
+   tableHTMLPrint(PL_COLS,rows.map((r,ix)=>fx(plRow(r,ix))),plFootRow(rows,inv,fx))+
    `<h4>Invoices / shops</h4>`+tableHTMLPrint([{t:'S#',n:1},{t:'Inv #'},{t:'Shop'},{t:'Route'},{t:'Type'},{t:'Amount',n:1}],inv.map((i,ix)=>[ix+1,i.no,i.shopName,i.route,i.payType==='cash'?'Cash':'Credit',fmt(i.net)]),['','','','','Total',fmt(sum(inv,i=>i.net))]);
 }
 function picklistTotalBody(recs){
@@ -2862,7 +2865,7 @@ function picklistTotalBody(recs){
   const rows=Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name));const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
   const p0=recs[0]||{};
   return`<div class="meta"><div><b>Total vehicle load</b></div><div><b>${p0.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p0.date)}</div><div><b>Bookers:</b> ${recs.length}</div><div><b>Invoices:</b> ${inv.length}</div></div>`+
-   tableHTMLPrint(PL_COLS,rows.map((r,ix)=>fx(plRow(r,ix))),(()=>{const f=fx(plFoot(rows));f[0]='Total'+plFootDisc(inv);return f})())+
+   tableHTMLPrint(PL_COLS,rows.map((r,ix)=>fx(plRow(r,ix))),plFootRow(rows,inv,fx))+
    `<h4>Booker wise summary</h4>`+tableHTMLPrint([{t:'S#',n:1},{t:'Booker'},{t:'Invoices',n:1},{t:'Cartons',n:1},{t:'Amount',n:1}],recs.map((p,ix)=>{const pi=DB.invoices.filter(i=>p.invoices.includes(i.no)&&i.status!=='cancelled');const pa={};pi.forEach(i=>i.items.forEach(it=>pa[it.productId]=(pa[it.productId]||0)+soldQty(it)));return[ix+1,p.label,pi.length,sum(Object.entries(pa),e=>Math.floor(e[1]/((byId('products',e[0])||{}).packing||1))),fmt(p.amount)]}),['','Total',inv.length,sum(rows,r=>Math.floor(r.pcs/r.packing)),fmt(sum(recs,p=>p.amount))]);
 }
 let JP={bookerId:'',weekday:new Date().getDay()};
@@ -2905,9 +2908,9 @@ VIEWS.picklist=el=>{
     const routeWise=$('#plRoute')&&$('#plRoute').checked;
     $('#plOut').innerHTML=bks.map(b=>{const groups=plGroups(V('plDT'),V('plD'),b.id,V('plS'),routeWise);
      return groups.map(g=>{const d=g.data;const head=b.name+(g.label?' — '+g.label:'');
-      return`<h4 style="margin:16px 0 6px">${esc(head)} — ${d.inv.length} invoices • ${money(sum(d.inv,i=>i.net))}</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),(()=>{const f=fx(plFoot(d.rows));f[0]='Total'+plFootDisc(d.inv);return f})())+
+      return`<h4 style="margin:16px 0 6px">${esc(head)} — ${d.inv.length} invoices • ${money(sum(d.inv,i=>i.net))}</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),plFootRow(d.rows,d.inv,fx))+
      (d.inv.length?`<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Inv #</th><th>Shop</th><th>Delivery date — picklist se pehle yahin badlein</th><th class="n">Amount</th></tr></thead><tbody>${d.inv.map(i=>`<tr><td>${esc(i.no)}</td><td>${esc(i.shopName)}</td><td><input type="date" data-pldd="${i.id}" value="${i.deliveryDate||i.date}" style="padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--field-bg);color:var(--ink)"></td><td class="n">${fmt(i.net)}</td></tr>`).join('')}</tbody></table></div>`:'')}).join('')}).join('')+
-     (bks.length>1?(()=>{const d=picklistData(V('plDT'),V('plD'),'',V('plS'));return`<h4 style="margin:18px 0 6px">Total vehicle load (all bookers)</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),(()=>{const f=fx(plFoot(d.rows));f[0]='Total'+plFootDisc(d.inv);return f})())})():'');
+     (bks.length>1?(()=>{const d=picklistData(V('plDT'),V('plD'),'',V('plS'));return`<h4 style="margin:18px 0 6px">Total vehicle load (all bookers)</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),plFootRow(d.rows,d.inv,fx))})():'');
     $$('#plOut [data-pldd]').forEach(inp=>inp.onchange=()=>{const iv=byId('invoices',inp.dataset.pldd);if(!iv)return;if(!guard(inp.value)){inp.value=iv.deliveryDate||iv.date;return}iv.deliveryDate=inp.value;log('Sales','Delivery date changed',iv.no,fmtDate(inp.value));save();toast('Delivery date badal gayi — '+iv.no+' → '+fmtDate(inp.value));gen()});
     return bks};
   $('#plGen').onclick=gen;['plDT','plD','plB','plS','plRoute'].forEach(i=>$('#'+i).onchange=gen);
