@@ -2715,11 +2715,17 @@ function invoiceBody(iv){
   const discShown=showBillDisc?r2(N(iv.discount)-billDiscAmt):N(iv.discount);
   const showRetail=iv.items.some(it=>{const pr=byId('products',it.productId);return pr&&N(pr.retailPc)>0&&N(pr.retailPc)!==N(pr.tradePc)});
   /* Discount/Net columns hamesha rehte hain (Khan 2026-12-14): jis product par
-     khud se discount select kiya ho wahan amount, baqi par --. */
+     khud se discount select kiya ho wahan amount, baqi par --. Agar discount
+     poore bill ka hai aur lines mein banta hua save hai (sab lines par aik hi
+     % ratio), to lines par -- ayega, discount sirf neeche totals mein. */
+  const discLines=iv.items.filter(it=>N(it.disc)>0&&N(it.gross)>0);
+  const billLevelDisc=discLines.length>1&&discLines.length===iv.items.length&&
+    discLines.every(it=>Math.abs(N(it.disc)/N(it.gross)-N(discLines[0].disc)/N(discLines[0].gross))<0.001);
+  const lineDiscShown=it=>!billLevelDisc&&N(it.disc)>0;
   const invCols=[{t:'#'},{t:'SKU'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1}];if(showRetail)invCols.push({t:'Retail',n:1});invCols.push({t:'Amount',n:1},{t:'Discount',n:1},{t:'Net',n:1});
   /* Amount column GROSS (Khan 2026-12-14): Qty x Rate, discount lines mein
      taqseem nahi hota — kul discount neeche aik baar minus hota hai. */
-  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,packLabel(byId('products',it.productId)||{packing:pk}),ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross),N(it.disc)>0?fmt(it.disc):'--',N(it.disc)>0?fmt(it.gross-N(it.disc)):'--');return row});
+  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,packLabel(byId('products',it.productId)||{packing:pk}),ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross),lineDiscShown(it)?fmt(it.disc):'--',lineDiscShown(it)?fmt(it.gross-N(it.disc)):'--');return row});
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
@@ -2791,11 +2797,11 @@ function picklistData(dateType,date,bookerId,smId,route){
 const PL_COLS=[{t:'S#',n:1},{t:'SKU'},{t:'Product'},{t:'Brand'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Loose pcs',n:1},{t:'Total pcs',n:1},{t:'Amount',n:1}];
 const plRow=(r,ix)=>[ix+1,r.sku||'',r.name,r.brand||'',r.packing>1?r.packing+' pcs / ctn':(r.unit||'Piece'),Math.floor(r.pcs/r.packing),r.pcs%r.packing,r.pcs,r.amount];
 const plFoot=rows=>['Total','','','','',sum(rows,r=>Math.floor(r.pcs/r.packing)),sum(rows,r=>r.pcs%r.packing),sum(rows,r=>r.pcs),sum(rows,r=>r.amount)];
-/* Picklist ke neeche subtotal (Khan 2026-12-14): Amount column full amount,
-   neeche chota sa discount aur phir total amount. */
-function plSubtotal(inv){
-  const gross=r2(sum(inv,i=>N(i.gross))),disc=r2(sum(inv,i=>N(i.discount))),net=r2(sum(inv,i=>N(i.net)));
-  return `<table class="tot"><tr><td>Sub total (full amount)</td><td class="n">${fmt(gross)}</td></tr>${disc>0?`<tr><td><small>Discount</small></td><td class="n"><small>${fmt(disc)}</small></td></tr>`:''}<tr><td><b>Total amount</b></td><td class="n"><b>${fmt(net)}</b></td></tr></table>`;
+/* Picklist Total row mein hi chota sa discount (Khan 2026-12-14): alag row
+   nahi, Amount full amount, Total ke sath chota discount aur total amount. */
+function plFootDisc(inv){
+  const disc=r2(sum(inv,i=>N(i.discount))),net=r2(sum(inv,i=>N(i.net)));
+  return disc>0?` <small>(discount ${fmt(disc)} — total ${fmt(net)})</small>`:'';
 }
 function plBookers(dateType,date,smId){const ids=[...new Set(activeInv().filter(i=>!i.picklist&&i[dateType]===date&&(!smId||i.supplymanId===smId)).map(i=>i.bookerId))];return ids.map(id=>({id,name:(byId('users',id)||{}).name||(activeInv().find(i=>i.bookerId===id)||{}).bookerName||'Booker'})).sort((a,b)=>a.name.localeCompare(b.name))}
 /* Booker ke pending bills route ke hisaab se group — aik din 2 route hon to
@@ -2847,7 +2853,7 @@ function picklistPrintBody(p){
   const rows=Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name));const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
   const sms=[...new Set(inv.map(i=>i.supplyman).filter(Boolean))].join(', ');
   return`<div class="meta"><div><b>Picklist #:</b> ${esc(p.no)}</div><div><b>${p.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p.date)}</div><div><b>Booker:</b> ${esc(p.label)}</div><div><b>Supply man:</b> ${esc(sms||'—')}</div><div><b>Invoices:</b> ${inv.length} • <b>Shops:</b> ${new Set(inv.map(i=>i.shopId)).size}</div><div><b>Total cartons:</b> ${sum(rows,r=>Math.floor(r.pcs/r.packing))}</div></div>`+
-   tableHTMLPrint(PL_COLS,rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(rows)))+plSubtotal(inv)+
+   tableHTMLPrint(PL_COLS,rows.map((r,ix)=>fx(plRow(r,ix))),(()=>{const f=fx(plFoot(rows));f[0]='Total'+plFootDisc(inv);return f})())+
    `<h4>Invoices / shops</h4>`+tableHTMLPrint([{t:'S#',n:1},{t:'Inv #'},{t:'Shop'},{t:'Route'},{t:'Type'},{t:'Amount',n:1}],inv.map((i,ix)=>[ix+1,i.no,i.shopName,i.route,i.payType==='cash'?'Cash':'Credit',fmt(i.net)]),['','','','','Total',fmt(sum(inv,i=>i.net))]);
 }
 function picklistTotalBody(recs){
@@ -2856,7 +2862,7 @@ function picklistTotalBody(recs){
   const rows=Object.values(agg).sort((a,b)=>((a.brand||'')+a.name).localeCompare((b.brand||'')+b.name));const fx=a=>a.map(v=>typeof v==='number'?fmt(v):v);
   const p0=recs[0]||{};
   return`<div class="meta"><div><b>Total vehicle load</b></div><div><b>${p0.dateType==='date'?'Order':'Delivery'} date:</b> ${fmtDate(p0.date)}</div><div><b>Bookers:</b> ${recs.length}</div><div><b>Invoices:</b> ${inv.length}</div></div>`+
-   tableHTMLPrint(PL_COLS,rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(rows)))+plSubtotal(inv)+
+   tableHTMLPrint(PL_COLS,rows.map((r,ix)=>fx(plRow(r,ix))),(()=>{const f=fx(plFoot(rows));f[0]='Total'+plFootDisc(inv);return f})())+
    `<h4>Booker wise summary</h4>`+tableHTMLPrint([{t:'S#',n:1},{t:'Booker'},{t:'Invoices',n:1},{t:'Cartons',n:1},{t:'Amount',n:1}],recs.map((p,ix)=>{const pi=DB.invoices.filter(i=>p.invoices.includes(i.no)&&i.status!=='cancelled');const pa={};pi.forEach(i=>i.items.forEach(it=>pa[it.productId]=(pa[it.productId]||0)+soldQty(it)));return[ix+1,p.label,pi.length,sum(Object.entries(pa),e=>Math.floor(e[1]/((byId('products',e[0])||{}).packing||1))),fmt(p.amount)]}),['','Total',inv.length,sum(rows,r=>Math.floor(r.pcs/r.packing)),fmt(sum(recs,p=>p.amount))]);
 }
 let JP={bookerId:'',weekday:new Date().getDay()};
@@ -2899,9 +2905,9 @@ VIEWS.picklist=el=>{
     const routeWise=$('#plRoute')&&$('#plRoute').checked;
     $('#plOut').innerHTML=bks.map(b=>{const groups=plGroups(V('plDT'),V('plD'),b.id,V('plS'),routeWise);
      return groups.map(g=>{const d=g.data;const head=b.name+(g.label?' — '+g.label:'');
-      return`<h4 style="margin:16px 0 6px">${esc(head)} — ${d.inv.length} invoices • ${money(sum(d.inv,i=>i.net))}</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(d.rows)))+plSubtotal(d.inv)+
+      return`<h4 style="margin:16px 0 6px">${esc(head)} — ${d.inv.length} invoices • ${money(sum(d.inv,i=>i.net))}</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),(()=>{const f=fx(plFoot(d.rows));f[0]='Total'+plFootDisc(d.inv);return f})())+
      (d.inv.length?`<div class="tbl" style="margin-top:8px"><table><thead><tr><th>Inv #</th><th>Shop</th><th>Delivery date — picklist se pehle yahin badlein</th><th class="n">Amount</th></tr></thead><tbody>${d.inv.map(i=>`<tr><td>${esc(i.no)}</td><td>${esc(i.shopName)}</td><td><input type="date" data-pldd="${i.id}" value="${i.deliveryDate||i.date}" style="padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--field-bg);color:var(--ink)"></td><td class="n">${fmt(i.net)}</td></tr>`).join('')}</tbody></table></div>`:'')}).join('')}).join('')+
-     (bks.length>1?(()=>{const d=picklistData(V('plDT'),V('plD'),'',V('plS'));return`<h4 style="margin:18px 0 6px">Total vehicle load (all bookers)</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),fx(plFoot(d.rows)))+plSubtotal(d.inv)})():'');
+     (bks.length>1?(()=>{const d=picklistData(V('plDT'),V('plD'),'',V('plS'));return`<h4 style="margin:18px 0 6px">Total vehicle load (all bookers)</h4>`+table(PL_COLS,d.rows.map((r,ix)=>fx(plRow(r,ix))),(()=>{const f=fx(plFoot(d.rows));f[0]='Total'+plFootDisc(d.inv);return f})())})():'');
     $$('#plOut [data-pldd]').forEach(inp=>inp.onchange=()=>{const iv=byId('invoices',inp.dataset.pldd);if(!iv)return;if(!guard(inp.value)){inp.value=iv.deliveryDate||iv.date;return}iv.deliveryDate=inp.value;log('Sales','Delivery date changed',iv.no,fmtDate(inp.value));save();toast('Delivery date badal gayi — '+iv.no+' → '+fmtDate(inp.value));gen()});
     return bks};
   $('#plGen').onclick=gen;['plDT','plD','plB','plS','plRoute'].forEach(i=>$('#'+i).onchange=gen);
