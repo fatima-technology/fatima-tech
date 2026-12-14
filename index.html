@@ -2676,8 +2676,7 @@ VIEWS.pos=el=>{
   const saveInv=async print=>{
     let edNow=ed;
     if(!edNow&&invLimitReached())return showBuyDialog();
-    const shop=byId('shops',V('pShop'));if(!shop)return toast('Select a shop.',true);const lateEd=!!edNow&&isAdmin()&&V('pDate')===edNow.date&&isLocked(edNow.date); /* admin: day-end ke baad bhi invoice edit, date wohi rahe */
-    if(!lateEd&&!guard(V('pDate'),edNow&&edNow.date))return;
+    const shop=byId('shops',V('pShop'));if(!shop)return toast('Select a shop.',true);if(!guard(V('pDate'),edNow&&edNow.date))return;
     if(!POS.items.length){if(findP()&&(N(V('pCtn'))||N(V('pPcs')))){commitDraft();if(!POS.items.length)return}else return toast('Add at least one item.',true)}
     await freshSync();
     if(edNow){edNow=byId('invoices',POS.editId);if(!edNow)return toast('Ye invoice doosri device se change ya delete ho chuki hai — save nahi ho sakta.',true)}
@@ -2687,7 +2686,7 @@ VIEWS.pos=el=>{
     if(V('pPay')==='credit'&&N(shop.creditLimit)&&due+T.net>N(shop.creditLimit)){if(S().creditLimitBlock)return toast('Credit limit exceeded. Order not saved.',true);if(!confirm('This exceeds the credit limit. Save anyway?'))return}
     const bk=byId('users',V('pBooker')),sm=byId('users',V('pSM'));
     const rec={date:V('pDate'),deliveryDate:V('pDel')||V('pDate'),bookerId:V('pBooker'),bookerName:bk?bk.name||bk.username:'',supplymanId:V('pSM'),supplyman:sm?sm.name||sm.username:'',shopId:shop.id,shopName:shop.name,route:shop.route||'',payType:V('pPay'),accountId:V('pAcc')||'acc_cash',whId:V('pWH'),items:POS.items,billDisc:{type:(POS.billDisc||{}).type||'flat',val:N((POS.billDisc||{}).val),amount:T.bdAmt},schemes:applied.map(a=>a.scheme.name+' — '+a.benefit),gross:T.g,discount:T.d,tax:T.tax,taxPct:T.tp,net:T.net};
-    let iv;if(edNow){Object.assign(edNow,rec,{editedBy:ME.username,editedAt:nowStamp()});iv=edNow;log('Sales',lateEd?'Invoice edited after day end':'Invoice edited',edNow.no,money(T.net))}
+    let iv;if(edNow){Object.assign(edNow,rec,{editedBy:ME.username,editedAt:nowStamp()});iv=edNow;log('Sales','Invoice edited',edNow.no,money(T.net))}
     else{DB.meta.invMade=invUsed()+1;iv={id:uid(),no:nextNo('inv',S().invoicePrefix||'INV-'),status:'booked',createdBy:ME.username,createdAt:nowStamp(),...rec};DB.invoices.push(iv);log('Sales','Invoice created',iv.no,shop.name+' '+money(T.net))}
     applied.filter(a=>a.scheme.claimable&&a.value>0).forEach(a=>{DB.claims.push({id:uid(),no:nextNo('clm',S().claimPrefix||'CLM-'),date:rec.date,supplier:a.scheme.company||'Company',productId:a.productId||(iv.items[0]||{}).productId||'',productName:a.productId?((byId('products',a.productId)||{}).name||'Scheme'):'Scheme benefit',type:'Scheme',pcs:a.freePcs||0,rate:a.freePcs?r2(a.value/a.freePcs):0,amount:r2(a.value),deductStock:false,reason:'Auto claim — '+a.scheme.name+' on '+iv.no,auto:true,schemeId:a.scheme.id,invoiceNo:iv.no,status:'pending',by:ME.username})});
     save();if(typeof Cloud!=='undefined'&&Cloud.ready&&Cloud.pending())Cloud.push(true);POS={items:[],editId:null};toast('Invoice '+iv.no+' saved.'+(applied.length?' 🎁 '+applied.map(a=>a.scheme.name).join(', '):''));if(print)printInvoice(iv);render();
@@ -2702,7 +2701,9 @@ function invoiceBody(iv){
   const payable=iv.payType==='credit'?r2(prevDue+N(iv.net)):iv.net;
   const showRetail=iv.items.some(it=>{const pr=byId('products',it.productId);return pr&&N(pr.retailPc)>0&&N(pr.retailPc)!==N(pr.tradePc)});
   const invCols=[{t:'#'},{t:'SKU'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1}];if(showRetail)invCols.push({t:'Retail',n:1});invCols.push({t:'Amount',n:1});
-  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,pk>1?pk+' pcs / ctn':pk,ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross-it.disc));return row});
+  /* Amount column GROSS (Khan 2026-12-14): Qty x Rate, discount lines mein
+     taqseem nahi hota — kul discount neeche aik baar minus hota hai. */
+  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,packLabel(byId('products',it.productId)||{packing:pk}),ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross));return row});
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
@@ -2733,7 +2734,7 @@ VIEWS.invoices=el=>{
     $$('#ivOut [data-ck]').forEach(c=>c.onchange=updSel);updSel();
     $$('#ivOut [data-pr]').forEach(b=>b.onclick=()=>printInvoice(byId('invoices',b.dataset.pr)));
     $$('#ivOut [data-vw]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.vw);printDoc('invoice',invoiceBody(iv),{view:true})});
-    $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{if(!can('edit'))return noRight('edit');const iv=byId('invoices',b.dataset.ed);if(!isAdmin()&&!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id,billDisc:iv.billDisc?{type:iv.billDisc.type,val:iv.billDisc.val}:null};go('pos')});
+    $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{if(!can('edit'))return noRight('edit');const iv=byId('invoices',b.dataset.ed);if(!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id,billDisc:iv.billDisc?{type:iv.billDisc.type,val:iv.billDisc.val}:null};go('pos')});
     $$('#ivOut [data-del]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.del);if(!guard(iv.date))return;confirmBox(`Delete invoice ${iv.no} permanently? (Better to cancel it from "Returns" so the record is kept.)`,()=>{DB.invoices=DB.invoices.filter(x=>x.id!==iv.id);DB.collections=DB.collections.filter(c=>c.invoiceId!==iv.id);log('Sales','Invoice deleted',iv.no,money(iv.net));save();run();toast('Deleted.')})});
   };
   ['ivFrom','ivTo','ivDT','ivQ','ivSt','ivBk'].forEach(id=>$('#'+id).oninput=run);
