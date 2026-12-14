@@ -2714,10 +2714,14 @@ function invoiceBody(iv){
   const showBillDisc=billDiscAmt>0&&!oldStyle;
   const discShown=showBillDisc?r2(N(iv.discount)-billDiscAmt):N(iv.discount);
   const showRetail=iv.items.some(it=>{const pr=byId('products',it.productId);return pr&&N(pr.retailPc)>0&&N(pr.retailPc)!==N(pr.tradePc)});
-  const invCols=[{t:'#'},{t:'SKU'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1}];if(showRetail)invCols.push({t:'Retail',n:1});invCols.push({t:'Amount',n:1},{t:'Discount',n:1},{t:'Net',n:1});
+  /* Discount/Net columns sirf tab jab kisi khaas product par discount ho
+     (Khan 2026-12-14). Poore bill ka discount ho to columns nahi aate,
+     discount sirf neeche totals mein minus hota hai. */
+  const showLineDisc=iv.items.some(it=>N(it.disc)>0);
+  const invCols=[{t:'#'},{t:'SKU'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1}];if(showRetail)invCols.push({t:'Retail',n:1});invCols.push({t:'Amount',n:1});if(showLineDisc)invCols.push({t:'Discount',n:1},{t:'Net',n:1});
   /* Amount column GROSS (Khan 2026-12-14): Qty x Rate, discount lines mein
      taqseem nahi hota — kul discount neeche aik baar minus hota hai. */
-  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,packLabel(byId('products',it.productId)||{packing:pk}),ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross),N(it.disc)>0?fmt(it.disc):'—',fmt(it.gross-N(it.disc)));return row});
+  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,packLabel(byId('products',it.productId)||{packing:pk}),ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross));if(showLineDisc)row.push(N(it.disc)>0?fmt(it.disc):'',N(it.disc)>0?fmt(it.gross-N(it.disc)):'');return row});
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
