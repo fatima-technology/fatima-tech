@@ -1265,7 +1265,27 @@ function dayLockCheck(nowMs){
   const now=nowMs==null?effNow():nowMs,pend=dayLockPendingAll(now);
   if(!pend.length)return{pending:'',locked:false,deadline:0};
   const dl=new Date(addDays(pend[0],1)+'T10:00:00').getTime();
-  return{pending:pend[0],locked:now>=dl,deadline:dl};
+  /* Developer unlock ke baad laptop ki date/time peeche karne se system
+     kaam ke liye khul jata hai taake pending kaam poora ho sake (Khan
+     2026-12-15). Baghair developer unlock ke clock peeche karna nahi chalta. */
+  const backOk=DB.meta.clockBackOk===pend[0]&&Date.now()<dl;
+  return{pending:pend[0],locked:now>=dl&&!backOk,deadline:dl,clockBack:backOk};
+}
+/* Adhura kaam (Khan 2026-12-15): picklist ke baghair bills ya pending
+   recovery reh jaye to day-end NAHI hoga — pehle wo kaam poora hoga.
+   Lock lag jaye to developer laptop ki date/time peeche karke kaam
+   poora karwayega, phir day-end hoga. */
+function dayEndBlockers(d){
+  const out=[];
+  const noPl=DB.invoices.filter(i=>i.date===d&&i.status!=='cancelled'&&!i.picklist);
+  if(noPl.length)out.push(noPl.length+' bill ki picklist nahi bani ('+noPl.map(i=>i.no).join(', ')+')');
+  const pend=DB.recoveries.filter(r=>r.date===d&&r.status==='pending');
+  if(pend.length)out.push(pend.length+' recovery pending hai — approve nahi hui ('+pend.map(r=>r.shopName+' Rs '+fmt(r.amount)).join('; ')+')');
+  return out;
+}
+function dayEndBlockedMsg(dates){
+  const lines=dates.flatMap(d=>dayEndBlockers(d).map(b=>fmtDate(d)+': '+b));
+  return lines.length?lines:null;
 }
 function doDayEnd(d,note){
   const p=pnl(d,d);
@@ -1274,8 +1294,13 @@ function doDayEnd(d,note){
 }
 function dayLockResolve(){
   const dates=dayLockPendingAll();if(!dates.length)return;
+  const blocked=dayEndBlockedMsg(dates);
+  if(blocked){
+    modal('Day-end nahi ho sakta — kaam adhura hai',`<p style="color:var(--bad,#c62828);font-weight:700">⛔ Pehle pending kaam poora karein, phir day-end hoga:</p><ul>${blocked.map(b=>'<li>'+esc(b)+'</li>').join('')}</ul><p class="small muted">Lock lag chuka ho to developer laptop ki date/time peeche karke pehle ye kaam poora karwaye, us ke baad day-end karein.</p>`,[]);
+    return;
+  }
   modal('Day end pending hai',`<p>In dinon ka day-end pending hai: <b>${dates.map(fmtDate).join(', ')}</b>.<br>Abhi day-end kar dein to system khul jayega aur in dates tak ki entries lock ho jayengi. Backup bhi download ho jayega.</p>`,
-   [{t:'Day end kar do',pri:1,fn:()=>{dates.forEach(d=>doDayEnd(d,''));DB.meta.lastBackup=Date.now();save();downloadJSON(DB,backupName('dayend_'+dates[dates.length-1]));closeModal();toast('Day end ho gaya — system khul gaya.');render()}}]);
+   [{t:'Day end kar do',pri:1,fn:()=>{dates.forEach(d=>doDayEnd(d,''));delete DB.meta.clockBackOk;DB.meta.lastBackup=Date.now();save();downloadJSON(DB,backupName('dayend_'+dates[dates.length-1]));closeModal();toast('Day end ho gaya — system khul gaya.');render()}}]);
 }
 function dayLockWaive(){
   const dates=dayLockPendingAll();if(!dates.length)return;
@@ -1287,9 +1312,10 @@ function dayLockBanner(v){
   const dates=dayLockPendingAll(),b=document.createElement('div');
   b.className='card';b.style.cssText='margin-bottom:12px;border:2px solid '+(st.locked?'var(--bad,#c62828)':'var(--warn,#ef6c00)');
   if(st.locked&&isDev()){
-    b.innerHTML=`<b>🔒 System staff ke liye lock hai</b> — ${dates.map(fmtDate).join(', ')} ka day-end pending hai. <span style="display:inline-flex;gap:8px;margin-left:8px;flex-wrap:wrap"><button class="btn pri sm" id="dlRes">Day end kar ke kholo</button><button class="btn sm" id="dlWav">Reason likh kar kholo</button></span>`;
+    b.innerHTML=`<div style="color:var(--bad,#c62828);font-weight:800;font-size:16px">⛔ Day-end ka time poora ho gaya hai — koi working nahi ho sakti</div><b>🔒 System staff ke liye lock hai</b> — ${dates.map(fmtDate).join(', ')} ka day-end pending hai. System sirf day-end mang raha hai. <span style="display:inline-flex;gap:8px;margin-left:8px;flex-wrap:wrap"><button class="btn pri sm" id="dlRes">Day end kar ke kholo</button><button class="btn sm" id="dlWav">Reason likh kar kholo</button></span>`;
   }else if(!st.locked){
-    b.innerHTML=`<b>⚠️ Day-end pending hai:</b> ${dates.map(fmtDate).join(', ')} — ${fmtDate(addDays(st.pending,1))} subha 10 baje tak day-end na hua to system lock ho jayega.${canSee('backup')?' <button class="btn pri sm" id="dlRes" style="margin-left:8px">Abhi day end karo</button>':' Admin ko bata dein.'}`;
+    const blocked=dayEndBlockedMsg(dates);
+    b.innerHTML=`<b>⚠️ Day-end pending hai:</b> ${dates.map(fmtDate).join(', ')} — ${fmtDate(addDays(st.pending,1))} subha 10 baje tak day-end na hua to system lock ho jayega.${blocked?'<br><span style="color:var(--bad,#c62828);font-weight:700">Adhura kaam: '+esc(blocked.join(' | '))+' — pehle ye poora karein, phir day-end hoga.</span>':''}${canSee('backup')?' <button class="btn pri sm" id="dlRes" style="margin-left:8px">Abhi day end karo</button>':' Admin ko bata dein.'}`;
   }else return;
   v.prepend(b);
   const r=$('#dlRes');if(r)r.onclick=dayLockResolve;
@@ -1304,8 +1330,8 @@ function dayLockGate(){
   el.style.cssText='position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:rgba(10,12,20,.72)';
   el.innerHTML=`<div class="card" style="max-width:420px;width:100%;text-align:center;padding:28px 24px">
    <div style="font-size:44px;line-height:1">🔒</div>
-   <h2 style="margin:10px 0 6px">System lock hai</h2>
-   <p class="muted">${fmtDate(st.pending)} ka day-end subha 10 baje tak nahi hua, is liye system lock ho gaya hai.<br>Ab sirf <b>developer</b> hi isay khol sakta hai.</p>
+   <div style="color:var(--bad,#c62828);font-weight:800;font-size:18px;line-height:1.35;margin:10px 0 6px">⛔ Day-end ka time poora ho gaya hai — koi working nahi ho sakti</div>
+   <p class="muted">${fmtDate(st.pending)} ka day-end subha 10 baje tak nahi hua. System sirf <b>day-end</b> mang raha hai.<br>Ab sirf <b>developer</b> hi isay khol sakta hai. Koi kaam pending reh gaya ho to developer laptop ki date/time peeche karke pehle wo kaam poora karwaye, phir day-end karein.</p>
    <div class="grid" style="text-align:left">${F('Developer username',inp('dlU','','text','autocapitalize="none" spellcheck="false" autocomplete="off"'))}${F('Developer password',inp('dlP','','password','autocomplete="off"'))}</div>
    <p class="small" id="dlErr" style="color:var(--bad,#c62828);min-height:16px"></p>
    <div class="row mt" style="justify-content:center"><button class="btn pri" id="dlGo">Developer unlock</button><button class="btn" id="dlOut">Logout</button></div></div>`;
@@ -1316,7 +1342,7 @@ function dayLockGate(){
     const un=V('dlU').trim().toLowerCase(),pw=$('#dlP').value;
     const dev=DB.users.find(u=>u.role==='developer'&&u.username.toLowerCase()===un&&u.pass===hashPass(un,pw)&&u.active);
     if(!dev){DL_FAILS++;if(DL_FAILS>=5){DL_WAIT=Date.now()+30000;DL_FAILS=0}$('#dlErr').textContent='Developer username ya password ghalat hai.';return}
-    DL_FAILS=0;ME=dev;rememberSession(dev.id,true);log('Login','Developer unlock (day-end lock)',dev.username);save(true);
+    DL_FAILS=0;ME=dev;rememberSession(dev.id,true);DB.meta.clockBackOk=st.pending;log('Login','Developer unlock (day-end lock)',dev.username);save(true);
     el.remove();startApp();
   };
   return true;
@@ -3832,7 +3858,8 @@ VIEWS.backup=el=>{
   $('#bkPush').onclick=()=>{if(!Cloud.ready)return toast('Connect first.',true);Cloud.push(true);toast('Uploading\u2026')};
   $('#bkPull').onclick=()=>Cloud.pull();
   $('#deGo').onclick=()=>{const d=V('deD');if(d>today())return toast('Day end cannot be done for a future date.',true);if(d<=lastClosed())return toast('Day end is already done up to '+fmtDate(lastClosed())+'.',true);
-    DB.meta.lastBackup=Date.now();doDayEnd(d,V('deN'));save();downloadJSON(DB,backupName('dayend_'+d));toast('Day end complete, backup downloaded.');render()};
+    const blocked=dayEndBlockers(d);if(blocked.length)return modal('Day-end nahi ho sakta — kaam adhura hai',`<p style="color:var(--bad,#c62828);font-weight:700">⛔ Pehle pending kaam poora karein, phir day-end hoga:</p><ul>${blocked.map(b=>'<li>'+esc(fmtDate(d)+': '+b)+'</li>').join('')}</ul>`,[]);
+    DB.meta.lastBackup=Date.now();doDayEnd(d,V('deN'));if(DB.meta.clockBackOk===d)delete DB.meta.clockBackOk;save();downloadJSON(DB,backupName('dayend_'+d));toast('Day end complete, backup downloaded.');render()};
   if($('#deOpen'))$('#deOpen').onclick=()=>{const l=DB.dayEnds.reduce((m,x)=>!m||x.date>m.date?x:m,null);modal('Reopen day end: '+fmtDate(l.date),`<p>This will reopen ${fmtDate(l.date)} and its entries can be changed again. A reason is required; it will go to the activity log.</p>${F('Reason',inp('deWhy'))}`,[{t:'Reopen day end',bad:1,fn:()=>{if(!V('deWhy'))return toast('Enter a reason.',true);DB.dayEnds=DB.dayEnds.filter(x=>x.id!==l.id);log('Backup','Day end reopened',l.date,V('deWhy'));save();closeModal();toast('Day end reopened.');render()}}])};
 };
 
