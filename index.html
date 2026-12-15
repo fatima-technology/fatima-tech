@@ -1547,7 +1547,17 @@ function costPerPc(pid){
 }
 function invCash(iv){return iv.payType==='cash'?N(iv.net):0}
 function invCollected(ivId){if(!CACHE.coll){CACHE.coll={};DB.collections.forEach(c=>CACHE.coll[c.invoiceId]=(CACHE.coll[c.invoiceId]||0)+N(c.amount))}return CACHE.coll[ivId]||0}
-function invDue(iv){if(iv.status==='cancelled')return 0;return N(iv.net)-invCash(iv)-invCollected(iv.id)}
+function invDue(iv){if(iv.status==='cancelled')return 0;
+  /* Due ledger allocation se (Khan 2026-12-15): invoice return, recovery,
+     supply-man collection aur cash — sab minus honge. Pehle sirf cash +
+     collection minus hota tha, is liye return/recovery ke baad bhi list
+     mein poora Due dikhta tha (bill 1923: return 600 + cash 400 ke baad
+     bhi 1,000). Allocation bills-ledger wala hi hai: payment pehle usi
+     bill par, baqi sab se purane open bill par. */
+  if(!iv.shopId)return r2(N(iv.net)-invCash(iv)-invCollected(iv.id));
+  if(!CACHE.alloc)CACHE.alloc={};
+  if(!CACHE.alloc[iv.shopId])CACHE.alloc[iv.shopId]=shopAllocation(iv.shopId).paid;
+  return Math.max(0,r2(N(iv.net)-N(CACHE.alloc[iv.shopId][iv.no]||0)))}
 const approvedRec=()=>DB.recoveries.filter(r=>r.status==='approved');
 function allLedgers(){
   if(CACHE.led)return CACHE.led;const G={};const P=(id,x)=>(G[id]=G[id]||[]).push(x);
