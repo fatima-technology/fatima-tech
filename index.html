@@ -2730,8 +2730,18 @@ VIEWS.pos=el=>{
 };
 function invoiceBody(iv){
   const sh=byId('shops',iv.shopId)||{};let prevDue=iv.shopId?shopDue(iv.shopId):0;
-  if(DB.invoices.includes(iv)&&iv.shopId){const L=shopLedger(iv.shopId);const ix=L.findIndex(x=>x.type==='Sale invoice'&&x.ref===iv.no);prevDue=ix>=0?r2(L[ix].bal-N(L[ix].dr)):(shopDue(iv.shopId)-invDue(iv))}
-  const payable=iv.payType==='credit'?r2(prevDue+N(iv.net)):iv.net;
+  /* Print par wasooli minus karke balance (Khan 2026-12-15): Previous
+     balance aur Total payable ledger ke MAUJOODA balance par honge, bill
+     banne ke waqt wale par nahi — wasooli aa jaye to print par pending
+     purana balance nahi dikhega. */
+  let payable;
+  if(DB.invoices.includes(iv)&&iv.shopId&&iv.payType==='credit'){
+    payable=Math.max(0,r2(shopDue(iv.shopId)));
+    prevDue=Math.max(0,r2(payable-N(iv.net)));
+  }else{
+    if(DB.invoices.includes(iv)&&iv.shopId){const L=shopLedger(iv.shopId);const ix=L.findIndex(x=>x.type==='Sale invoice'&&x.ref===iv.no);prevDue=ix>=0?r2(L[ix].bal-N(L[ix].dr)):(shopDue(iv.shopId)-invDue(iv))}
+    payable=iv.payType==='credit'?r2(prevDue+N(iv.net)):iv.net;
+  }
   /* Purane bills mein bill discount lines mein banta hua save hai — un par
      Discount kul wala hi dikhega, alag bill discount line nahi ayegi. */
   const lineDiscTotal=r2(sum(iv.items,it=>N(it.disc)));
