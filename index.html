@@ -1843,6 +1843,30 @@ function refreshSyncPill(){const p=$('#lgCloudPill');if(p&&p.lastChild)p.lastChi
 /* =====================================================================
    PRINT ENGINE — har print developer ke set kiye format se banta hai
    ===================================================================== */
+/* Print/PDF par professional English (Khan 2026-12-15): report subtitles
+   screen par Roman Urdu rehte hain, print par English ho jate hain. */
+function printSubEn(sub){
+  if(!sub)return sub;
+  const M=[
+   ['ginti likh kar sign karein','write the count and sign'],
+   ['Har booker ke zimme dukano ka kul bakaya (sirf positive bakaya ginā gaya). Booker ke baghair dukanein aakhri row mein hain.','Total outstanding of the shops assigned to each booker (positive balances only). Shops without a booker are in the last row.'],
+   ['Cancelled invoices shamil nahi.','Cancelled invoices are not included.'],
+   ['free pieces ki cost bhi shamil','including the cost of free pieces'],
+   ['Sales = invoices ka net total','Sales = net total of invoices'],
+   ['brand sale = us brand ki lines ka net',"brand sales = net of that brand's lines"],
+   ['Recovery = approved recoveries (tareekh recovery ki apni)','Recovery = approved recoveries (by recovery date)'],
+   ['Sirf wo invoices jin par discount diya gaya.','Only invoices with a discount.'],
+   ['Tax wohi hai jo invoices par lagaya gaya tha.','Tax as charged on the invoices.'],
+   ['Upar wale cards mein har head ka kul kharcha alag dikhaya gaya hai.','The cards above show the total expense for each head separately.'],
+   ['Credit settle wali returns dukaan ke bakaye se kam hoti hain; stock wali wapas godown mein jati hain.','Credit-settled returns reduce the shop balance; stock returns go back to the godown.'],
+   ['Har transaction ka voucher khud banta hai (S&D accounting style) — debit hamesha credit ke barabar','A voucher is generated automatically for every transaction (S&D accounting style) — debit always equals credit'],
+   ['Auto vouchers se bana hua trial balance — debit aur credit barabar hone chahiyein','Trial balance generated from auto vouchers — debit and credit must be equal'],
+   ['Privacy: developer ki activity sirf developer ko nazar aati hai.','Privacy: developer activity is visible to the developer only.']
+  ];
+  let out=String(sub);
+  M.forEach(([a,b])=>{out=out.split(a).join(b)});
+  return out;
+}
 function printHeader(P,title,sub){
   const s=S();let h='';
   const lgA=v=>{const a=String(v||'').split(',').map(Number);return a.length===3&&a.every(isFinite)?a:null};
@@ -1857,7 +1881,7 @@ function printHeader(P,title,sub){
     h+=`<div class="ph">${P.showLogo&&s.logo?`<img class="lg" src="${s.logo}">`:''}<div class="pc">${P.showCompany?`<div class="cn">${esc(s.companyName)}</div><div class="cd">${[s.address,s.phone&&('Ph: '+s.phone),s.ntn&&('NTN: '+s.ntn),s.email].filter(Boolean).map(esc).join(' &nbsp;|&nbsp; ')}</div>`:''}</div>${P.showPrincipal&&s.principalLogo?`<img class="lg" src="${s.principalLogo}">`:''}</div>`;
   }
   if(title)h+=`<div class="pt">${esc(title)}</div>`;
-  if(sub)h+=`<div class="ps">${sub}</div>`;
+  if(sub)h+=`<div class="ps">${printSubEn(sub)}</div>`;
   return h;
 }
 function openLogoDrag(type){
@@ -2021,7 +2045,7 @@ function exportPDF(name,cols,rows,foot,sub,orient){
   doc.setFontSize(15);doc.setFont(undefined,'bold');doc.text(s.companyName||'',W/2,y,{align:'center'});y+=6;
   doc.setFontSize(9);doc.setFont(undefined,'normal');const cd=[s.address,s.phone].filter(Boolean).join(' | ');if(cd){doc.text(cd,W/2,y,{align:'center'});y+=5}
   doc.setFontSize(12);doc.setFont(undefined,'bold');doc.text((P.title?P.title+' — ':'')+name,W/2,y+2,{align:'center'});y+=7;
-  if(sub){doc.setFontSize(9);doc.setFont(undefined,'normal');doc.text(String(sub).replace(/<[^>]+>/g,''),W/2,y,{align:'center'});y+=4}
+  if(sub){doc.setFontSize(9);doc.setFont(undefined,'normal');doc.text(printSubEn(String(sub).replace(/<[^>]+>/g,'')),W/2,y,{align:'center'});y+=4}
   doc.autoTable({startY:y+2,head:[cols.map(c=>c.t)],body:rows.map(r=>r.map(v=>String(v??''))),foot:foot?[foot.map(v=>String(v??''))]:undefined,styles:{fontSize:8,cellPadding:1.6},headStyles:{fillColor:[40,60,66]},footStyles:{fillColor:[230,236,234],textColor:20},
     columnStyles:Object.fromEntries(cols.map((c,i)=>[i,c.n?{halign:'right'}:{}])),
     didDrawPage:()=>{doc.setFontSize(7);doc.setTextColor(120);doc.text((P.footer||'')+'   '+(s.devCredit||'')+'   '+nowStamp(),W/2,doc.internal.pageSize.getHeight()-5,{align:'center'});doc.setTextColor(0)}});
@@ -2881,13 +2905,13 @@ function ginBody(p){
   const rows=Object.values(agg).map((a,ix)=>[ix+1,a.sku||'',a.name,a.packing,splitPcs(a,a.pcs),a.pcs]);
   const sm=(byId('users',p.smId)||{}).name||'';
   return `<div class="meta"><div><b>GIN #:</b> ${esc(p.no)}</div><div><b>Date:</b> ${fmtDate(p.date)}</div><div><b>Booker:</b> ${esc(p.label)}</div>${sm?`<div><b>Supply man:</b> ${esc(sm)}</div>`:''}<div><b>Invoices:</b> ${p.invoices.length}</div></div>
-   <p class="small">Godown se goods issue kar diye gaye hain — neeche sign karke receive karein.</p>
+   <p class="small">Goods have been issued from the godown — please sign below to acknowledge receipt.</p>
    ${tableHTMLPrint([{t:'S#',n:1},{t:'SKU'},{t:'Product'},{t:'Packing size',n:1},{t:'Qty issued'},{t:'Total pcs',n:1}],rows,['','Total','','','',fmt(sum(rows,r=>r[5]))])}
    <div class="meta" style="margin-top:26px"><div><b>Issued by (store):</b> ____________</div><div><b>Received by:</b> ____________</div></div>`;
 }
 function grnBody(p){
   return `<div class="meta"><div><b>GRN #:</b> ${esc(p.no)}</div><div><b>Date:</b> ${fmtDate(p.date)}</div><div><b>Supplier:</b> ${esc(p.supplier)}</div>${p.ref?`<div><b>Supplier invoice #:</b> ${esc(p.ref)}</div>`:''}</div>
-   <p class="small">Neeche ka maal godown mein receive kar liya gaya hai.</p>
+   <p class="small">The goods listed below have been received into the godown.</p>
    ${tableHTMLPrint([{t:'#'},{t:'SKU'},{t:'Product'},{t:'Packing size',n:1},{t:'Ctn',n:1},{t:'Loose',n:1},{t:'Total pcs',n:1},{t:'Cost/ctn',n:1},{t:'Amount',n:1}],p.items.map((it,ix)=>[ix+1,(byId('products',it.productId)||{}).sku||'',it.name,actPack(it),it.ctn,it.loose,it.pcs,fmt(it.costCtn),fmt(it.amount)]),['','','Total','','','',fmt(sum(p.items,i=>i.pcs)),'',fmt(p.total)])}
    <div class="meta" style="margin-top:26px"><div><b>Received by:</b> ____________</div><div><b>Checked by:</b> ____________</div></div>`;
 }
