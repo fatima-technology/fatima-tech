@@ -2814,7 +2814,7 @@ function invoiceBody(iv,pg){
   const recHtml=(recBox||retBox)?`<div style="flex:1 1 34%;min-width:190px;margin-top:6px">${recBox}${retBox}</div>`:'';
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
-   <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div>${pg&&pg.pages>1?`<div><b>Page:</b> ${pg.page} of ${pg.pages}</div>`:''}</div>
+   <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div>${pg?`<div><b>Page:</b> ${pg.page} of ${pg.pages}</div>`:''}</div>
    ${tableHTMLPrint(invCols,pg?invRows.slice(pg.from,pg.to):invRows)}
    ${pg&&pg.page<pg.pages?'<div class="words" style="text-align:right"><b>Continued on next page...</b></div>':''}
    ${pg&&pg.page<pg.pages?'':`<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">${recHtml}<table class="tot" style="flex:1 1 52%"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount</td><td class="n">${fmt(discShown)}</td></tr>${showBillDisc?`<tr><td>Bill discount</td><td class="n">${fmt(billDiscAmt)}</td></tr>`:''}${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
@@ -2827,7 +2827,7 @@ function numWords(n){n=Math.round(Math.abs(N(n)));if(n===0)return'Zero';const a=
    table), totals sirf aakhri page par. */
 function invoiceBodies(iv){
   const n=iv.items.length;
-  if(n<=12)return[invoiceBody(iv)];
+  if(n<=12)return[invoiceBody(iv,{page:1,pages:1,from:0,to:n})];
   const pages=Math.ceil((n+4)/14),per=Math.ceil(n/pages),out=[];
   for(let i=0;i<pages;i++)out.push(invoiceBody(iv,{page:i+1,pages,from:i*per,to:Math.min(n,(i+1)*per)}));
   return out;
