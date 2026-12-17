@@ -1261,10 +1261,14 @@ function dayLockPendingAll(nowMs){
   const out=[];for(;d<t;d=addDays(d,1)){if(!waived[d]&&!isLeaveDay(d)&&dayHasActivity(d))out.push(d)}
   return out;
 }
+/* Deadline chutti par aye to aglay working day subha 10:00 (Khan
+   2026-12-17): Thursday ke kaam ka day-end Friday chutti par lock nahi
+   karega, Saturday 10 baje karega. Extra leave bhi isi tarah skip hogi. */
+function dayEndDeadlineDate(d){let x=addDays(d,1);while(isLeaveDay(x))x=addDays(x,1);return x}
 function dayLockCheck(nowMs){
   const now=nowMs==null?effNow():nowMs,pend=dayLockPendingAll(now);
   if(!pend.length)return{pending:'',locked:false,deadline:0};
-  const dl=new Date(addDays(pend[0],1)+'T10:00:00').getTime();
+  const dl=new Date(dayEndDeadlineDate(pend[0])+'T10:00:00').getTime();
   /* Developer unlock ke baad laptop ki date/time peeche karne se system
      kaam ke liye khul jata hai taake pending kaam poora ho sake (Khan
      2026-12-15). Baghair developer unlock ke clock peeche karna nahi chalta. */
@@ -1315,7 +1319,7 @@ function dayLockBanner(v){
     b.innerHTML=`<div style="color:var(--bad,#c62828);font-weight:800;font-size:16px">⛔ Day-end ka time poora ho gaya hai — koi working nahi ho sakti</div><b>🔒 System staff ke liye lock hai</b> — ${dates.map(fmtDate).join(', ')} ka day-end pending hai. System sirf day-end mang raha hai. <span style="display:inline-flex;gap:8px;margin-left:8px;flex-wrap:wrap"><button class="btn pri sm" id="dlRes">Day end kar ke kholo</button><button class="btn sm" id="dlWav">Reason likh kar kholo</button></span>`;
   }else if(!st.locked){
     const blocked=dayEndBlockedMsg(dates);
-    b.innerHTML=`<b>⚠️ Day-end pending hai:</b> ${dates.map(fmtDate).join(', ')} — ${fmtDate(addDays(st.pending,1))} subha 10 baje tak day-end na hua to system lock ho jayega.${blocked?'<br><span style="color:var(--bad,#c62828);font-weight:700">Adhura kaam: '+esc(blocked.join(' | '))+' — pehle ye poora karein, phir day-end hoga.</span>':''}${canSee('backup')?' <button class="btn pri sm" id="dlRes" style="margin-left:8px">Abhi day end karo</button>':' Admin ko bata dein.'}`;
+    b.innerHTML=`<b>⚠️ Day-end pending hai:</b> ${dates.map(fmtDate).join(', ')} — ${fmtDate(dayEndDeadlineDate(st.pending))} subha 10 baje tak day-end na hua to system lock ho jayega.${blocked?'<br><span style="color:var(--bad,#c62828);font-weight:700">Adhura kaam: '+esc(blocked.join(' | '))+' — pehle ye poora karein, phir day-end hoga.</span>':''}${canSee('backup')?' <button class="btn pri sm" id="dlRes" style="margin-left:8px">Abhi day end karo</button>':' Admin ko bata dein.'}`;
   }else return;
   v.prepend(b);
   const r=$('#dlRes');if(r)r.onclick=dayLockResolve;
