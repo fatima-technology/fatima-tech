@@ -1937,7 +1937,7 @@ function printFooter(P){
    (P.footer?`<div class="pf">${esc(P.footer)}</div>`:'')+
    `<div class="pd">Printed ${esc(nowStamp())}${ME?' by '+esc(ME.name||ME.username):''} • ${esc(S().devCredit||'')}</div>`;
 }
-const FITSCRIPT='<script>window.addEventListener("load",function(){document.querySelectorAll(".half").forEach(function(h){var f=h.querySelector(".fit");if(!f)return;var cs=getComputedStyle(h);var aw=h.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=h.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);f.style.width=aw+"px";var k=1;for(var i=0;i<5;i++){var ht=f.scrollHeight;if(ht<=ah+1)break;k=Math.max(.5,k*ah/ht);f.style.width=(aw/k)+"px";f.style.transform="scale("+k+")";if(k<=.5)break}});/*AP*/});<\/script>';
+const FITSCRIPT='<script>window.addEventListener("load",function(){if(document.body.dataset.type==="invoice")return;document.querySelectorAll(".half").forEach(function(h){var f=h.querySelector(".fit");if(!f)return;var cs=getComputedStyle(h);var aw=h.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=h.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);f.style.width=aw+"px";var k=1;for(var i=0;i<5;i++){var ht=f.scrollHeight;if(ht<=ah+1)break;k=Math.max(.5,k*ah/ht);f.style.width=(aw/k)+"px";f.style.transform="scale("+k+")";if(k<=.5)break}});/*AP*/});<\/script>';
 const VIEWBAR='<div class="vwbar" style="position:sticky;top:0;z-index:9;background:#1b2a4a;color:#fff;padding:8px;text-align:center;font-family:Arial,sans-serif"><button onclick="window.print()" style="padding:8px 26px;font-size:15px;cursor:pointer;border:0;border-radius:6px;background:#e8a33d;font-weight:700">\ud83d\udda8\ufe0f Print</button> <span style="font-size:12px;opacity:.85">Print preview — yahan se print karein ya PDF save kar lein</span></div><style>@media print {.vwbar{display:none}}</style>'+FITSCRIPT.replace('/*AP*/','setTimeout(function(){try{window.print()}catch(e){}},500);');
 function printDoc(type,body,o){
   if(ME&&!can('print'))return noRight('print');
@@ -2023,12 +2023,12 @@ function printDoc(type,body,o){
   if(dual){bodies.forEach(b=>{const l=[labels[0]||'',labels[1]||labels[0]||''];html+=`<div class="sheet2 ${paper==='A4dual'?'row':'col'}">${l.map(x=>`<div class="half">${lhBg?`<img class="lhbg" src="${s.letterhead}">`:''}<div class="fit">${one(b,x)}</div></div>`).join('')}</div>`})}
   else{const n=Math.max(1,N(P.copies)||1);if(lhBg&&paper!=='thermal')html+=`<img class="lhfix" src="${s.letterhead}">`;
     bodies.forEach(b=>{for(let c=0;c<n;c++)html+=`<table class="pg"><thead><tr><td style="height:${paper==='thermal'?2:top}mm"></td></tr></thead><tbody><tr><td class="pgc">${one(b,n>1?labels[c]||'':'')}</td></tr></tbody><tfoot><tr><td style="height:${paper==='thermal'?2:bot}mm"></td></tr></tfoot></table>`})}
-  const docHtml=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title||s.companyName)}</title><style>${css}</style></head><body>${html}</body></html>`;
+  const docHtml=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title||s.companyName)}</title><style>${css}</style></head><body data-type="${type}">${html}</body></html>`;
   if(o&&o.view){modal(title||'Document',`<iframe id="vwFr" style="width:100%;height:72vh;border:1px solid #ccc;border-radius:8px;background:#fff"></iframe>`,[{t:'\ud83d\udda8\ufe0f Print',pri:1,fn:()=>{closeModal();printDoc(type,body,Object.assign({},o,{view:false}))}}]);$('.modal').classList.add('wide');const vf=$('#vwFr');if(vf)vf.srcdoc=docHtml.replace('</body>',FITSCRIPT.replace('/*AP*/','')+'</body>');return null}
   if(!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())){const w=window.open('','_blank','width=940,height=720');if(w){try{w.document.open();w.document.write(docHtml.replace('</body>',VIEWBAR+'</body>'));w.document.close();w.focus();return null}catch(e){console.error(e)}}}
   const fr=document.createElement('iframe');fr.style.cssText='position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0;visibility:hidden';document.body.appendChild(fr);
   const d=fr.contentWindow.document;d.open();d.write(docHtml);d.close();
-  const fitHalves=()=>{let cut=false;d.querySelectorAll('.half').forEach(h=>{const f=h.querySelector('.fit');const cs=fr.contentWindow.getComputedStyle(h);
+  const fitHalves=()=>{if(type==='invoice')return false;let cut=false;d.querySelectorAll('.half').forEach(h=>{const f=h.querySelector('.fit');const cs=fr.contentWindow.getComputedStyle(h);
     const aw=h.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=h.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
     f.style.transform='';f.style.width=aw+'px';let k=1;for(let i=0;i<5;i++){const ht=f.scrollHeight;if(ht<=ah+1)break;k=Math.max(.5,k*ah/ht);f.style.width=(aw/k)+'px';f.style.transform=`scale(${k})`;if(k<=.5)break}
     if(f.scrollHeight*k>ah+2)cut=true});return cut};
@@ -2766,7 +2766,7 @@ VIEWS.pos=el=>{
   if($('#posCancelEdit'))$('#posCancelEdit').onclick=()=>{POS={items:[],editId:null};render()};
   draw();
 };
-function invoiceBody(iv){
+function invoiceBody(iv,pg){
   const sh=byId('shops',iv.shopId)||{};let prevDue=iv.shopId?shopDue(iv.shopId):0;
   /* Print par wasooli minus karke balance (Khan 2026-12-15): Previous
      balance aur Total payable ledger ke MAUJOODA balance par honge, bill
@@ -2814,14 +2814,25 @@ function invoiceBody(iv){
   const recHtml=(recBox||retBox)?`<div style="flex:1 1 34%;min-width:190px;margin-top:6px">${recBox}${retBox}</div>`:'';
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
-   <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div></div>
-   ${tableHTMLPrint(invCols,invRows)}
-   <div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">${recHtml}<table class="tot" style="flex:1 1 52%"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount</td><td class="n">${fmt(discShown)}</td></tr>${showBillDisc?`<tr><td>Bill discount</td><td class="n">${fmt(billDiscAmt)}</td></tr>`:''}${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
+   <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div>${pg&&pg.pages>1?`<div><b>Page:</b> ${pg.page} of ${pg.pages}</div>`:''}</div>
+   ${tableHTMLPrint(invCols,pg?invRows.slice(pg.from,pg.to):invRows)}
+   ${pg&&pg.page<pg.pages?'<div class="words" style="text-align:right"><b>Continued on next page...</b></div>':''}
+   ${pg&&pg.page<pg.pages?'':`<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">${recHtml}<table class="tot" style="flex:1 1 52%"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount</td><td class="n">${fmt(discShown)}</td></tr>${showBillDisc?`<tr><td>Bill discount</td><td class="n">${fmt(billDiscAmt)}</td></tr>`:''}${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
    <tr class="netline"><td>Net (this bill)</td><td class="n">${fmt(iv.net)}</td></tr>${iv.payType==='credit'?`<tr><td>Previous balance</td><td class="n">${fmt(prevDue)}</td></tr><tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`:`<tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`}</table></div>
-   <div class="words">Amount in words: <b>Rupees ${numWords(payable)} only</b></div>`;
+   <div class="words">Amount in words: <b>Rupees ${numWords(payable)} only</b></div>`}`;
 }
 function numWords(n){n=Math.round(Math.abs(N(n)));if(n===0)return'Zero';const a=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];const b=['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];const two=x=>x<20?a[x]:b[Math.floor(x/10)]+(x%10?' '+a[x%10]:'');const three=x=>x>99?a[Math.floor(x/100)]+' Hundred'+(x%100?' ':'')+two(x%100):two(x);let out='';const cr=Math.floor(n/1e7),lk=Math.floor(n%1e7/1e5),th=Math.floor(n%1e5/1e3),rm=n%1e3;if(cr)out+=three(cr)+' Crore ';if(lk)out+=two(lk)+' Lakh ';if(th)out+=two(th)+' Thousand ';if(rm)out+=three(rm);return out.trim()}
-function printInvoice(iv){printDoc('invoice',invoiceBody(iv))}
+/* Items zyada hon to font chhota NAHI hoga (Khan 2026-12-17): bill
+   pages mein bant jayega, har page par poora format (header, party,
+   table), totals sirf aakhri page par. */
+function invoiceBodies(iv){
+  const n=iv.items.length;
+  if(n<=12)return[invoiceBody(iv)];
+  const pages=Math.ceil((n+4)/14),per=Math.ceil(n/pages),out=[];
+  for(let i=0;i<pages;i++)out.push(invoiceBody(iv,{page:i+1,pages,from:i*per,to:Math.min(n,(i+1)*per)}));
+  return out;
+}
+function printInvoice(iv){printDoc('invoice',invoiceBodies(iv))}
 
 /* ---------- SALES INVOICES LIST ---------- */
 VIEWS.invoices=el=>{
@@ -2841,14 +2852,14 @@ VIEWS.invoices=el=>{
       const all=$('#ivAll');all.checked=t>0&&n===t;all.indeterminate=n>0&&n<t};
     $$('#ivOut [data-ck]').forEach(c=>c.onchange=updSel);updSel();
     $$('#ivOut [data-pr]').forEach(b=>b.onclick=()=>printInvoice(byId('invoices',b.dataset.pr)));
-    $$('#ivOut [data-vw]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.vw);printDoc('invoice',invoiceBody(iv),{view:true})});
+    $$('#ivOut [data-vw]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.vw);printDoc('invoice',invoiceBodies(iv),{view:true})});
     $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{if(!can('edit'))return noRight('edit');const iv=byId('invoices',b.dataset.ed);if(!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id,billDisc:iv.billDisc?{type:iv.billDisc.type,val:iv.billDisc.val}:null};go('pos')});
     $$('#ivOut [data-del]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.del);if(!guard(iv.date))return;confirmBox(`Delete invoice ${iv.no} permanently? (Better to cancel it from "Returns" so the record is kept.)`,()=>{DB.invoices=DB.invoices.filter(x=>x.id!==iv.id);DB.collections=DB.collections.filter(c=>c.invoiceId!==iv.id);log('Sales','Invoice deleted',iv.no,money(iv.net));save();run();toast('Deleted.')})});
   };
   ['ivFrom','ivTo','ivDT','ivQ','ivSt','ivBk'].forEach(id=>$('#'+id).oninput=run);
   $('#ivAll').onchange=()=>{$$('#ivOut [data-ck]').forEach(c=>c.checked=$('#ivAll').checked);
     const n=$$('#ivOut [data-ck]:checked').length;$('#ivSelN').textContent=n?n+' invoices select hain':''};
-  $('#ivPrintSel').onclick=()=>{const ids=$$('#ivOut [data-ck]:checked').map(c=>c.dataset.ck);if(!ids.length)return toast('Tick the invoices first.',true);printDoc('invoice',ids.map(id=>invoiceBody(byId('invoices',id))))};
+  $('#ivPrintSel').onclick=()=>{const ids=$$('#ivOut [data-ck]:checked').map(c=>c.dataset.ck);if(!ids.length)return toast('Tick the invoices first.',true);printDoc('invoice',ids.flatMap(id=>invoiceBodies(byId('invoices',id))))};
   $('#ivXls').onclick=()=>exportExcel('Sales invoices',[{t:'Inv #'},{t:'Date'},{t:'Delivery'},{t:'Shop'},{t:'Booker'},{t:'Supply man'},{t:'Type'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Net',n:1},{t:'Due',n:1},{t:'Status'}],list.map(i=>[i.no,i.date,i.deliveryDate,i.shopName,i.bookerName,i.supplyman,i.payType,i.gross,i.discount,i.net,invDue(i),i.status]));
   run();
 };
