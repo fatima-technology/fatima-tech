@@ -1938,7 +1938,7 @@ function printFooter(P){
    `<div class="pd">Printed ${esc(nowStamp())}${ME?' by '+esc(ME.name||ME.username):''} • ${esc(S().devCredit||'')}</div>`;
 }
 const FITSCRIPT='<script>window.addEventListener("load",function(){if(document.body.dataset.type==="invoice")return;document.querySelectorAll(".half").forEach(function(h){var f=h.querySelector(".fit");if(!f)return;var cs=getComputedStyle(h);var aw=h.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=h.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);f.style.width=aw+"px";var k=1;for(var i=0;i<5;i++){var ht=f.scrollHeight;if(ht<=ah+1)break;k=Math.max(.5,k*ah/ht);f.style.width=(aw/k)+"px";f.style.transform="scale("+k+")";if(k<=.5)break}});/*AP*/});<\/script>';
-const VIEWBAR='<div class="vwbar" style="position:sticky;top:0;z-index:9;background:#1b2a4a;color:#fff;padding:8px;text-align:center;font-family:Arial,sans-serif"><button onclick="window.print()" style="padding:8px 26px;font-size:15px;cursor:pointer;border:0;border-radius:6px;background:#e8a33d;font-weight:700">\ud83d\udda8\ufe0f Print</button> <span style="font-size:12px;opacity:.85">Print preview — yahan se print karein ya PDF save kar lein</span></div><style>@media print {.vwbar{display:none}}</style>'+FITSCRIPT.replace('/*AP*/','setTimeout(function(){try{window.print()}catch(e){}},500);');
+const VIEWBAR='<div class="vwbar" style="position:sticky;top:0;z-index:9;background:#1b2a4a;color:#fff;padding:8px;text-align:center;font-family:Arial,sans-serif"><button onclick="window.print()" style="padding:8px 26px;font-size:15px;cursor:pointer;border:0;border-radius:6px;background:#e8a33d;font-weight:700">\ud83d\udda8\ufe0f Print</button> <span style="font-size:12px;opacity:.85">Print preview — yahan se print karein ya PDF save kar lein</span></div><style>@media print {.vwbar{display:none}}</style>'+FITSCRIPT.replace('/*AP*/','setTimeout(function(){try{window.focus();window.print()}catch(e){}},600);')+'<script>window.addEventListener("load",function(){setTimeout(function(){try{window.focus();window.print()}catch(e){}},900)});<\\/script>';
 function printDoc(type,body,o){
   if(ME&&!can('print'))return noRight('print');
   o=o||{};const s=S();const P=Object.assign({},defaultPrint()[type]||defaultPrint().report,s.print[type]||{});
@@ -2861,7 +2861,7 @@ VIEWS.invoices=el=>{
   ['ivFrom','ivTo','ivDT','ivQ','ivSt','ivBk'].forEach(id=>$('#'+id).oninput=run);
   $('#ivAll').onchange=()=>{$$('#ivOut [data-ck]').forEach(c=>c.checked=$('#ivAll').checked);
     const n=$$('#ivOut [data-ck]:checked').length;$('#ivSelN').textContent=n?n+' invoices select hain':''};
-  $('#ivPrintSel').onclick=()=>{const ids=$$('#ivOut [data-ck]:checked').map(c=>c.dataset.ck);if(!ids.length)return toast('Tick the invoices first.',true);printDoc('invoice',ids.flatMap(id=>invoiceBodies(byId('invoices',id))),{direct:true})};
+  $('#ivPrintSel').onclick=()=>{const ids=$$('#ivOut [data-ck]:checked').map(c=>c.dataset.ck);if(!ids.length)return toast('Tick the invoices first.',true);printDoc('invoice',ids.flatMap(id=>invoiceBodies(byId('invoices',id))))};
   $('#ivXls').onclick=()=>exportExcel('Sales invoices',[{t:'Inv #'},{t:'Date'},{t:'Delivery'},{t:'Shop'},{t:'Booker'},{t:'Supply man'},{t:'Type'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Net',n:1},{t:'Due',n:1},{t:'Status'}],list.map(i=>[i.no,i.date,i.deliveryDate,i.shopName,i.bookerName,i.supplyman,i.payType,i.gross,i.discount,i.net,invDue(i),i.status]));
   run();
 };
