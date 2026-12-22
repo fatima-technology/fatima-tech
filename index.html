@@ -2643,7 +2643,7 @@ VIEWS.pos=el=>{
     ${F('Delivery date',inp('pDel',ed?ed.deliveryDate:addDays(today(),1),'date'))}
     ${F('Order booker',ME.role==='booker'?`<input readonly value="${esc(ME.name||ME.username)}"><input type="hidden" id="pBooker" value="${ME.id}">`:sel('pBooker',[...bookers,...DB.users.filter(u=>u.role==='admin')].map(u=>({v:u.id,t:u.name||u.username})),ed?ed.bookerId:(bookers[0]||{}).id))}
     ${F('Supply man',sel('pSM',sms.map(u=>({v:u.id,t:u.name||u.username})),ed?ed.supplymanId:defSM(),'— later —'))}
-    ${F('Shop',sel('pShop',shops.map(s=>({v:s.id,t:(s.aqsaCid?s.aqsaCid+' — ':'')+s.name+(s.route?' ('+s.route+')':'')})),ed?ed.shopId:'','Select shop'),'full-m')}
+    ${F('Shop',`<div style="position:relative"><input id="pShopQ" autocomplete="off" placeholder="Shop ka naam likho, neeche se chuno" value="${esc(ed?(()=>{const s=byId('shops',ed.shopId);return s?(s.aqsaCid?s.aqsaCid+' — ':'')+s.name+(s.route?' ('+s.route+')':''):''})():'')}"><input type="hidden" id="pShop" value="${esc(ed?ed.shopId:'')}"><div id="pShopRes" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:var(--card,#fff);border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.22);max-height:46vh;overflow:auto"></div></div>`,'full-m')}
     ${F('Payment',sel('pPay',[{v:'credit',t:'Credit'},{v:'cash',t:'Cash'}],ed?ed.payType:'credit'))}
     ${F('Cash account',sel('pAcc',accOptions(),ed?ed.accountId:'acc_cash'))}
     ${F('Warehouse / godown',sel('pWH',whOptions(),ed?ed.whId||MAIN_WH:MAIN_WH))}
@@ -2664,7 +2664,21 @@ VIEWS.pos=el=>{
   const dueBar=()=>{const bar=$('#pDueBar');if(!bar)return;const sh=byId('shops',V('pShop'));if(!sh){bar.innerHTML='';return}const due=shopDue(sh.id)-(ed&&ed.shopId===sh.id?invDue(ed):0);const T=posItemTotals();const after=V('pPay')==='credit'?r2(due+T.net):due;
     bar.innerHTML=`<div class="due-bar ${due<=0?'ok':''}">💰 <b>${esc(sh.name)}</b> ka due: <span class="due-amt">${money(due)}</span>${T.net>0?` • Is bill ${money(T.net)} ke baad kul due: <b>${money(after)}</b>`:''}${sh.phone?` • 📞 ${esc(sh.phone)}`:''}<br><small class="muted">Shop walay se recovery ki baat isi due ke mutabiq karein.</small></div>`};
   $('#pWH').onchange=()=>{const pi=$('#pProd');if(pi&&pi.value)pi.dispatchEvent(new Event('input'));refreshStock()};
-  $('#pShop').onchange=()=>{const sh=byId('shops',V('pShop'));if(sh&&sh.bookerId&&ME.role!=='booker'&&$('#pBooker').tagName==='SELECT')$('#pBooker').value=sh.bookerId;const p=findP();if(p)fillRate();shopInfo()};shopInfo();
+  const shopLabel=s=>(s.aqsaCid?s.aqsaCid+' — ':'')+s.name+(s.route?' ('+s.route+')':'');
+  const shopPicked=()=>{const sh=byId('shops',V('pShop'));if(sh&&sh.bookerId&&ME.role!=='booker'&&$('#pBooker').tagName==='SELECT')$('#pBooker').value=sh.bookerId;const p=findP();if(p)fillRate();shopInfo()};
+  /* Shop search (Adnan 2026-12-22): mobile par naam likhne se shop aye,
+     lambi dropdown list mein dhoondhna na pare. Naam, code, phone, route —
+     kisi se bhi search ho jata hai, tap karne se shop select. */
+  const shopRes=$('#pShopRes'),shopQ=$('#pShopQ');
+  const drawShopRes=()=>{const q=shopQ.value.trim().toLowerCase();
+    const list=(q?shops.filter(s=>[s.name,s.aqsaCid,s.phone,s.route].join(' ').toLowerCase().includes(q)):shops).slice(0,30);
+    shopRes.innerHTML=list.length?list.map(s=>`<div data-shop="${s.id}" style="padding:11px 12px;border-bottom:1px solid var(--line,#eee);cursor:pointer;font-size:15px"><b>${esc(s.name)}</b>${s.aqsaCid?` <small class="muted">${esc(s.aqsaCid)}</small>`:''}${s.route?`<br><small class="muted">${esc(s.route)}</small>`:''}${s.phone?` <small class="muted">${esc(s.phone)}</small>`:''}</div>`).join(''):'<div style="padding:11px 12px" class="muted">Koi shop nahi mili</div>';
+    shopRes.style.display='block';
+    shopRes.querySelectorAll('[data-shop]').forEach(d=>d.onclick=()=>{const sh=byId('shops',d.dataset.shop);if(!sh)return;$('#pShop').value=sh.id;shopQ.value=shopLabel(sh);shopRes.style.display='none';shopPicked()})};
+  shopQ.addEventListener('input',()=>{const sh=byId('shops',V('pShop'));if(!sh||shopQ.value!==shopLabel(sh))$('#pShop').value='';drawShopRes()});
+  shopQ.addEventListener('focus',drawShopRes);
+  document.addEventListener('click',e=>{if(!document.contains(shopRes))return;if(!e.target.closest('#pShopQ')&&!e.target.closest('#pShopRes'))shopRes.style.display='none'});
+  shopInfo();
   $('#pPay').addEventListener('change',dueBar);
   const rowCtn=it=>Math.floor(it.pcs/it.packing),rowRem=it=>it.pcs%it.packing;
   const stockHTML=(p,before,after)=>{if(!p)return '—';const cls=after<0?'bad':after===0?'warn':after<N(p.packing)?'warn':'ok';const main=after<0?'Short '+splitPcs(p,-after):splitPcs(p,after)+' baqi';return badge(main,cls)+`<br><small class="muted">Available: ${splitPcs(p,before)} (${fmt(before)} pcs)</small>`};
