@@ -1477,7 +1477,7 @@ function splitPcs(p,pcs){const pk=productPcs(p);const neg=pcs<0;pcs=Math.abs(Mat
 /* Unit (Khan 2026-12-13): product carton mein bikta hai, piece mein ya bottle mein —
    admin khud select karta hai. Carton unit par packing 1 hoti hai, quantity carton
    mein hi count hoti hai, picklist par piece nahi gine jate. */
-const UNITS=['Piece','Carton','Bottle'];
+const UNITS=['Piece','Carton','Bottle','Can'];
 const unitOf=p=>(p&&UNITS.includes(p.unit))?p.unit:'Piece';
 const packLabel=p=>{const pk=N(p&&p.packing)||1;return pk>1?pk+' pcs / ctn':unitOf(p)};
 function actPack(it){const p=it&&it.productId?byId('products',it.productId):null;return p?productPcs(p):(N(it&&it.packing)||1)}
