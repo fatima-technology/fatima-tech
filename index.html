@@ -1483,6 +1483,10 @@ const UNITS=['Piece','Carton','Bottle','Can'];
    likho to settings ki list mein khud add ho jata hai, agli dafa list mein milta hai. */
 const allUnits=()=>[...new Set([...UNITS,...String((DB.settings||{}).productUnits||'').split(',').map(x=>x.trim()).filter(Boolean),...DB.products.map(p=>String(p.unit||'').trim()).filter(Boolean)])];
 const unitOf=p=>(p&&String(p.unit||'').trim())?String(p.unit).trim():'Piece';
+/* Category bhi Unit ki tarah (Adnan 2026-12-22): nayi category likho, Save par
+   settings ki list mein khud add ho jati hai. */
+const allCategories=()=>[...new Set([...String((DB.settings||{}).productCategories||'').split(',').map(x=>x.trim()).filter(Boolean),...DB.products.map(p=>String(p.category||'').trim()).filter(Boolean)])];
+const addToSettingList=(key,val)=>{const v=String(val||'').trim();if(!v)return;const cur=String(S()[key]||'').split(',').map(x=>x.trim()).filter(Boolean);if(!cur.some(x=>x.toLowerCase()===v.toLowerCase())){cur.push(v);S()[key]=cur.join(', ')}};
 const packLabel=p=>{const pk=N(p&&p.packing)||1;return pk>1?pk+' pcs / ctn':unitOf(p)};
 function actPack(it){const p=it&&it.productId?byId('products',it.productId):null;return p?productPcs(p):(N(it&&it.packing)||1)}
 function stockMap(){if(CACHE.stock)return CACHE.stock;const m={};const add=(id,v)=>{m[id]=(m[id]||0)+N(v)};
@@ -3225,6 +3229,7 @@ VIEWS.purchase=el=>{
     const total=r2(sum(PUR.items,i=>i.amount));const f=$('#puAtt').files[0];
     const rec={date:V('puDate'),supplier:V('puSup'),ref:V('puRef'),category:V('puCat'),items:PUR.items,total,paidNow:N(V('puPaid')),accountId:V('puAcc'),whId:V('puWH')};
     if(f)rec.attachment=await readImage(f,1100,.7);
+    addToSettingList('productCategories',rec.category);
     PUR.items.forEach(it=>{const p=byId('products',it.productId);if(p){p.costCtn=it.costCtn;if(rec.category&&(!p.category||p.category==='General'))p.category=rec.category}});
     if(ed){Object.assign(ed,rec);log('Purchase','Purchase edited',ed.no,money(total))}else{const pu={id:uid(),no:nextNo('pur',S().purchasePrefix||'PUR-'),by:ME.username,...rec};DB.purchases.push(pu);log('Purchase','Purchase saved',pu.no,rec.supplier+' '+money(total))}
     save();PUR={items:[],editId:null};toast('Purchase saved. Stock updated.');go('purchases')};
@@ -3396,14 +3401,14 @@ VIEWS.products=el=>{
 function editProduct(p){
   if(p&&!can('edit'))return noRight('edit');
   const n=!p;p=p||{name:'',sku:'',brand:'',category:'General',packing:12,costCtn:0,tradePc:0,retailPc:0,wholesalePc:0,schemeBuy:0,schemeFree:0,openingPcs:0};
-  modal(n?'New product':'Edit product',`<div class="grid">${F('Name',inp('epN',p.name),'wide')}${F('Code / SKU',inp('epS',p.sku))}${F('Brand',inp('epB',p.brand))}${F('Category',inp('epC',p.category))}${F('Unit',`<input id="epU" list="epUL" value="${esc(unitOf(p))}" placeholder="Piece / Carton / Bottle / Can ya naya likho"><datalist id="epUL">${opt(allUnits())}</datalist>`)}${F('Carton packing',inp('epP',p.packing,'number'))}
+  modal(n?'New product':'Edit product',`<div class="grid">${F('Name',inp('epN',p.name),'wide')}${F('Code / SKU',inp('epS',p.sku))}${F('Brand',inp('epB',p.brand))}${F('Category',`<input id="epC" list="epCL" value="${esc(p.category||'')}" placeholder="General ya nayi category likho"><datalist id="epCL">${opt(allCategories())}</datalist>`)}${F('Unit',`<input id="epU" list="epUL" value="${esc(unitOf(p))}" placeholder="Piece / Carton / Bottle / Can ya naya likho"><datalist id="epUL">${opt(allUnits())}</datalist>`)}${F('Carton packing',inp('epP',p.packing,'number'))}
    ${F('Cost / carton',inp('epCost',p.costCtn,'number'))}${F('Trade / pc',inp('epT',p.tradePc,'number'))}${F('Retail / pc',inp('epR',p.retailPc,'number'))}${F('Wholesale / pc',inp('epW',p.wholesalePc,'number'))}
    ${F('Scheme - buy (pcs)',inp('epSB',p.schemeBuy,'number'))}${F('Scheme - get free (pcs)',inp('epSF',p.schemeFree,'number'))}
    ${F('Opening stock (cartons)',inp('epOC',Math.floor(N(p.openingPcs)/(N(p.packing)||1)),'number'))}${F('Opening loose pcs',inp('epOP',N(p.openingPcs)%(N(p.packing)||1),'number'))}${F('Image',`<input id="epI" type="file" accept="image/*">`)}</div>`,
    [...(!n&&can('delete')?[{t:'Delete',bad:1,fn:()=>{const used=DB.invoices.some(i=>i.items.some(x=>x.productId===p.id))||DB.purchases.some(i=>i.items.some(x=>x.productId===p.id));if(used)return toast('This product has invoices / purchases and cannot be deleted.',true);confirmBox('Delete this product?',()=>{DB.products=DB.products.filter(x=>x.id!==p.id);save();render()})}}]:[]),
     {t:'Save',pri:1,fn:async()=>{if(!V('epN'))return toast('Enter a name.',true);const pk=N(V('epP'))||1;
      Object.assign(p,{name:V('epN'),sku:V('epS'),brand:V('epB'),category:V('epC'),unit:V('epU')||'Piece',packing:pk,costCtn:N(V('epCost')),tradePc:N(V('epT')),retailPc:N(V('epR')),wholesalePc:N(V('epW')),schemeBuy:N(V('epSB')),schemeFree:N(V('epSF')),openingPcs:N(V('epOC'))*pk+N(V('epOP'))});
-     const un=unitOf(p);const cur=String(S().productUnits||'').split(',').map(x=>x.trim()).filter(Boolean);if(!cur.some(x=>x.toLowerCase()===un.toLowerCase())){cur.push(un);S().productUnits=cur.join(', ')}
+     addToSettingList('productUnits',unitOf(p));addToSettingList('productCategories',p.category);
      const f=$('#epI').files[0];if(f)p.image=await readImage(f,160,.75);if(n){p.id=uid();DB.products.push(p)}log('Products',n?'Product added':'Product edited',p.name);save();closeModal();render()}}]);
   /* Packing badalne se quantity na badle (Khan 2026-12-13): opening ke kul piece
      wahi rahen, carton/loose nayi packing ke hisaab se dobara bhar jayen. */
