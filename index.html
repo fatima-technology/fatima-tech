@@ -3804,6 +3804,28 @@ const REPORTS={
     const l=DB.shops.filter(s=>(ME.role!=='booker'||s.bookerId===ME.id)&&(!V('rR')||s.route===V('rR'))&&(!V('rB')||s.bookerId===V('rB'))).map(s=>[s,shopDue(s.id)]).filter(x=>!V('rO')||x[1]>0.5).sort((a,b)=>b[1]-a[1]);
     return{cols:[{t:'Shop'},{t:'Segment'},{t:'Owner'},{t:'Phone'},{t:'Route'},{t:'Booker'},{t:'Limit',n:1},{t:'Outstanding',n:1}],rows:l.map(([s,d])=>[s.name,s.segment||'Regular',s.owner||'',s.phone||'',s.route||'',(byId('users',s.bookerId)||{}).name||'',N(s.creditLimit),d]),foot:['Total '+l.length,'','','','','','',sum(l,x=>x[1])],ids:l.map(x=>x[0].id),html:'<p class="small muted">Click any shop to open its bills ledger and payment statement.</p>'}},
     a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids[i])return;tr.classList.add('clk');tr.title='Open ledger';tr.onclick=()=>showLedger(R.ids[i])})},
+  smallbal:{t:'Small balance settle (under Rs 100)',f:()=>F('Balance less than (Rs)',inp('rLim','100','number')),b:()=>{
+    const lim=N(V('rLim'))||100;
+    const l=DB.shops.map(s=>[s,shopDue(s.id)]).filter(x=>x[1]>0.004&&x[1]<lim).sort((a,b)=>b[1]-a[1]);
+    const tot=r2(sum(l,x=>x[1]));
+    return{cols:[{t:'Shop'},{t:'Route'},{t:'Booker'},{t:'Balance',n:1}],rows:l.map(([s,d])=>[s.name,s.route||'',(byId('users',s.bookerId)||{}).name||'',r2(d)]),
+      foot:['Total '+l.length+' shops','','',tot],ids:l.map(x=>x[0].id),bals:l.map(x=>r2(x[1])),lim,tot,
+      sub:'Rs '+lim+' se kam bakaya wali dukanein. Approve karne par har dukaan ka bakaya discount mein dal kar balance nil ho jayega — cash par koi asar nahi.',
+      html:l.length?'<div class="row mt"><button class="btn pri" id="sbApprove">Approve — settle all '+l.length+' shops (Rs '+fmt(tot)+' discount)</button></div><p class="small muted">Har dukaan ke khate mein "Small balance settled — discount" ki entry ayegi, ledger mein nazar ayegi. Ye sirf admin/developer kar sakta hai.</p>':'<p class="small muted">Is limit se kam bakaya wali koi dukaan nahi — sab saaf hai.</p>'}},
+    a:(out,R)=>{const btn=out.querySelector('#sbApprove');if(!btn)return;
+      btn.onclick=()=>{if(!(ME.role==='admin'||ME.role==='developer'))return toast('Sirf admin/developer approve kar sakta hai.',true);
+        if(!confirm(R.ids.length+' dukano ka kul Rs '+fmt(R.tot)+' bakaya discount mein dal kar settle kar dun? Har dukaan ka balance nil ho jayega.'))return;
+        let done=0,amt=0;
+        R.ids.forEach((sid,i)=>{const sh=byId('shops',sid);if(!sh)return;const bal=r2(shopDue(sid));
+          if(!(bal>0.004&&bal<R.lim))return; /* approve ke waqt dobara check — badla hua balance settle nahi hoga */
+          DB.recoveries.push({id:uid(),date:today(),collectorId:sh.bookerId||'',collector:(byId('users',sh.bookerId)||{}).name||'',
+            shopId:sh.id,shopName:sh.name,expected:bal,amount:0,short:bal,adjustType:'discount',adjust:bal,
+            staffId:'',staffName:'',method:'Cash',accountId:'acc_cash',
+            note:'Small balance settled (under Rs '+R.lim+') — discount',status:'approved',by:ME.username,at:nowStamp(),approvedBy:ME.username,approvedDate:today()});
+          done++;amt=r2(amt+bal)});
+        if(!done)return toast('Koi dukaan settle nahi hui — balance badal gaya tha, report dobara chalao.',true);
+        log('Reports','Small balance settle',done+' shops','Rs '+fmt(amt)+' discount (under Rs '+R.lim+')');
+        save();toast(done+' dukanein settle ho gayin — Rs '+fmt(amt)+' discount mein gaya.');render()}}},
   sales:{t:'Sales (invoice wise)',f:()=>dateRange('r')+F('Booker',sel('rB',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),'','All')),b:()=>{const l=activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))&&(!V('rB')||i.bookerId===V('rB')));
     return{cols:[{t:'Inv #'},{t:'Date'},{t:'Shop'},{t:'Booker'},{t:'Type'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Tax',n:1},{t:'Net',n:1}],rows:l.map(i=>[i.no,fmtDate(i.date),i.shopName,i.bookerName,i.payType,i.gross,i.discount,i.tax,invNet(i)]),foot:['Total',l.length,'','','',sum(l,i=>i.gross),sum(l,i=>i.discount),sum(l,i=>i.tax),sum(l,i=>invNet(i))],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Cancelled invoices shamil nahi.',ids:l.map(i=>i.id),html:'<p class="small muted">Kisi bhi row par click karein — invoice screen par khul jayegi (View), wahi se print bhi ho jayegi.</p>',a:(out,R)=>out.querySelectorAll('tbody tr').forEach((tr,i)=>{if(!R.ids||!R.ids[i])return;tr.classList.add('clk');tr.title='View invoice';tr.onclick=()=>{const iv=byId('invoices',R.ids[i]);if(iv)printDoc('invoice',invoiceBody(iv),{view:true})}})}}},
   productSales:{t:'Product wise sales',f:()=>dateRange('r')+F('Brand',sel('rBr',[...new Set(DB.products.map(p=>p.brand).filter(Boolean))],'','All')),b:()=>{const a={};activeInv().filter(i=>inRange(i.date,V('rFrom'),V('rTo'))).forEach(i=>i.items.forEach(it=>{if(V('rBr')&&it.brand!==V('rBr'))return;const x=a[it.productId]=a[it.productId]||{n:it.name,b:it.brand,pk:actPack(it),pcs:0,amt:0,cost:0};x.pcs+=soldQty(it);x.amt+=N(it.gross)-N(it.disc);x.cost+=fifoProdCost(i.id,it.productId,it)}));
