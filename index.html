@@ -811,6 +811,7 @@ body.s-corp .hb-t,body.s-corp .hb-t i{border-radius:1px}
       <button class="menu-btn" id="menuBtn" aria-label="Open menu">☰</button>
       <h2 id="pageTitle">Dashboard</h2>
       <span class="chip" id="bizDate">—</span>
+      <button class="mode-btn" id="soundBtn" type="button" title="Machine sound ON/OFF">🔊</button>
       <button class="mode-btn" id="refreshBtn" type="button" title="Refresh — taaza data load karein (double click: pura system reload)">⟳</button>
       <button class="mode-btn" data-mode-btn type="button">🌙</button>
       <button class="user-btn" id="userBtn"><span class="avatar" id="avatar">A</span><span class="un"><b id="uName">User</b> <small class="muted" id="uRole"></small></span></button>
@@ -1375,6 +1376,33 @@ function dayLockGate(){
 
 /* ---------- UI primitives ---------- */
 function toast(msg,bad){const t=$('#toast');t.textContent=msg;t.className='on'+(bad?' bad':'');clearTimeout(t._t);t._t=setTimeout(()=>t.className='',2800)}
+/* ---------- Machine sounds (Portal v9 wali hi awazein, Adnan 24-Dec) ---------- */
+let soundOn=true;try{soundOn=localStorage.getItem('ft_sound_v1')!=='off'}catch(e){}
+let _actx=null,_sndStarted=false,_lastHover=0;
+function audioCtx(){if(!_actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;_actx=new AC()}if(_actx.state==='suspended')_actx.resume();return _actx}
+function tone(freq,dur,type,vol,delay,slideTo){const ctx=audioCtx();if(!ctx)return;const t=ctx.currentTime+(delay||0);const o=ctx.createOscillator(),g=ctx.createGain();o.type=type||'sine';o.frequency.setValueAtTime(freq,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.05,t+0.012);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+dur+0.05)}
+function snd(kind){if(!soundOn)return;try{
+  if(kind==='startup'){[523,659,784,1047].forEach((f,i)=>tone(f,.22,'triangle',.055,i*.09))}
+  else if(kind==='nav'){tone(880,.09,'triangle',.045);tone(1320,.12,'sine',.035,.05)}
+  else if(kind==='click'){tone(660,.07,'triangle',.04)}
+  else if(kind==='hover'){tone(1560,.045,'sine',.012)}
+  else if(kind==='open'){tone(440,.28,'sawtooth',.028,0,1180);tone(880,.2,'triangle',.04,.08)}
+  else if(kind==='success'){[784,988,1175].forEach((f,i)=>tone(f,.18,'triangle',.05,i*.08))}
+  else if(kind==='error'){tone(220,.18,'square',.03);tone(185,.22,'square',.03,.1)}
+}catch(e){/* sound optional hai */}}
+function paintSoundBtn(){const b=document.getElementById('soundBtn');if(b){b.textContent=soundOn?'🔊':'🔇';b.title=soundOn?'Machine sound ON — band karne ke liye dabao':'Machine sound OFF — chalane ke liye dabao'}}
+document.addEventListener('DOMContentLoaded',()=>{paintSoundBtn();const b=document.getElementById('soundBtn');if(b)b.addEventListener('click',()=>{soundOn=!soundOn;try{localStorage.setItem('ft_sound_v1',soundOn?'on':'off')}catch(e){}paintSoundBtn();if(soundOn)snd('success')})});
+document.addEventListener('pointerdown',()=>{if(!_sndStarted){_sndStarted=true;snd('startup')}});
+document.addEventListener('click',e=>{if(!e.target.closest)return;
+  if(e.target.closest('#soundBtn'))return;
+  if(e.target.closest('#nav .nav-item,#nav [data-rp],#bottomNav button')){snd('nav');return}
+  if(e.target.closest('[data-go]')){snd('open');return}
+  if(e.target.closest('button,.btn'))snd('click')},true);
+if(window.matchMedia&&window.matchMedia('(hover:hover)').matches){
+  document.addEventListener('mouseover',e=>{if(!e.target.closest||!e.target.closest('#nav .nav-item,.btn'))return;const now=Date.now();if(now-_lastHover<180)return;_lastHover=now;snd('hover')})}
+const _toast=toast;
+toast=function(msg,bad){_toast(msg,bad);if(bad)snd('error');else if(/saved|ho gaya|ho gayi|success|done|added|updated|settle|load/i.test(msg))snd('success')};
+
 function modal(title,html,buttons){
   $('.modal').classList.remove('wide');
   $('#mTitle').textContent=title;$('#mBody').innerHTML=html;const f=$('#mFoot');f.innerHTML='';
