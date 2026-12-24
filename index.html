@@ -1318,6 +1318,69 @@ function doDayEnd(d,note){
   DB.dayEnds.push({id:uid(),date:d,by:ME.username,at:nowStamp(),sales:p.sales,recovery:sum(approvedRec().filter(r=>r.date===d),r=>r.amount)+sum(DB.collections.filter(c=>c.date===d),c=>c.amount),exp:p.exp,cash:sum(DB.accounts,a=>accountBalance(a.id,d)),note:note||''});
   log('Backup','Day end',d);
 }
+/* Day-end se pehle poori verification (Adnan 24-Dec): sab files/data apni jagah
+   hai ya nahi, kuch reh to nahi raha — phir date wali ZIP backup download. */
+function dayEndVerify(d){
+  const checks=[];const ok=(t,detail)=>checks.push({s:'ok',t,detail:detail||''});
+  const warn=(t,detail)=>checks.push({s:'warn',t,detail:detail||''});
+  const bad=(t,detail)=>checks.push({s:'bad',t,detail:detail||''});
+  const inv=DB.invoices.filter(i=>i.date===d&&i.status!=='cancelled');
+  const rec=approvedRec().filter(r=>r.date===d);
+  const noPl=inv.filter(i=>!i.picklist);
+  if(noPl.length)bad(noPl.length+' bill ki picklist nahi bani',noPl.map(i=>i.no).join(', '));
+  else ok('Saare billon ki picklist ban gayi hai',inv.length+' bill, '+new Set(inv.map(i=>i.picklist)).size+' picklist');
+  const pend=DB.recoveries.filter(r=>r.date===d&&r.status==='pending');
+  if(pend.length)bad(pend.length+' recovery pending hai — approve nahi hui',pend.map(r=>r.shopName+' Rs '+fmt(r.amount)).join('; '));
+  else ok('Koi recovery pending nahi',rec.length+' entries, Rs '+fmt(sum(rec,r=>r.amount)));
+  const nums=DB.invoices.map(i=>i.no);const dupN=nums.filter((x,i)=>nums.indexOf(x)!==i);
+  if(dupN.length)warn('Duplicate invoice number mila',[...new Set(dupN)].join(', '));else ok('Invoice number duplicate nahi',DB.invoices.length+' kul bill');
+  const shopIds=new Set(DB.shops.map(x=>x.id));
+  const orphan=[...DB.invoices.filter(i=>!shopIds.has(i.shopId)).map(i=>'bill '+i.no),...DB.recoveries.filter(r=>!shopIds.has(r.shopId)).map(r=>'recovery '+r.shopName)];
+  if(orphan.length)warn('Kuch entries ki dukaan list mein nahi mili',orphan.slice(0,8).join('; '));else ok('Har entry ki dukaan apni jagah hai',DB.shops.length+' dukanein');
+  if(DB.products.length&&DB.users.length)ok('Products aur users theek hain',DB.products.length+' products, '+DB.users.length+' users');
+  else bad('Products ya users khaali hain','data check karein');
+  const neg=DB.products.filter(p=>godownOf(p.id)<0);
+  if(neg.length)warn(neg.length+' product ka stock minus mein hai',neg.slice(0,6).map(p=>p.name).join(', '));
+  else ok('Kisi product ka stock minus mein nahi','');
+  const p=pnl(d,d);
+  ok('Aaj ka hisaab', 'Sale Rs '+fmt(p.sales)+' ('+inv.length+' bill) • Recovery Rs '+fmt(sum(rec,r=>r.amount))+' • Discount Rs '+fmt(p.disc)+' • Returns Rs '+fmt(p.retVal)+' • Kharcha Rs '+fmt(p.exp));
+  ok('Cash + bank balance','Rs '+fmt(sum(DB.accounts,a=>accountBalance(a.id,d))));
+  if(DB.meta.lastSyncUp)ok('Cloud sync','Aakhri upload: '+new Date(DB.meta.lastSyncUp).toLocaleString());
+  else warn('Cloud par abhi upload nahi hua','internet check karke Upload now kar lein');
+  return checks;
+}
+async function dayEndZip(d,checks){
+  const summary=['FATIMA-TECH — DAY END BACKUP','Company: '+(S().companyName||''),'Business date: '+d,'Day end by: '+(ME?ME.username:''),'Time: '+nowStamp(),'',
+    ...checks.map(c=>(c.s==='ok'?'[OK] ':c.s==='warn'?'[WARN] ':'[BLOCKED] ')+c.t+(c.detail?' — '+c.detail:''))].join('\n');
+  const name=(S().companyName||'erp').replace(/[^\w]+/g,'_')+'_dayend-backup_'+d+'.zip';
+  try{
+    if(!window.JSZip)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+    const zip=new JSZip();
+    zip.file('backup_'+d+'.json',JSON.stringify(DB,null,1));
+    zip.file('day-end-summary_'+d+'.txt',summary);
+    const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+    document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800);
+    return true;
+  }catch(e){downloadJSON(DB,backupName('dayend_'+d));return false}
+}
+function dayEndFlow(dates,note,after){
+  const all=dates.flatMap(d=>dayEndVerify(d).map(c=>({...c,d})));
+  const blocked=all.filter(c=>c.s==='bad');
+  const icon=s=>s==='ok'?'✅':s==='warn'?'⚠️':'⛔';
+  const body='<p class="small muted">System ne sab kuch verify kar liya hai — jo cheez reh gayi hogi wo neeche laal nazar ayegi.</p>'
+    +all.map(c=>'<div style="padding:7px 10px;border:1px solid var(--line,#ddd);border-radius:10px;margin:6px 0">'
+      +icon(c.s)+' <b>'+esc(c.t)+'</b>'+(dates.length>1?' <span class="muted">('+fmtDate(c.d)+')</span>':'')
+      +(c.detail?'<div class="small muted">'+esc(c.detail)+'</div>':'')+'</div>').join('')
+    +(blocked.length?'<p style="color:var(--bad,#c62828);font-weight:700">⛔ Upar wali laal cheezein pehle poori karein, phir day-end hoga.</p>'
+      :'<p class="small muted">Approve karne par day-end ho jayega aur date wali <b>ZIP backup</b> download ho jayegi (andar poora data + summary).</p>');
+  modal('Day-end verification — '+dates.map(fmtDate).join(', '),body,
+    blocked.length?[]:[{t:'✅ Approve — day end + ZIP backup',pri:1,fn:async()=>{
+      dates.forEach(x=>doDayEnd(x,note||''));delete DB.meta.clockBackOk;DB.meta.lastBackup=Date.now();save();
+      const zipped=await dayEndZip(dates[dates.length-1],all);
+      closeModal();toast(zipped?'Day end ho gaya — ZIP backup download ho gayi.':'Day end ho gaya — ZIP nahi bani, JSON backup download ho gaya.');
+      if(after)after();render()}}]);
+}
 function dayLockResolve(){
   const dates=dayLockPendingAll();if(!dates.length)return;
   const blocked=dayEndBlockedMsg(dates);
@@ -1325,8 +1388,7 @@ function dayLockResolve(){
     modal('Day-end nahi ho sakta — kaam adhura hai',`<p style="color:var(--bad,#c62828);font-weight:700">⛔ Pehle pending kaam poora karein, phir day-end hoga:</p><ul>${blocked.map(b=>'<li>'+esc(b)+'</li>').join('')}</ul><p class="small muted">Lock lag chuka ho to developer laptop ki date/time peeche karke pehle ye kaam poora karwaye, us ke baad day-end karein.</p>`,[]);
     return;
   }
-  modal('Day end pending hai',`<p>In dinon ka day-end pending hai: <b>${dates.map(fmtDate).join(', ')}</b>.<br>Abhi day-end kar dein to system khul jayega aur in dates tak ki entries lock ho jayengi. Backup bhi download ho jayega.</p>`,
-   [{t:'Day end kar do',pri:1,fn:()=>{dates.forEach(d=>doDayEnd(d,''));delete DB.meta.clockBackOk;DB.meta.lastBackup=Date.now();save();downloadJSON(DB,backupName('dayend_'+dates[dates.length-1]));closeModal();toast('Day end ho gaya — system khul gaya.');render()}}]);
+  dayEndFlow(dates,'');
 }
 function dayLockWaive(){
   const dates=dayLockPendingAll();if(!dates.length)return;
@@ -4025,8 +4087,7 @@ VIEWS.backup=el=>{
   $('#bkPush').onclick=()=>{if(!Cloud.ready)return toast('Connect first.',true);Cloud.push(true);toast('Uploading\u2026')};
   $('#bkPull').onclick=()=>Cloud.pull();
   $('#deGo').onclick=()=>{const d=V('deD');if(d>today())return toast('Day end cannot be done for a future date.',true);if(d<=lastClosed())return toast('Day end is already done up to '+fmtDate(lastClosed())+'.',true);
-    const blocked=dayEndBlockers(d);if(blocked.length)return modal('Day-end nahi ho sakta — kaam adhura hai',`<p style="color:var(--bad,#c62828);font-weight:700">⛔ Pehle pending kaam poora karein, phir day-end hoga:</p><ul>${blocked.map(b=>'<li>'+esc(fmtDate(d)+': '+b)+'</li>').join('')}</ul>`,[]);
-    DB.meta.lastBackup=Date.now();doDayEnd(d,V('deN'));if(DB.meta.clockBackOk===d)delete DB.meta.clockBackOk;save();downloadJSON(DB,backupName('dayend_'+d));toast('Day end complete, backup downloaded.');render()};
+    dayEndFlow([d],V('deN'))};
   if($('#deOpen'))$('#deOpen').onclick=()=>{const l=DB.dayEnds.reduce((m,x)=>!m||x.date>m.date?x:m,null);modal('Reopen day end: '+fmtDate(l.date),`<p>This will reopen ${fmtDate(l.date)} and its entries can be changed again. A reason is required; it will go to the activity log.</p>${F('Reason',inp('deWhy'))}`,[{t:'Reopen day end',bad:1,fn:()=>{if(!V('deWhy'))return toast('Enter a reason.',true);DB.dayEnds=DB.dayEnds.filter(x=>x.id!==l.id);log('Backup','Day end reopened',l.date,V('deWhy'));save();closeModal();toast('Day end reopened.');render()}}])};
 };
 
