@@ -2993,7 +2993,13 @@ VIEWS.invoices=el=>{
   ['ivFrom','ivTo','ivDT','ivQ','ivSt','ivBk'].forEach(id=>$('#'+id).oninput=run);
   $('#ivAll').onchange=()=>{$$('#ivOut [data-ck]').forEach(c=>c.checked=$('#ivAll').checked);
     const n=$$('#ivOut [data-ck]:checked').length;$('#ivSelN').textContent=n?n+' invoices select hain':''};
-  $('#ivPrintSel').onclick=()=>{const ids=$$('#ivOut [data-ck]:checked').map(c=>c.dataset.ck);if(!ids.length)return toast('Tick the invoices first.',true);printDoc('invoice',ids.flatMap(id=>invoiceBodies(byId('invoices',id))))};
+  $('#ivPrintSel').onclick=()=>{const ids=$$('#ivOut [data-ck]:checked').map(c=>c.dataset.ck);if(!ids.length)return toast('Tick the invoices first.',true);
+    const printIds=x=>printDoc('invoice',x.flatMap(id=>invoiceBodies(byId('invoices',id))));
+    if(ids.length<=6)return printIds(ids);
+    /* Bara print job purane printer (HP 1022) par error deta hai — 5,5 ke batch mein bhejo */
+    const batches=[];for(let i=0;i<ids.length;i+=5)batches.push(ids.slice(i,i+5));
+    modal('Print in batches',`<p class="small">${ids.length} invoices aik sath printer par bojh dalte hain, is liye ${batches.length} batch bana diye hain. Har batch ka button dabao, print nikle to agla batch.</p><div class="row mt" style="flex-wrap:wrap;gap:8px">${batches.map((b,i)=>`<button class="btn pri" data-batch="${i}">Batch ${i+1} — ${b.length} invoices</button>`).join('')}</div>`,[]);
+    $$('#mBody [data-batch]').forEach(btn=>btn.onclick=()=>{btn.disabled=true;btn.textContent='✔ '+btn.textContent;printIds(batches[+btn.dataset.batch])})};
   $('#ivXls').onclick=()=>exportExcel('Sales invoices',[{t:'Inv #'},{t:'Date'},{t:'Delivery'},{t:'Shop'},{t:'Booker'},{t:'Supply man'},{t:'Type'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Net',n:1},{t:'Due',n:1},{t:'Status'}],list.map(i=>[i.no,i.date,i.deliveryDate,i.shopName,i.bookerName,i.supplyman,i.payType,i.gross,i.discount,i.net,invDue(i),i.status]));
   run();
 };
