@@ -2056,7 +2056,7 @@ function printFooter(P){
    `<div class="pd">Printed ${esc(nowStamp())}${ME?' by '+esc(ME.name||ME.username):''} • ${esc(S().devCredit||'')}</div>`;
 }
 const FITSCRIPT='<script>window.addEventListener("load",function(){if(document.body.dataset.type==="invoice")return;document.querySelectorAll(".half").forEach(function(h){var f=h.querySelector(".fit");if(!f)return;var cs=getComputedStyle(h);var aw=h.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ah=h.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);f.style.width=aw+"px";var k=1;for(var i=0;i<5;i++){var ht=f.scrollHeight;if(ht<=ah+1)break;k=Math.max(.5,k*ah/ht);f.style.width=(aw/k)+"px";f.style.transform="scale("+k+")";if(k<=.5)break}});/*AP*/});<\/script>';
-const VIEWBAR='<div class="vwbar" style="position:sticky;top:0;z-index:9;background:#1b2a4a;color:#fff;padding:8px;text-align:center;font-family:Arial,sans-serif"><button onclick="window.print()" style="padding:8px 26px;font-size:15px;cursor:pointer;border:0;border-radius:6px;background:#e8a33d;font-weight:700">\ud83d\udda8\ufe0f Print</button> <span style="font-size:12px;opacity:.85">Print preview — yahan se print karein ya PDF save kar lein</span></div><style>@media print {.vwbar{display:none}}</style>'+FITSCRIPT.replace('/*AP*/','')+'<script>window.addEventListener("load",function(){setTimeout(function(){try{window.focus();window.print()}catch(e){}},900)});<\/script>';
+const VIEWBAR='<div class="vwbar" style="position:sticky;top:0;z-index:9;background:#1b2a4a;color:#fff;padding:8px;text-align:center;font-family:Arial,sans-serif"><button onclick="window.print()" style="padding:8px 26px;font-size:15px;cursor:pointer;border:0;border-radius:6px;background:#e8a33d;font-weight:700">\ud83d\udda8\ufe0f Print</button> <span style="font-size:12px;opacity:.85">Print preview — yahan se print karein ya PDF save kar lein</span></div><style>@media print {.vwbar{display:none}}</style>'+FITSCRIPT.replace('/*AP*/','')+'<script>window.addEventListener("load",function(){setTimeout(function(){try{window.focus();window.print()}catch(e){}},900)});window.addEventListener("afterprint",function(){if(window.__ftQ&&window.__ftQ.length){var h=window.__ftQ.shift();setTimeout(function(){document.open();document.write(h);document.close()},600)}});<\/script>';
 function printDoc(type,body,o){
   if(ME&&!can('print'))return noRight('print');
   o=o||{};const s=S();const P=Object.assign({},defaultPrint()[type]||defaultPrint().report,s.print[type]||{});
@@ -2137,13 +2137,14 @@ function printDoc(type,body,o){
 `}
   ${paper==='thermal'?'.doc .meta{grid-template-columns:1fr}.doc .tot{width:100%}.doc .sig{display:none}':''}`;
   const one=(b,label)=>`<div class="doc">${label?`<div class="cl">${esc(label)}</div>`:''}${printHeader(P,title,o.sub)}${b}${printFooter(P)}</div>`;
-  const bodies=Array.isArray(body)?body:[body];let html='';
+  const buildHtml=bodies=>{let html='';
   if(dual){bodies.forEach(b=>{const l=[labels[0]||'',labels[1]||labels[0]||''];html+=`<div class="sheet2 ${paper==='A4dual'?'row':'col'}">${l.map(x=>`<div class="half">${lhBg?`<img class="lhbg" src="${s.letterhead}">`:''}<div class="fit">${one(b,x)}</div></div>`).join('')}</div>`})}
   else{const n=Math.max(1,N(P.copies)||1);if(lhBg&&paper!=='thermal')html+=`<img class="lhfix" src="${s.letterhead}">`;
     bodies.forEach(b=>{for(let c=0;c<n;c++)html+=`<table class="pg"><thead><tr><td style="height:${paper==='thermal'?2:top}mm"></td></tr></thead><tbody><tr><td class="pgc">${one(b,n>1?labels[c]||'':'')}</td></tr></tbody><tfoot><tr><td style="height:${paper==='thermal'?2:bot}mm"></td></tr></tfoot></table>`})}
-  const docHtml=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title||s.companyName)}</title><style>${css}</style></head><body data-type="${type}">${html}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title||s.companyName)}</title><style>${css}</style></head><body data-type="${type}">${html}</body></html>`};
+  const docHtml=buildHtml(Array.isArray(body)?body:[body]);
   if(o&&o.view){modal(title||'Document',`<iframe id="vwFr" style="width:100%;height:72vh;border:1px solid #ccc;border-radius:8px;background:#fff"></iframe>`,[{t:'\ud83d\udda8\ufe0f Print',pri:1,fn:()=>{closeModal();printDoc(type,body,Object.assign({},o,{view:false}))}}]);$('.modal').classList.add('wide');const vf=$('#vwFr');if(vf)vf.srcdoc=docHtml.replace('</body>',FITSCRIPT.replace('/*AP*/','')+'</body>');return null}
-  if(!o.direct&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())){const w=window.open('','_blank','width=940,height=720');if(w){try{w.document.open();w.document.write(docHtml.replace('</body>',VIEWBAR+'</body>'));w.document.close();w.focus();return null}catch(e){console.error(e)}}}
+  if(!o.direct&&!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform())){const w=window.open('','_blank','width=940,height=720');if(w){try{w.document.open();w.document.write(docHtml.replace('</body>',VIEWBAR+'</body>'));w.document.close();if(o.queue&&o.queue.length)w.__ftQ=o.queue.map(b=>buildHtml(b).replace('</body>',VIEWBAR+'</body>'));w.focus();return null}catch(e){console.error(e)}}}
   const fr=document.createElement('iframe');fr.style.cssText='position:fixed;left:-20000px;top:0;width:1200px;height:900px;border:0;visibility:hidden';document.body.appendChild(fr);
   const d=fr.contentWindow.document;d.open();d.write(docHtml);d.close();
   const fitHalves=()=>{if(type==='invoice')return false;let cut=false;d.querySelectorAll('.half').forEach(h=>{const f=h.querySelector('.fit');const cs=fr.contentWindow.getComputedStyle(h);
@@ -2994,12 +2995,13 @@ VIEWS.invoices=el=>{
   $('#ivAll').onchange=()=>{$$('#ivOut [data-ck]').forEach(c=>c.checked=$('#ivAll').checked);
     const n=$$('#ivOut [data-ck]:checked').length;$('#ivSelN').textContent=n?n+' invoices select hain':''};
   $('#ivPrintSel').onclick=()=>{const ids=$$('#ivOut [data-ck]:checked').map(c=>c.dataset.ck);if(!ids.length)return toast('Tick the invoices first.',true);
-    const printIds=x=>printDoc('invoice',x.flatMap(id=>invoiceBodies(byId('invoices',id))));
-    if(ids.length<=6)return printIds(ids);
-    /* Bara print job purane printer (HP 1022) par error deta hai — 5,5 ke batch mein bhejo */
-    const batches=[];for(let i=0;i<ids.length;i+=5)batches.push(ids.slice(i,i+5));
-    modal('Print in batches',`<p class="small">${ids.length} invoices aik sath printer par bojh dalte hain, is liye ${batches.length} batch bana diye hain. Har batch ka button dabao, print nikle to agla batch.</p><div class="row mt" style="flex-wrap:wrap;gap:8px">${batches.map((b,i)=>`<button class="btn pri" data-batch="${i}">Batch ${i+1} — ${b.length} invoices</button>`).join('')}</div>`,[]);
-    $$('#mBody [data-batch]').forEach(btn=>btn.onclick=()=>{btn.disabled=true;btn.textContent='✔ '+btn.textContent;printIds(batches[+btn.dataset.batch])})};
+    const bodiesOf=x=>x.flatMap(id=>invoiceBodies(byId('invoices',id)));
+    if(ids.length<=6)return printDoc('invoice',bodiesOf(ids));
+    /* Bara print job purane printer (HP 1022) par error deta hai — auto batches: aik print khatam, agla khud */
+    const nb=Math.ceil(ids.length/6),per=Math.ceil(ids.length/nb),batches=[];
+    for(let i=0;i<ids.length;i+=per)batches.push(ids.slice(i,i+per));
+    toast(ids.length+' invoices — '+batches.length+' batch auto print hon ge, aik ke baad agla khud ayega.');
+    printDoc('invoice',bodiesOf(batches[0]),{queue:batches.slice(1).map(bodiesOf)})};
   $('#ivXls').onclick=()=>exportExcel('Sales invoices',[{t:'Inv #'},{t:'Date'},{t:'Delivery'},{t:'Shop'},{t:'Booker'},{t:'Supply man'},{t:'Type'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Net',n:1},{t:'Due',n:1},{t:'Status'}],list.map(i=>[i.no,i.date,i.deliveryDate,i.shopName,i.bookerName,i.supplyman,i.payType,i.gross,i.discount,i.net,invDue(i),i.status]));
   run();
 };
