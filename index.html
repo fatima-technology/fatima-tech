@@ -1255,6 +1255,10 @@ function lastClosed(){return DB.dayEnds.reduce((m,d)=>d.date>m?d.date:m,'')}
    working date par chala jaye — entry defaults aur upar wali date wahi dikhe.
    Chhutti wala din skip hota hai. Asal calendar date today() hi rehti hai. */
 function bizToday(){const t=today(),lc=lastClosed();if(!lc||lc<t)return t;let x=addDays(lc,1);while(isLeaveDay(x))x=addDays(x,1);return x}
+/* Booker apni aaj ki punch ki hui invoice edit/view/delete kar sakta hai, koi rok
+   nahi (Adnan 28-Dec). Apna day-end band karne ke baad ye haq khatam. */
+function bookerDayClosed(userId,date){return (DB.bookerDayEnds||[]).some(x=>x.userId===userId&&x.date===date)}
+function ownTodayInv(iv){return ME&&ME.role==='booker'&&iv&&iv.bookerId===ME.id&&iv.date===bizToday()&&!bookerDayClosed(ME.id,iv.date)&&!isLocked(iv.date)}
 function isLocked(date){const c=lastClosed();return !!c&&!!date&&String(date).slice(0,10)<=c&&!isDev()}
 function guard(...dates){if(dates.some(isLocked)){toast('Day end is done up to '+fmtDate(lastClosed())+'. No new entry, edit or delete is allowed on this date.',true);return false}return true}
 
@@ -3017,7 +3021,7 @@ VIEWS.invoices=el=>{
     list.sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.no).localeCompare(String(a.no),undefined,{numeric:true}));
     $('#ivOut').innerHTML=table([{t:'✓'},{t:'Inv #'},{t:'Date'},{t:'Delivery'},{t:'Shop'},{t:'Booker'},{t:'Type'},{t:'Net',n:1},{t:'Due',n:1},{t:'Status'},{t:'Actions'}],
       list.map(i=>[`<input type="checkbox" data-ck="${i.id}">`,esc(i.no),fmtDate(i.date),fmtDate(i.deliveryDate),esc(i.shopName),esc(i.bookerName),i.payType,fmt(invNet(i)),fmt(invDue(i)),i.status==='cancelled'?badge('Cancelled','bad'):invDue(i)<=0?badge('Paid','ok'):badge('Due','warn'),
-       `<div class="row"><button class="btn sm" data-vw="${i.id}">👁️</button><button class="btn sm" data-pr="${i.id}">🖨️</button>${i.status!=='cancelled'&&can('edit')&&(isAdmin()||ME.role==='kpo'||i.bookerId===ME.id)?`<button class="btn sm" data-ed="${i.id}">✏️</button>`:''}${can('delete')?`<button class="btn sm bad" data-del="${i.id}">🗑️</button>`:''}</div>`]),
+       `<div class="row"><button class="btn sm" data-vw="${i.id}">👁️</button><button class="btn sm" data-pr="${i.id}">🖨️</button>${i.status!=='cancelled'&&(ownTodayInv(i)||(can('edit')&&(isAdmin()||ME.role==='kpo'||(i.bookerId===ME.id&&!bookerDayClosed(ME.id,i.date)))))?`<button class="btn sm" data-ed="${i.id}">✏️</button>`:''}${ownTodayInv(i)||(can('delete')&&!(ME.role==='booker'&&bookerDayClosed(ME.id,i.date)))?`<button class="btn sm bad" data-del="${i.id}">🗑️</button>`:''}</div>`]),
       ['',list.length+' invoices','','','','','',fmt(sum(list.filter(i=>i.status!=='cancelled'),i=>invNet(i))),fmt(sum(list,invDue)),'','']);
     const updSel=()=>{const n=$$('#ivOut [data-ck]:checked').length;const t=$$('#ivOut [data-ck]').length;
       $('#ivSelN').textContent=n?n+' / '+t+' invoices select hain':'';
@@ -3025,8 +3029,8 @@ VIEWS.invoices=el=>{
     $$('#ivOut [data-ck]').forEach(c=>c.onchange=updSel);updSel();
     $$('#ivOut [data-pr]').forEach(b=>b.onclick=()=>printInvoice(byId('invoices',b.dataset.pr)));
     $$('#ivOut [data-vw]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.vw);printDoc('invoice',invoiceBodies(iv),{view:true})});
-    $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{if(!can('edit'))return noRight('edit');const iv=byId('invoices',b.dataset.ed);if(!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id,billDisc:iv.billDisc?{type:iv.billDisc.type,val:iv.billDisc.val}:null};go('pos')});
-    $$('#ivOut [data-del]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.del);if(!guard(iv.date))return;confirmBox(`Delete invoice ${iv.no} permanently? (Better to cancel it from "Returns" so the record is kept.)`,()=>{DB.invoices=DB.invoices.filter(x=>x.id!==iv.id);DB.collections=DB.collections.filter(c=>c.invoiceId!==iv.id);log('Sales','Invoice deleted',iv.no,money(iv.net));save();run();toast('Deleted.')})});
+    $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.ed);if(!ownTodayInv(iv)&&!can('edit'))return noRight('edit');if(ME.role==='booker'&&bookerDayClosed(ME.id,iv.date))return toast('Din band ho chuka hai — ab invoice edit nahi hogi.',true);if(!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id,billDisc:iv.billDisc?{type:iv.billDisc.type,val:iv.billDisc.val}:null};go('pos')});
+    $$('#ivOut [data-del]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.del);if(ME.role==='booker'&&bookerDayClosed(ME.id,iv.date))return toast('Din band ho chuka hai — ab invoice delete nahi hogi.',true);if(!guard(iv.date))return;confirmBox(`Delete invoice ${iv.no} permanently? (Better to cancel it from "Returns" so the record is kept.)`,()=>{DB.invoices=DB.invoices.filter(x=>x.id!==iv.id);DB.collections=DB.collections.filter(c=>c.invoiceId!==iv.id);log('Sales','Invoice deleted',iv.no,money(iv.net));save();run();toast('Deleted.')})});
   };
   ['ivFrom','ivTo','ivDT','ivQ','ivSt','ivBk'].forEach(id=>$('#'+id).oninput=run);
   $('#ivAll').onchange=()=>{$$('#ivOut [data-ck]').forEach(c=>c.checked=$('#ivAll').checked);
