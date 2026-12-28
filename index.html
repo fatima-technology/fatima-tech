@@ -1195,7 +1195,7 @@ const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturda
 function timeText(d,sec){d=d||new Date();let h=d.getHours();const ap=h<12?'AM':'PM';h=h%12||12;return h+':'+pad(d.getMinutes())+(sec?':'+pad(d.getSeconds()):'')+' '+ap}
 function greeting(h){return h>=5&&h<12?'Good morning':h>=12&&h<17?'Good afternoon':h>=17&&h<21?'Good evening':'Welcome back'}
 function tickClock(){const d=new Date();const c=$('#bizDate');
-  if(c)c.innerHTML=`<span class="cd">${DAYS[d.getDay()].slice(0,3)}<span class="cdt">, ${fmtDate(dstr(d))} •</span></span> <span class="ct">${timeText(d,true)}</span> <span class="cdt">• ${esc(curCompany().name)}</span>`;
+  const bd=bizToday(),bdd=new Date(bd+'T00:00:00');if(c)c.innerHTML=`<span class="cd">${DAYS[bdd.getDay()].slice(0,3)}<span class="cdt">, ${fmtDate(bd)} •</span></span> <span class="ct">${timeText(d,true)}</span> <span class="cdt">• ${esc(curCompany().name)}</span>`;
   const w=$('#wClock');if(w)w.textContent=timeText(d,true);
   const day=dstr(d);if(ME&&tickClock.day&&tickClock.day!==day&&CUR==='dashboard')render();tickClock.day=day;
   if(ME&&(!tickClock._dl||Date.now()-tickClock._dl>20000)){tickClock._dl=Date.now();const was=!!document.querySelector('#dayLock');if(was&&!dayLockGate())render()}
@@ -1251,6 +1251,10 @@ function showBuyDialog(){const L=LIC();const wa=String(L.whatsapp||'').replace(/
 
 /* ---------- day end lock ---------- */
 function lastClosed(){return DB.dayEnds.reduce((m,d)=>d.date>m?d.date:m,'')}
+/* Business date (Adnan 28-Dec): aaj ka day-end ho jaye to system khud agli
+   working date par chala jaye — entry defaults aur upar wali date wahi dikhe.
+   Chhutti wala din skip hota hai. Asal calendar date today() hi rehti hai. */
+function bizToday(){const t=today(),lc=lastClosed();if(!lc||lc<t)return t;let x=addDays(lc,1);while(isLeaveDay(x))x=addDays(x,1);return x}
 function isLocked(date){const c=lastClosed();return !!c&&!!date&&String(date).slice(0,10)<=c&&!isDev()}
 function guard(...dates){if(dates.some(isLocked)){toast('Day end is done up to '+fmtDate(lastClosed())+'. No new entry, edit or delete is allowed on this date.',true);return false}return true}
 
@@ -1314,6 +1318,7 @@ function dayEndBlockedMsg(dates){
   return lines.length?lines:null;
 }
 function doDayEnd(d,note){
+  if(DB.dayEnds.some(x=>x.date===d))return;
   const p=pnl(d,d);
   DB.dayEnds.push({id:uid(),date:d,by:ME.username,at:nowStamp(),sales:p.sales,recovery:sum(approvedRec().filter(r=>r.date===d),r=>r.amount)+sum(DB.collections.filter(c=>c.date===d),c=>c.amount),exp:p.exp,cash:sum(DB.accounts,a=>accountBalance(a.id,d)),note:note||''});
   log('Backup','Day end',d);
@@ -2644,8 +2649,8 @@ VIEWS.dashboard=el=>{VIEWS._dash(el);
   const d=new Date();el.insertAdjacentHTML('afterbegin',`<div class="dash-hello"><h2>${greeting(d.getHours())}, ${esc(String(ME.name||ME.username).split(' ')[0])}</h2><span>${DAYS[d.getDay()]}, ${fmtDate(today())}</span></div>`+LIVE_STRIP());
   if(ME.role==='booker'){const hh=el.querySelector('.dash-hello');if(hh){hh.insertAdjacentHTML('afterend',`<div class="card" style="margin-bottom:14px"><h3>🔄 Subah ka sync</h3><p class="small muted">Booking shuru karne se pehle sync karein — office ke godown ka taza stock aap ke paas aa jayega.${DB.meta.lastSyncDown?' Aakhri download: <b>'+esc(new Date(DB.meta.lastSyncDown).toLocaleString())+'</b>.':''}</p><div class="row mt"><button class="btn pri" id="dashSync">🔄 Abhi sync karein</button></div></div>`);const dsb=el.querySelector('#dashSync');if(dsb)dsb.onclick=()=>syncNow()}}};
 VIEWS._dash=el=>{
-  const t=today();
-  const t0=today();
+  const t=bizToday();
+  const t0=bizToday();
   if(ME.role==='storemanager'){
     const del=activeInv().filter(i=>i.deliveryDate===t0);const load=picklistData('deliveryDate',t0,'','');const ctn=sum(load.rows,r=>Math.floor(r.pcs/r.packing));
     const st=DB.products.map(p=>[p,stockOf(p.id)]);const out=st.filter(x=>x[1]<=0),low=st.filter(x=>x[1]>0&&x[1]<N(x[0].packing));
@@ -2745,8 +2750,8 @@ VIEWS.pos=el=>{
   const shops=visibleShops();const bookers=usersByRole('booker');const sms=usersByRole('supplyman');
   el.innerHTML=`<div class="card"><h3>${ed?'Invoice edit: '+esc(ed.no):'New order'}<span class="sp"></span>${ed?'<button class="btn sm bad" id="posCancelEdit">Cancel edit</button>':''}</h3>
    <div class="grid">
-    ${F('Order date',inp('pDate',ed?ed.date:today(),'date'))}
-    ${F('Delivery date',inp('pDel',ed?ed.deliveryDate:addDays(today(),1),'date'))}
+    ${F('Order date',inp('pDate',ed?ed.date:bizToday(),'date'))}
+    ${F('Delivery date',inp('pDel',ed?ed.deliveryDate:addDays(bizToday(),1),'date'))}
     ${F('Order booker',ME.role==='booker'?`<input readonly value="${esc(ME.name||ME.username)}"><input type="hidden" id="pBooker" value="${ME.id}">`:sel('pBooker',[...bookers,...DB.users.filter(u=>u.role==='admin')].map(u=>({v:u.id,t:u.name||u.username})),ed?ed.bookerId:(bookers[0]||{}).id))}
     ${F('Supply man',sel('pSM',sms.map(u=>({v:u.id,t:u.name||u.username})),ed?ed.supplymanId:defSM(),'— later —'))}
     ${F('Shop',`<div style="position:relative"><input id="pShopQ" autocomplete="off" placeholder="Shop ka naam likho, neeche se chuno" value="${esc(ed?(()=>{const s=byId('shops',ed.shopId);return s?(s.aqsaCid?s.aqsaCid+' — ':'')+s.name+(s.route?' ('+s.route+')':''):''})():'')}"><input type="hidden" id="pShop" value="${esc(ed?ed.shopId:'')}"><div id="pShopRes" style="display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;background:var(--card,#fff);border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.22);max-height:46vh;overflow:auto"></div></div>`,'full-m')}
@@ -3137,7 +3142,7 @@ VIEWS.journey=el=>{
 };
 VIEWS.picklist=el=>{
   el.innerHTML=`<div class="card"><h3>Picklist / vehicle load sheet</h3><div class="grid">
-   ${F('Date by',sel('plDT',[{v:'deliveryDate',t:'Delivery date'},{v:'date',t:'Order date'}],'deliveryDate'))}${F('Date',inp('plD',today(),'date'))}
+   ${F('Date by',sel('plDT',[{v:'deliveryDate',t:'Delivery date'},{v:'date',t:'Order date'}],'deliveryDate'))}${F('Date',inp('plD',bizToday(),'date'))}
    ${F('Booker',sel('plB',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),'','All bookers (separate per booker)'))}${F('Supply man',sel('plS',usersByRole('supplyman').map(u=>({v:u.id,t:u.name||u.username})),'','All'))}</div>
    <label class="small" style="display:flex;align-items:center;gap:8px;margin-top:12px;cursor:pointer"><input type="checkbox" id="plRoute" checked style="width:18px;height:18px;min-height:0;accent-color:var(--acc)"> <b>Route-wise alag picklist</b> — booker ne aik din 2 route kiye hon to har route ki picklist, print aur GIN alag banega</label>
    <div class="row mt"><button class="btn pri" id="plGen">View picklist</button><button class="btn" id="plSave">💾 ${can('print')?'Save & print':'Save picklist'}</button></div><div id="plOut" data-nodt class="mt"></div></div>
@@ -3209,7 +3214,7 @@ VIEWS.returns=el=>{
   const form=k=>{$$('[data-rt]').forEach(b=>b.classList.toggle('on',b.dataset.rt===k));const f=$('#rtForm');
     if(k==='invret'){
       f.innerHTML=`<h3>Invoice se return</h3><p class="small muted">Bill select karen — usi bill ke items ayenge, rate bill wala hoga aur rakam usi bill ke due se kam hogi. Old stock jis ki invoice na mile, us ke liye <b>Item return</b> wala seedha tareeqa hai.</p><div class="grid">
-      ${F('Date',inp('irDate',today(),'date'))}${F('Shop (filter)',shopSearchHTML('irShop','Sab shops — ya naam likho'),'full-m')}
+      ${F('Date',inp('irDate',bizToday(),'date'))}${F('Shop (filter)',shopSearchHTML('irShop','Sab shops — ya naam likho'),'full-m')}
       ${F('Invoice',sel('irInv',[],'','Select invoice'),'wide')}</div><div id="irItems" class="mt"></div>
       <div class="grid mt">${F('Settle',sel('irSettle',[{v:'credit',t:'Balance minus (bill ka due kam)'},{v:'cash',t:'Cash refunded'}],'credit'))}
       ${F('Cash account',sel('irAcc',accOptions(),'acc_cash'))}
@@ -3241,7 +3246,7 @@ VIEWS.returns=el=>{
       $('#rcGo').onclick=()=>{if(!can('delete'))return noRight('delete');const iv=byId('invoices',V('rcInv'));if(!iv)return toast('Select an invoice.',true);if(!V('rcWhy'))return toast('Enter a reason.',true);if(!guard(iv.date,today()))return;if(invCollected(iv.id)>0&&!confirm('The supply man has already collected cash on this invoice; that record will stay. Cancel the invoice?'))return;
         iv.status='cancelled';iv.cancelReason=V('rcWhy');iv.cancelledBy=ME.username;iv.cancelledAt=nowStamp();log('Returns','Invoice cancelled',iv.no,V('rcWhy'));save();toast('Invoice cancelled.');render()};return}
     f.innerHTML=`<h3>${k==='udhaar'?'Stock returned against credit':'Item return'}</h3><div class="grid">
-      ${F('Date',inp('rDate',today(),'date'))}${F('Shop',shopSearchHTML('rShop'),'full-m')}
+      ${F('Date',inp('rDate',bizToday(),'date'))}${F('Shop',shopSearchHTML('rShop'),'full-m')}
       ${F('Product',sel('rProd',prodOpt,'','Select'),'full-m')}${F('Warehouse / godown',sel('rWH',whOptions(),MAIN_WH))}${F('Cartons',inp('rCtn','','number'))}${F('Pieces (loose)',inp('rPcs','','number'))}${F('Rate',inp('rRate','','number','step="0.01"'))}${F('Rate per',sel('rRatePer',[{v:'pc',t:'Per piece'},{v:'ctn',t:'Per carton'}],'pc'))}
       ${k==='item'?F('Settle',sel('rSettle',[{v:'credit',t:'Minus from shop balance'},{v:'cash',t:'Cash refunded'}],'credit')):''}
       ${k==='item'?F('Cash account',sel('rAcc',accOptions(),'acc_cash')):''}
@@ -3261,7 +3266,7 @@ VIEWS.returns=el=>{
 /* ---------- COMPANY CLAIMS ---------- */
 VIEWS.claims=el=>{
   el.innerHTML=`<div class="card"><h3>Claim to company (damage / expiry)</h3><div class="grid">
-   ${F('Date',inp('cDate',today(),'date'))}${F('Company / supplier',`<input id="cSup" list="cSupL"><datalist id="cSupL">${opt(supplierList())}</datalist>`)}
+   ${F('Date',inp('cDate',bizToday(),'date'))}${F('Company / supplier',`<input id="cSup" list="cSupL"><datalist id="cSupL">${opt(supplierList())}</datalist>`)}
    ${F('Product',sel('cProd',DB.products.map(p=>({v:p.id,t:p.name})),'','Select'),'full-m')}${F('Claim type',sel('cType',['Damage','Expiry','Short supply','Leakage','Other'],'Damage'))}
    ${F('Pieces',inp('cPcs','','number'))}${F('Cost rate / pc',inp('cRate','','number','step="0.01"'))}
    ${F('Warehouse / godown',sel('cWH',whOptions(),MAIN_WH))}${F('Deduct from stock?',sel('cDed',[{v:'0',t:'No (damaged goods already separated)'},{v:'1',t:'Yes, deduct from stock'}],'0'))}${F('Reason',inp('cWhy'),'wide')}</div>
@@ -3295,7 +3300,7 @@ function purItemFrom(p,ctn,pcs,costCtn){const pk=N(p.packing)||1;const tot=N(ctn
 VIEWS.purchase=el=>{
   const ed=PUR.editId?byId('purchases',PUR.editId):null;
   el.innerHTML=`<div class="card"><h3>${ed?'Purchase edit: '+esc(ed.no):'Purchase invoice entry'}<span class="sp"></span><button class="btn sm" id="puImp">📥 Items from Excel / PDF / image</button>${ed?'<button class="btn sm bad" id="puCancel">Cancel edit</button>':''}</h3>
-   <div class="grid">${F('Invoice date',inp('puDate',ed?ed.date:today(),'date'))}
+   <div class="grid">${F('Invoice date',inp('puDate',ed?ed.date:bizToday(),'date'))}
     ${F('Supplier',`<input id="puSup" list="puSupL" value="${esc(ed?ed.supplier:'')}"><datalist id="puSupL">${opt(supplierList())}</datalist>`)}
     ${F('Supplier invoice #',inp('puRef',ed?ed.ref:''))}
     ${F('Category',`<input id="puCat" list="puCatL" value="${esc(ed?ed.category:'')}"><datalist id="puCatL">${opt(S().productCategories.split(',').map(x=>x.trim()).filter(Boolean))}</datalist>`)}
@@ -3388,7 +3393,7 @@ VIEWS.purchases=el=>{
 };
 VIEWS.suppliers=el=>{
   const sup=supplierList();
-  el.innerHTML=`<div class="card"><h3>Payment to supplier</h3><div class="grid">${F('Date',inp('spDate',today(),'date'))}${F('Supplier',sel('spSup',sup,'','Select'))}${F('Amount',inp('spAmt','','number'))}${F('Account',sel('spAcc',accOptions(),'acc_cash'))}${F('Note',inp('spNote'),'wide')}</div><div class="row mt"><button class="btn pri" id="spGo">Save payment</button></div></div>
+  el.innerHTML=`<div class="card"><h3>Payment to supplier</h3><div class="grid">${F('Date',inp('spDate',bizToday(),'date'))}${F('Supplier',sel('spSup',sup,'','Select'))}${F('Amount',inp('spAmt','','number'))}${F('Account',sel('spAcc',accOptions(),'acc_cash'))}${F('Note',inp('spNote'),'wide')}</div><div class="row mt"><button class="btn pri" id="spGo">Save payment</button></div></div>
    <div class="card"><h3>Supplier dues</h3>${table([{t:'Supplier'},{t:'Purchases',n:1},{t:'Paid',n:1},{t:'Due',n:1}],sup.map(s=>{const pur=sum(DB.purchases.filter(p=>p.supplier===s),p=>p.total);return[esc(s),fmt(pur),fmt(pur-supplierDue(s)),fmt(supplierDue(s))]}),['Total',fmt(sum(DB.purchases,p=>p.total)),'',fmt(sum(sup,supplierDue))])}</div>
    <div class="card"><h3>Payments history</h3>${table([{t:'Date'},{t:'Supplier'},{t:'Amount',n:1},{t:'Account'},{t:'Note'},{t:''}],DB.supplierPayments.slice().reverse().map(p=>[fmtDate(p.date),esc(p.supplier),fmt(p.amount),esc((byId('accounts',p.accountId)||{}).name||''),esc(p.note||''),can('delete')?`<button class="btn sm bad" data-dsp="${p.id}">🗑️</button>`:'']))}</div>`;
   $('#spGo').onclick=()=>{if(!V('spSup')||N(V('spAmt'))<=0)return toast('Enter supplier and amount.',true);if(!guard(V('spDate')))return;DB.supplierPayments.push({id:uid(),date:V('spDate'),supplier:V('spSup'),amount:N(V('spAmt')),accountId:V('spAcc'),note:V('spNote'),by:ME.username});log('Purchase','Supplier payment',V('spSup'),money(V('spAmt')));save();toast('Payment saved.');render()};
@@ -3397,13 +3402,13 @@ VIEWS.suppliers=el=>{
 
 VIEWS.stocktake=el=>{
   el.innerHTML=`<div class="card"><h3>Physical stock taking<span class="sp"></span><button class="btn sm" id="stPrint">🖨️ Blank count sheet</button></h3>
-   <div class="grid">${F('Date',inp('stDate',today(),'date'))}${F('Reason / note',inp('stWhy','','text','placeholder="Monthly count, damage check..."'),'wide')}${F('Search',inp('stQ','','search','placeholder="Product name"'))}${F('Warehouse / godown',sel('stWH',whOptions(),MAIN_WH))}</div>
+   <div class="grid">${F('Date',inp('stDate',bizToday(),'date'))}${F('Reason / note',inp('stWhy','','text','placeholder="Monthly count, damage check..."'),'wide')}${F('Search',inp('stQ','','search','placeholder="Product name"'))}${F('Warehouse / godown',sel('stWH',whOptions(),MAIN_WH))}</div>
    <p class="small muted">System godown stock ke samne asal ginti (counted) likhein — farq khud banega. Sirf unhi products ki adjustment bane gi jin ki ginti likhi ho gi aur farq ho ga.</p>
    <div id="stO" class="mt"></div>
    <div class="row mt"><button class="btn pri" id="stSave">💾 Adjustments save karein</button></div></div>
    <div class="card"><h3>Stock adjustments record</h3><div id="stAdj"></div></div>
    <div class="card"><h3>Warehouses / godowns</h3><div id="whO"></div><div class="row mt">${inp('whName','','text','placeholder="Naye godown ka naam" style="max-width:260px"')}<button class="btn pri" id="whAdd">+ Add warehouse</button></div></div>
-   <div class="card"><h3>Warehouse transfer</h3><div class="grid">${F('Date',inp('tfDate',today(),'date'))}${F('From',sel('tfF',whOptions(),MAIN_WH))}${F('To',sel('tfT',whOptions(),''))}${F('Product',sel('tfP',DB.products.map(p=>({v:p.id,t:p.name})),'','Select'),'full-m')}${F('Cartons',inp('tfCtn','','number'))}${F('Pieces (loose)',inp('tfPcs','','number'))}${F('Note',inp('tfNote'),'wide')}</div>
+   <div class="card"><h3>Warehouse transfer</h3><div class="grid">${F('Date',inp('tfDate',bizToday(),'date'))}${F('From',sel('tfF',whOptions(),MAIN_WH))}${F('To',sel('tfT',whOptions(),''))}${F('Product',sel('tfP',DB.products.map(p=>({v:p.id,t:p.name})),'','Select'),'full-m')}${F('Cartons',inp('tfCtn','','number'))}${F('Pieces (loose)',inp('tfPcs','','number'))}${F('Note',inp('tfNote'),'wide')}</div>
    <div class="row mt"><button class="btn" id="tfAdd">+ Add item</button><button class="btn pri" id="tfSave">💾 Transfer save karein</button></div><div id="tfO" class="mt"></div>
    <h4 class="mt">Transfers record</h4><div id="tfList"></div></div>`;
   const draw=()=>{const q=V('stQ').toLowerCase();const list=DB.products.filter(p=>!q||p.name.toLowerCase().includes(q));
@@ -3564,7 +3569,7 @@ function editProduct(p){
 VIEWS.collection=el=>{
   const mine=ME.role==='supplyman';const sms=usersByRole('supplyman');
   el.innerHTML=`<div class="card"><h3>Cash collection on delivery</h3><div class="grid">
-   ${F('Date',inp('coDate',today(),'date'))}${F('Supply man',mine?`<input readonly value="${esc(ME.name||ME.username)}"><input type="hidden" id="coSM" value="${ME.id}">`:sel('coSM',sms.map(u=>({v:u.id,t:u.name||u.username})),defSM(),'Select'))}
+   ${F('Date',inp('coDate',bizToday(),'date'))}${F('Supply man',mine?`<input readonly value="${esc(ME.name||ME.username)}"><input type="hidden" id="coSM" value="${ME.id}">`:sel('coSM',sms.map(u=>({v:u.id,t:u.name||u.username})),defSM(),'Select'))}
    ${F('Invoice',sel('coInv',[],''),'wide')}${F('Bill amount',inp('coBill','','text','readonly'))}${F('Cash received',inp('coAmt','','number','inputmode="decimal"'))}${F('Remaining on credit',inp('coRem','','text','readonly'))}
    ${F('Account',sel('coAcc',accOptions(),'acc_cash'))}${F('Remarks',inp('coNote'),'wide')}</div><div class="row mt"><button class="btn pri" id="coGo">Save collection</button></div></div>
    <div class="card"><h3>Collection record</h3>${table([{t:'Date'},{t:'Inv #'},{t:'Shop'},{t:'Supply man'},{t:'Bill',n:1},{t:'Collected',n:1},{t:'Remarks'},{t:''}],DB.collections.filter(c=>!mine||c.smId===ME.id).slice().reverse().slice(0,300).map(c=>[fmtDate(c.date),esc(c.invoiceNo),esc(c.shopName),esc(c.supplyman),fmt(c.bill),fmt(c.amount),esc(c.remarks||''),can('delete')?`<button class="btn sm bad" data-dco="${c.id}">🗑️</button>`:'']))}</div>`;
@@ -3582,7 +3587,7 @@ VIEWS.recovery=el=>{
   const shops=visibleShops();const staff=staffList();const coll=DB.users.filter(u=>['booker','supplyman','admin','kpo'].includes(u.role));
   const vis=isAdmin()?DB.recoveries:DB.recoveries.filter(r=>r.collectorId===ME.id||r.by===ME.username);
   el.innerHTML=`<div class="card"><h3>Market recovery</h3><div class="grid">
-   ${F('Date',inp('rcDate',today(),'date'))}${F('Collector',isAdmin()||ME.role==='kpo'?sel('rcCol',coll.map(u=>({v:u.id,t:(u.name||u.username)+' ('+(ROLES[u.role]||u.role)+')'})),ME.id):`<input readonly value="${esc(ME.name||ME.username)}"><input type="hidden" id="rcCol" value="${ME.id}">`)}
+   ${F('Date',inp('rcDate',bizToday(),'date'))}${F('Collector',isAdmin()||ME.role==='kpo'?sel('rcCol',coll.map(u=>({v:u.id,t:(u.name||u.username)+' ('+(ROLES[u.role]||u.role)+')'})),ME.id):`<input readonly value="${esc(ME.name||ME.username)}"><input type="hidden" id="rcCol" value="${ME.id}">`)}
    ${F('Shop',shopSearchHTML('rcShop'),'wide')}
    ${F('Amount due',inp('rcExp','','number'))}${F('Actually received',inp('rcAmt','','number','inputmode="decimal"'))}${F('Short',inp('rcShort','','text','readonly'))}
    ${F('Short handling',sel('rcAdj',[{v:'none',t:'None (stays due on shop)'},{v:'staff',t:'Staff responsibility (cash difference)'},{v:'discount',t:'Given as discount'}],'none'))}
@@ -3749,7 +3754,7 @@ function showProductHistory(pid){
    ===================================================================== */
 VIEWS.expenses=el=>{
   const heads=S().expenseHeads.split(',').map(x=>x.trim()).filter(Boolean);
-  el.innerHTML=`<div class="card"><h3>Add expense</h3><div class="grid">${F('Date',inp('exDate',today(),'date'))}${F('Expense head',`<input id="exHead" list="exHL"><datalist id="exHL">${opt(heads)}</datalist>`)}${F('Amount',inp('exAmt','','number','inputmode="decimal"'))}${F('Account',sel('exAcc',accOptions(),'acc_cash'))}${F('Note',inp('exNote'),'wide')}</div><div class="row mt"><button class="btn pri" id="exGo">💾 Save</button></div></div>
+  el.innerHTML=`<div class="card"><h3>Add expense</h3><div class="grid">${F('Date',inp('exDate',bizToday(),'date'))}${F('Expense head',`<input id="exHead" list="exHL"><datalist id="exHL">${opt(heads)}</datalist>`)}${F('Amount',inp('exAmt','','number','inputmode="decimal"'))}${F('Account',sel('exAcc',accOptions(),'acc_cash'))}${F('Note',inp('exNote'),'wide')}</div><div class="row mt"><button class="btn pri" id="exGo">💾 Save</button></div></div>
    <div class="card"><h3>Expenses this month</h3>${table([{t:'Date'},{t:'Head'},{t:'Amount',n:1},{t:'Account'},{t:'Note'},{t:'By'},{t:''}],DB.expenses.filter(e=>monthOf(e.date)===thisMonth()).slice().reverse().map(e=>[fmtDate(e.date),esc(e.head),fmt(e.amount),esc((byId('accounts',e.accountId)||{}).name||''),esc(e.note||''),esc(e.by||''),can('delete')?`<button class="btn sm bad" data-dex="${e.id}">🗑️</button>`:'']),['','Total',fmt(sum(DB.expenses.filter(e=>monthOf(e.date)===thisMonth()),e=>e.amount)),'','','',''])}</div>`;
   $('#exGo').onclick=()=>{if(!V('exHead')||N(V('exAmt'))<=0)return toast('Enter head and amount.',true);if(!guard(V('exDate')))return;DB.expenses.push({id:uid(),date:V('exDate'),head:V('exHead'),amount:N(V('exAmt')),accountId:V('exAcc'),note:V('exNote'),by:ME.username});log('Expenses','Expense added',V('exHead'),money(V('exAmt')));save();toast('Expense saved.');render()};
   $$('[data-dex]').forEach(b=>b.onclick=()=>guard((byId('expenses',b.dataset.dex)||{}).date)&&confirmBox('Delete this expense?',()=>{DB.expenses=DB.expenses.filter(x=>x.id!==b.dataset.dex);log('Expenses','Expense deleted',b.dataset.dex);save();render()}));
