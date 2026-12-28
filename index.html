@@ -1373,18 +1373,28 @@ function dayEndFlow(dates,note,after){
   const all=dates.flatMap(d=>dayEndVerify(d).map(c=>({...c,d})));
   const blocked=all.filter(c=>c.s==='bad');
   const icon=s=>s==='ok'?'✅':s==='warn'?'⚠️':'⛔';
-  const body='<p class="small muted">System ne sab kuch verify kar liya hai — jo cheez reh gayi hogi wo neeche laal nazar ayegi.</p>'
-    +all.map(c=>'<div style="padding:7px 10px;border:1px solid var(--line,#ddd);border-radius:10px;margin:6px 0">'
-      +icon(c.s)+' <b>'+esc(c.t)+'</b>'+(dates.length>1?' <span class="muted">('+fmtDate(c.d)+')</span>':'')
-      +(c.detail?'<div class="small muted">'+esc(c.detail)+'</div>':'')+'</div>').join('')
+  const body='<p class="small muted" id="deScan">🔍 System aik aik cheez check kar raha hai…</p>'
+    +all.map((c,i)=>'<div class="dechk" data-i="'+i+'" style="padding:7px 10px;border:1px solid var(--line,#ddd);border-radius:10px;margin:6px 0;opacity:.35">'
+      +'<span class="deic">⏳</span> <b>'+esc(c.t)+'</b>'+(dates.length>1?' <span class="muted">('+fmtDate(c.d)+')</span>':'')
+      +(c.detail?'<div class="small muted dedet" style="display:none">'+esc(c.detail)+'</div>':'')+'</div>').join('')
+    +'<div id="deFinal" style="display:none">'
     +(blocked.length?'<p style="color:var(--bad,#c62828);font-weight:700">⛔ Upar wali laal cheezein pehle poori karein, phir day-end hoga.</p>'
-      :'<p class="small muted">Approve karne par day-end ho jayega aur date wali <b>ZIP backup</b> download ho jayegi (andar poora data + summary).</p>');
+      :'<p class="small muted">Sab check mukammal. Approve karne par day-end ho jayega aur date wali <b>ZIP backup</b> download ho jayegi (andar poora data + summary).</p>')
+    +'</div>';
   modal('Day-end verification — '+dates.map(fmtDate).join(', '),body,
     blocked.length?[]:[{t:'✅ Approve — day end + ZIP backup',pri:1,fn:async()=>{
       dates.forEach(x=>doDayEnd(x,note||''));delete DB.meta.clockBackOk;DB.meta.lastBackup=Date.now();save();
       const zipped=await dayEndZip(dates[dates.length-1],all);
       closeModal();toast(zipped?'Day end ho gaya — ZIP backup download ho gayi.':'Day end ho gaya — ZIP nahi bani, JSON backup download ho gaya.');
       if(after)after();render()}}]);
+  /* query wali feeling: har check bari bari tick hota hai, approve aakhir mein khulta hai */
+  const foot=$('#mFoot');if(foot)foot.style.visibility='hidden';
+  let ix=0;const iv=setInterval(()=>{const rows=$$('.dechk');
+    if(ix>=rows.length){clearInterval(iv);const sc=$('#deScan');if(sc)sc.textContent='✅ Verification mukammal — '+all.length+' cheezein check ho gayin.';const fin=$('#deFinal');if(fin)fin.style.display='';if(foot)foot.style.visibility='';return}
+    const row=rows[ix];row.style.opacity='1';const ic=row.querySelector('.deic');if(ic)ic.textContent=icon(all[ix].s);
+    const det=row.querySelector('.dedet');if(det)det.style.display='';
+    if(all[ix].s==='bad')row.style.borderColor='var(--bad,#c62828)';
+    ix++},380);
 }
 function dayLockResolve(){
   const dates=dayLockPendingAll();if(!dates.length)return;
@@ -2683,7 +2693,23 @@ VIEWS._dash=el=>{
       <div class="kpi"><small>My advance / loan</small><b>${money(adv)}</b></div></div>
       <div class="card"><h3>Quick actions</h3><div class="row">${['pos','recovery','shops','collection'].filter(canSee).map(id=>{const m=MODULES.find(x=>x.id===id);return`<button class="btn" data-go="${id}">${m.icon} ${esc(m.label)}</button>`}).join('')}</div></div>
       ${ME.role==='booker'?`<div class="card"><h3>Shops with credit due</h3>${table([{t:'Shop'},{t:'Route'},{t:'Outstanding',n:1}],myShops.map(s=>[s,shopDue(s.id)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(([s,d])=>[esc(s.name),esc(s.route||''),fmt(d)]))}</div>`:''}
-      <div class="card"><h3>My invoices today</h3>${table([{t:'Inv #'},{t:'Shop'},{t:'Type'},{t:'Amount',n:1}],myInv.filter(i=>i.date===t).map(i=>[esc(i.no),esc(i.shopName),i.payType,fmt(invNet(i))]))}</div>`;
+      <div class="card"><h3>My invoices today</h3>${table([{t:'Inv #'},{t:'Shop'},{t:'Type'},{t:'Amount',n:1}],myInv.filter(i=>i.date===t).map(i=>[esc(i.no),esc(i.shopName),i.payType,fmt(invNet(i))]))}</div>
+      ${(()=>{const bd=(DB.bookerDayEnds||[]).find(x=>x.userId===ME.id&&x.date===t);const myRec=DB.recoveries.filter(r=>r.collectorId===ME.id&&r.date===t);
+        return `<div class="card"><h3>🌙 Mera day-end — ${fmtDate(t)}</h3>
+        <p class="small muted">Aaj ki sale <b>${money(sum(myInv.filter(i=>i.date===t),i=>invNet(i)))}</b> (${myInv.filter(i=>i.date===t).length} bill) • Recovery <b>${money(sum(myRec,r=>r.amount))}</b> (${myRec.length} entry, ${myRec.filter(r=>r.status==='pending').length} pending)</p>
+        ${bd?`<p><span class="badge ok">✅ Din band ho gaya — ${esc(bd.at)}</span> <span class="small muted">Data office sync ho gaya hai.</span></p>`
+            :`<button class="btn pri" id="bkDayEnd">🌙 Din band karo (day-end)</button> <span class="small muted">Band karte hi sara data office auto sync ho jayega.</span>`}
+        </div>`})()}`;
+    const bde=$('#bkDayEnd');if(bde)bde.onclick=()=>confirmBox('Aaj ka din band kar dein? Sara data office sync ho jayega.',async()=>{
+      DB.bookerDayEnds=DB.bookerDayEnds||[];
+      const myRec=DB.recoveries.filter(r=>r.collectorId===ME.id&&r.date===t);
+      DB.bookerDayEnds.push({id:uid(),userId:ME.id,name:ME.name||ME.username,role:ME.role,date:t,at:nowStamp(),
+        sales:r2(sum(myInv.filter(i=>i.date===t),i=>invNet(i))),bills:myInv.filter(i=>i.date===t).length,
+        recovery:r2(sum(myRec,r=>r.amount)),recEntries:myRec.length,pending:myRec.filter(r=>r.status==='pending').length});
+      log('Day end','Booker day-end',ME.name||ME.username,t);save();
+      toast('Din band ho gaya — data office sync ho raha hai…');
+      try{await syncNow()}catch(e){}
+      render()});
     return;
   }
   const P=pnl(t,t),M=pnl(thisMonth()+'-01',t);
@@ -2716,6 +2742,11 @@ VIEWS._dash=el=>{
      ${(()=>{const tb=usersByRole('booker').filter(b=>N(b.targetMonthly)>0);return tb.length?`<div class="card"><h3>Targets this month</h3>${table([{t:'Booker'},{t:'Target',n:1},{t:'Achieved',n:1},{t:'Progress'}],tb.map(b=>{const ac=bookerMonthSales(b.id),tg=N(b.targetMonthly),pc=Math.min(100,Math.round(ac/tg*100));return[esc(b.name||b.username),fmt(tg),fmt(r2(ac)),`<div class="hb-t"><i style="width:${pc}%"></i></div> ${pc}%`]}))}</div>`:''})()}
      <div class="card"><h3>Low stock products<span class="sp"></span><button class="btn sm" data-go="products">View all</button></h3>${table([{t:'Product'},{t:'Stock'}],low.map(([p,s])=>[esc(p.name),`<span class="badge ${s<=0?'bad':'warn'}">${splitPcs(p,s)}</span>`]))}</div>
     </div>
+    ${isAdmin()?(()=>{const staff=DB.users.filter(u=>['booker','supplyman'].includes(u.role));
+      return `<div class="card"><h3>🌙 Booker day-end — ${fmtDate(t)}</h3>${table([{t:'Naam'},{t:'Halat'},{t:'Sale',n:1},{t:'Recovery',n:1},{t:'Pending',n:1}],
+      staff.map(u=>{const bd=(DB.bookerDayEnds||[]).find(x=>x.userId===u.id&&x.date===t);
+        return[esc(u.name||u.username),bd?'<span class="badge ok">✅ Band — '+esc(bd.at)+'</span>':'<span class="badge warn">⏳ Abhi band nahi</span>',
+        bd?fmt(bd.sales):'—',bd?fmt(bd.recovery):'—',bd?bd.pending:'—']}))}</div>`})():''}
     ${RG?pulseChartsHTML(RG.from,RG.to):pulseChartsHTML()}
     <div class="card"><h3>Quick actions</h3><div class="row">${['pos','purchase','recovery','collection','expenses','reports'].filter(canSee).map(id=>{const m=MODULES.find(x=>x.id===id);return`<button class="btn" data-go="${id}">${m.icon} ${esc(m.label)}</button>`}).join('')}</div></div>`;
   wireDashFilter();
@@ -3605,8 +3636,11 @@ VIEWS.recovery=el=>{
     DB.recoveries.push(r);if(!S().recoveryNeedsApproval||isAdmin())approveRec(r);log('Recovery','Recovery submitted',sh.name,money(amt));save();toast(r.status==='approved'?'Recovery approved.':'Sent for approval.');render()};
   const list=s=>{$$('[data-rs]').forEach(b=>b.classList.toggle('on',b.dataset.rs===s));const l=vis.filter(r=>r.status===s).slice().reverse();
     $('#rcList').innerHTML=table([{t:'✓'},{t:'Date'},{t:'Shop'},{t:'Collector'},{t:'Method'},{t:'Amount',n:1},{t:'Short',n:1},{t:'Adjustment'},{t:''}],l.map(r=>[s==='pending'&&isAdmin()?`<input type="checkbox" data-rck="${r.id}">`:'',fmtDate(r.date),esc(r.shopName),esc(r.collector),esc(r.method),fmt(r.amount),fmt(r.short),r.adjustType==='staff'?'Staff: '+esc(r.staffName):r.adjustType==='discount'?'Discount':'—',
-      `<div class="row"><button class="btn sm" data-rpr="${r.id}">🖨️</button>${isAdmin()&&s==='pending'?`<button class="btn sm pri" data-rap="${r.id}">✅</button><button class="btn sm bad" data-rrj="${r.id}">✖</button>`:''}${can('delete')?`<button class="btn sm bad" data-rdl="${r.id}">🗑️</button>`:''}</div>`]),['','','','','Total',fmt(sum(l,r=>r.amount)),fmt(sum(l,r=>r.short)),'','']);
+      `<div class="row"><button class="btn sm" data-rpr="${r.id}">🖨️</button>${s==='pending'&&(isAdmin()||r.collectorId===ME.id||r.by===ME.username)?`<button class="btn sm" data-red="${r.id}">✏️</button>`:''}${isAdmin()&&s==='pending'?`<button class="btn sm pri" data-rap="${r.id}">✅</button><button class="btn sm bad" data-rrj="${r.id}">✖</button>`:''}${(s==='pending'&&(isAdmin()||r.collectorId===ME.id||r.by===ME.username))||(s!=='pending'&&can('delete'))?`<button class="btn sm bad" data-rdl="${r.id}">🗑️</button>`:''}</div>`]),['','','','','Total',fmt(sum(l,r=>r.amount)),fmt(sum(l,r=>r.short)),'','']);
     $$('[data-rap]').forEach(b=>b.onclick=()=>{approveRec(byId('recoveries',b.dataset.rap));save();render()});
+    $$('[data-red]').forEach(b=>b.onclick=()=>{const r=byId('recoveries',b.dataset.red);if(!r||r.status!=='pending')return toast('Approve ho chuki recovery edit nahi hoti.',true);
+      modal('Recovery theek karein — '+esc(r.shopName),`<div class="grid">${F('Date',inp('reDate',r.date,'date'))}${F('Amount due',inp('reExp',r.expected,'number'))}${F('Actually received',inp('reAmt',r.amount,'number'))}${F('Method',sel('reMeth',['Cash','Bank transfer','Easypaisa','JazzCash','Cheque'],r.method||'Cash'))}${F('Note',inp('reNote',r.note||''),'wide')}</div><p class="small muted mt">Approve honay se pehle tak tabdeeli ho sakti hai. Approve ke baad ye band ho jayegi.</p>`,
+      [{t:'Save',pri:1,fn:()=>{if(r.status!=='pending')return toast('Approve ho chuki hai, ab edit nahi hogi.',true);r.date=V('reDate');r.expected=N(V('reExp'));r.amount=N(V('reAmt'));r.short=Math.max(0,r.expected-r.amount);r.adjust=r.adjustType==='none'?0:r.short;r.method=V('reMeth');r.note=V('reNote');log('Recovery','Recovery edited (pending)',r.shopName,money(r.amount));save();closeModal();toast('Recovery theek ho gayi.');render()}}])});
     $$('[data-rrj]').forEach(b=>b.onclick=()=>{const r=byId('recoveries',b.dataset.rrj);r.status='rejected';r.rejectedBy=ME.username;log('Recovery','Rejected',r.shopName,money(r.amount));save();render()});
     $$('[data-rdl]').forEach(b=>b.onclick=()=>{const rr=byId('recoveries',b.dataset.rdl)||{};return guard(rr.status==='approved'?rr.date:'')&&confirmBox('Delete this recovery record?',()=>{const r=byId('recoveries',b.dataset.rdl);DB.recoveries=DB.recoveries.filter(x=>x.id!==r.id);DB.staffAdv=DB.staffAdv.filter(a=>a.recoveryId!==r.id);log('Recovery','Deleted',r.shopName,money(r.amount));save();render()})});
     $$('[data-rpr]').forEach(b=>b.onclick=()=>{const r=byId('recoveries',b.dataset.rpr);printDoc('recovery',`<div class="meta"><div><b>Date:</b> ${fmtDate(r.date)}</div><div><b>Status:</b> ${r.status}</div><div><b>Shop:</b> ${esc(r.shopName)}</div><div><b>Collector:</b> ${esc(r.collector)}</div></div><table class="kv"><tr><td>Amount received (${esc(r.method)})</td><td>${money(r.amount)}</td></tr>${r.short?`<tr><td>Short</td><td>${money(r.short)}</td></tr>`:''}<tr><td>Balance after</td><td>${money(shopDue(r.shopId))}</td></tr></table>${r.note?`<p>${esc(r.note)}</p>`:''}`)});
