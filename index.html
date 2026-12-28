@@ -2998,8 +2998,8 @@ VIEWS.invoices=el=>{
     const bodiesOf=x=>x.flatMap(id=>invoiceBodies(byId('invoices',id)));
     if(ids.length<=6)return printDoc('invoice',bodiesOf(ids));
     /* Bara print job purane printer (HP 1022) par error deta hai — auto batches: aik print khatam, agla khud */
-    const nb=Math.ceil(ids.length/6),per=Math.ceil(ids.length/nb),batches=[];
-    for(let i=0;i<ids.length;i+=per)batches.push(ids.slice(i,i+per));
+    const batches=[];
+    for(let i=0;i<ids.length;i+=10)batches.push(ids.slice(i,i+10));
     toast(ids.length+' invoices — '+batches.length+' batch auto print hon ge, aik ke baad agla khud ayega.');
     printDoc('invoice',bodiesOf(batches[0]),{queue:batches.slice(1).map(bodiesOf)})};
   $('#ivXls').onclick=()=>exportExcel('Sales invoices',[{t:'Inv #'},{t:'Date'},{t:'Delivery'},{t:'Shop'},{t:'Booker'},{t:'Supply man'},{t:'Type'},{t:'Gross',n:1},{t:'Discount',n:1},{t:'Net',n:1},{t:'Due',n:1},{t:'Status'}],list.map(i=>[i.no,i.date,i.deliveryDate,i.shopName,i.bookerName,i.supplyman,i.payType,i.gross,i.discount,i.net,invDue(i),i.status]));
