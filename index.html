@@ -2499,11 +2499,45 @@ function aiLive(q){const ql=q.toLowerCase(),t=today();const has=(...w)=>w.some(x
   if(opener){const id=aiScreenFor(ql)||(()=>{const m=MODULES.find(m=>canSee(m.id)&&ql.includes(m.label.toLowerCase().split(/[ /&]/)[0]));return m&&m.id})();if(id){const m=MODULES.find(x=>x.id===id);return{html:`Opening <b>${esc(m.label)}</b>…`,go:id,auto:true}}}
   if(has('stock','maal','stok')){const p=aiFindByName(DB.products,ql,'name');if(p){if(!(canSee('products')||canSee('pos')||canSee('purchase')))return{html:'You do not have access to stock. Ask the admin.'};const s=stockOf(p.id);const bkd=bookedOf(p.id);return{html:`<b>${esc(p.name)}</b> available to book: <b>${splitPcs(p,s)}</b> (${fmt(s)} pcs) • in godown: ${splitPcs(p,s+bkd)}${bkd>0?' • booked, not loaded: '+splitPcs(p,bkd):''}.${s<=0?' <span class="badge bad">Out of stock</span>':s<N(p.packing)?' <span class="badge warn">Low</span>':''}`,go:canSee('products')?'products':null}}}
   if(has('balance','baqaya','baqi','bakaya','udhaar','udhar','due','credit','ledger','khata')){const sh=aiFindByName(canSee('shops')||canSee('reports')?visibleShops():[],ql,'name');if(sh)return{html:`<b>${esc(sh.name)}</b>${sh.route?' ('+esc(sh.route)+')':''} balance due: <b>${money(shopDue(sh.id))}</b>${N(sh.creditLimit)?' • credit limit '+money(sh.creditLimit):''}.`,ledger:sh.id}}
-  if(has('sale','sales','bikri','becha','bechi')&&!has('how','kaise','kese','kesay','tareeka','tarika')){
+  const bk0=DB.users.find(u=>u.role==='booker'&&ql.includes(String(u.name||u.username).split(' ')[0].toLowerCase()));
+  if(has('sale','sales','bikri','becha','bechi')&&!has('how','kaise','kese','kesay','tareeka','tarika')&&!bk0){
     const mon=has('month','mahina','mahine','monthly');const all=ME.role==='admin'||ME.role==='developer'||ME.role==='kpo';
     if(!all&&ME.role!=='booker')return{html:'Sales figures are not part of your role. Ask the admin.'};
     const inv=activeInv().filter(i=>(all||i.bookerId===ME.id)&&(mon?monthOf(i.date)===thisMonth():i.date===t));
     return{html:`${all?'Company':'Your'} sales ${mon?'this month':'today'}: <b>${money(sum(inv,i=>invNet(i)))}</b> from <b>${inv.length}</b> invoice${inv.length===1?'':'s'}.`,go:all&&canSee('reports')?'reports':'dashboard'}}
+  /* AI brain (Adnan 29-Dec): system ki har cheez live data se jawab */
+  const bt=bizToday(),mon=has('month','mahina','mahine','monthly');
+  const inP=d=>mon?monthOf(d)===thisMonth():d===bt;
+  const bk=DB.users.find(u=>u.role==='booker'&&ql.includes(String(u.name||u.username).split(' ')[0].toLowerCase()));
+  if(has('recovery','wasooli','vasooli')&&!has('how','kaise','kese','kesay','tareeka','tarika')){
+    const rec=approvedRec().filter(r=>inP(r.date)&&(!bk||r.collectorId===bk.id));
+    const pend=DB.recoveries.filter(r=>r.status==='pending'&&(!bk||r.collectorId===bk.id));
+    return{html:`${bk?esc(bk.name||bk.username)+' ki ':''}Recovery ${mon?'is mahine':'aaj'}: <b>${money(sum(rec,r=>r.amount))}</b> (${rec.length} entries). Pending approval: <b>${pend.length}</b> (${money(sum(pend,r=>r.amount))}).`,go:'recovery'}}
+  if(bk&&has('sale','sales','bikri','bill')){
+    const iv=activeInv().filter(i=>i.bookerId===bk.id&&inP(i.date));
+    return{html:`<b>${esc(bk.name||bk.username)}</b> ki sale ${mon?'is mahine':'aaj'}: <b>${money(sum(iv,i=>invNet(i)))}</b> (${iv.length} bills).`,go:'reports'}}
+  if(has('cash','naqad','khazana')){
+    return{html:`Cash in hand: <b>${money(sum(DB.accounts.filter(a=>a.type==='cash'),a=>accountBalance(a.id)))}</b>. Kul accounts: <b>${money(sum(DB.accounts,a=>accountBalance(a.id)))}</b>.`,go:'dashboard'}}
+  if(has('kharcha','expense','expenses')){
+    const ex=DB.expenses.filter(e=>inP(e.date));
+    return{html:`Kharcha ${mon?'is mahine':'aaj'}: <b>${money(sum(ex,e=>e.amount))}</b> (${ex.length} entries).`,go:'expenses'}}
+  if(has('pending','approve','approval')){
+    const pend=DB.recoveries.filter(r=>r.status==='pending');
+    return{html:`Pending recovery approvals: <b>${pend.length}</b> — kul <b>${money(sum(pend,r=>r.amount))}</b>.`,go:'recovery'}}
+  if(has('picklist','load','gari','delivery')){
+    const pl=DB.picklists.filter(p=>p.date===bt||p.date===addDays(bt,1));
+    return{html:pl.length?pl.map(p=>`<b>${esc(p.no)}</b> ${esc(p.label||'')} — ${p.invoices.length} bills, <b>${money(p.amount)}</b>, delivery ${fmtDate(p.date)}`).join('<br>'):'Aaj/kal ki koi picklist nahi hai.',go:'picklist'}}
+  if(has('day end','dayend','din band')){
+    const lc=lastClosed();const bd=(DB.bookerDayEnds||[]).filter(x=>x.date===bt);
+    return{html:`System date: <b>${fmtDate(bt)}</b>. Aakhri day-end: <b>${lc?fmtDate(lc):'koi nahi'}</b>. Aaj din band karne walay: <b>${bd.length}</b>${bd.length?' ('+bd.map(x=>esc(x.name)).join(', ')+')':''}.`,go:'backup'}}
+  if(has('supplier','company ko dena','dena hai')){
+    return{html:`Supplier dues dekhne ke liye Purchase & stock kholen — wahan har supplier ka baqi saaf nazar ayega.`,go:'purchase'}}
+  if(has('udhaar kul','kul udhaar','total due','market credit kul')){
+    const due=sum(DB.shops,s=>Math.max(0,shopDue(s.id)));
+    return{html:`Kul market udhaar: <b>${money(due)}</b> (${DB.shops.filter(s=>shopDue(s.id)>0).length} shops par).`,go:'reports'}}
+  if(has('top','sab se zyada','bari shop','bada khata')){
+    const top=DB.shops.map(s=>[s,shopDue(s.id)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    return{html:'Sab se zyada udhaar wali shops:<br>'+top.map(([s,d])=>`<b>${esc(s.name)}</b> — ${money(d)}`).join('<br>'),go:'reports'}}
   return null}
 function aiAnswer(q){
   const live=aiLive(q);if(live)return live;
@@ -2517,7 +2551,7 @@ function aiAnswer(q){
 function aiSuggestions(){const r=ME.role;return({booker:['Order kaise book karein?','Aaj ki meri sale','Recovery kaise bhejun?','Shop ka ledger','Password bhool gaya','Aksar sawal (FAQ)','About Fatima-Tech'],
   kpo:['Invoice kaise banayen?','Picklist print kaise karein?','Delivery date badalna','Supply man ka cash','Aaj ki sale','Aksar sawal (FAQ)','About Fatima-Tech'],
   storemanager:['Purchase entry kaise karein?','Aaj ka gari load','Damaged maal wapas','Company claim','Stock kam hai','Aksar sawal (FAQ)','About Fatima-Tech'],
-  admin:['Naya user kaise banayen?','Day end kya hai?','Aaj ki sale','Recovery approve karna','Backup kaise lein?','Aksar sawal (FAQ)','About Fatima-Tech'],
+  admin:['Aaj ki sale','Aaj ki recovery','Sheraz ki sale','Cash kitna hai?','Pending approvals','Sab se zyada udhaar','Day end kya hai?','Aksar sawal (FAQ)','About Fatima-Tech'],
   developer:['Print format kaise set karein?','Invoice limit','Naya client setup','Cloud sync','Password badalna','Aksar sawal (FAQ)','About Fatima-Tech']}[r]||['Invoice kaise banayen?','Password bhool gaya','Aksar sawal (FAQ)','About Fatima-Tech'])}
 function aiAdd(who,html,extra){const box=$('#aiMsgs');const d=document.createElement('div');d.className='ai-msg '+who;d.innerHTML=html;box.appendChild(d);
   if(extra){const row=document.createElement('div');row.className='ai-acts';
@@ -3982,6 +4016,22 @@ const REPORTS={
       return row});
     const cols=[{t:'Booker'},{t:'Invoices',n:1},{t:'Shops',n:1},{t:'Sales',n:1},...(showB?brands.map(br=>({t:br+' sale',n:1})):[]),{t:'Discount',n:1},{t:'Recovery',n:1}];
     return{cols,rows,foot:['Total',sum(rows,r=>r[1]),'',...cols.slice(3).map((c,ix)=>sum(rows,r=>r[3+ix]))],sub:fmtDate(V('rFrom'))+' to '+fmtDate(V('rTo'))+' \u2022 Sales = invoices ka net total'+(showB?'; brand sale = us brand ki lines ka net':'')+'; Recovery = approved recoveries (tareekh recovery ki apni).'}}},
+  datewise:{t:'Date-wise booker sale & recovery',f:()=>dateRange('r',thisMonth()+'-01',bizToday())+F('Booker',sel('rBk',usersByRole('booker').map(u=>({v:u.id,t:u.name||u.username})),'','All bookers')),b:()=>{
+    /* Adnan 29-Dec: date select karo, har date par kis booker ne kitni sale ki aur kitni recovery di */
+    const from=V('rFrom'),to=V('rTo'),only=V('rBk');
+    const bookers=usersByRole('booker').filter(b=>!only||b.id===only);
+    const rows=[];let d=from;
+    while(d<=to){
+      bookers.forEach(b=>{
+        const iv=activeInv().filter(i=>i.bookerId===b.id&&i.date===d);
+        const rec=approvedRec().filter(r=>r.collectorId===b.id&&r.date===d);
+        if(iv.length||rec.length)rows.push([fmtDate(d),b.name||b.username,iv.length,sum(iv,i=>invNet(i)),rec.length,sum(rec,r=>r.amount)]);
+      });
+      d=addDays(d,1);
+    }
+    return{cols:[{t:'Date'},{t:'Booker'},{t:'Bills',n:1},{t:'Sale',n:1},{t:'Recovery entries',n:1},{t:'Recovery',n:1}],rows,
+      foot:['Total','',sum(rows,r=>r[2]),sum(rows,r=>r[3]),sum(rows,r=>r[4]),sum(rows,r=>r[5])],
+      note:'Recovery collector ke naam par ginni hai (Waheed pad = Aftab Ahmad naam se aata hai).'}}},
   recovery:{t:'Recovery report',f:()=>dateRange('r')+F('Collector',sel('rC',DB.users.filter(u=>u.role!=='developer').map(u=>({v:u.id,t:u.name||u.username})),'','All'))+F('Status',sel('rS',['approved','pending','rejected'],'approved')),b:()=>{
     const l=DB.recoveries.filter(r=>inRange(r.date,V('rFrom'),V('rTo'))&&(!V('rC')||r.collectorId===V('rC'))&&r.status===V('rS'));const c=DB.collections.filter(x=>inRange(x.date,V('rFrom'),V('rTo'))&&(!V('rC')||x.smId===V('rC')));
     const rows=[...l.map(r=>[fmtDate(r.date),'Recovery',r.shopName,r.collector,r.method,r.amount,r.short]),...(V('rS')==='approved'?c.map(x=>[fmtDate(x.date),'Supply man',x.shopName,x.supplyman,'Cash',x.amount,0]):[])];
@@ -4038,7 +4088,7 @@ const REPORTS={
   activity:{t:'Activity log',f:()=>dateRange('r',addDays(today(),-7),today())+F('User',sel('rU',visibleActUsers().map(u=>u.username),'','All')),b:()=>{const l=visibleActivity().filter(a=>inRange(a.at.slice(0,10),V('rFrom'),V('rTo'))&&(!V('rU')||a.user===V('rU')));return{cols:[{t:'Time'},{t:'User'},{t:'Module'},{t:'Action'},{t:'Record'},{t:'Detail'}],rows:l.map(a=>[a.at,a.user,a.module,a.action,a.record,a.details]),sub:'Privacy: developer ki activity sirf developer ko nazar aati hai.'}}}
 };
 /* Reports ki professional groups — sidebar links aur picker dono mein yahi tartib */
-const REPORT_GROUPS={daily:'Money & Credit',position:'Money & Credit',credit:'Money & Credit',expenses:'Money & Credit',aging:'Money & Credit',sales:'Sales & Recovery',productSales:'Sales & Recovery',booker:'Sales & Recovery',recovery:'Sales & Recovery',discount:'Sales & Recovery',tax:'Sales & Recovery',stock:'Stock',returns:'Stock',pnl:'Profit',brand:'Profit',commission:'Profit',targets:'Profit',roi:'Profit',vouchers:'Money & Credit',trial:'Money & Credit',activity:'System'};
+const REPORT_GROUPS={daily:'Money & Credit',position:'Money & Credit',credit:'Money & Credit',expenses:'Money & Credit',aging:'Money & Credit',sales:'Sales & Recovery',productSales:'Sales & Recovery',booker:'Sales & Recovery',datewise:'Sales & Recovery',recovery:'Sales & Recovery',discount:'Sales & Recovery',tax:'Sales & Recovery',stock:'Stock',returns:'Stock',pnl:'Profit',brand:'Profit',commission:'Profit',targets:'Profit',roi:'Profit',vouchers:'Money & Credit',trial:'Money & Credit',activity:'System'};
 const REPORT_GROUP_ORDER=['Sales & Recovery','Stock','Money & Credit','Profit','System'];
 function reportNavItems(){const es=Object.entries(REPORTS).filter(([k])=>canReport(k));return REPORT_GROUP_ORDER.map(g=>{const gi=es.filter(([k])=>(REPORT_GROUPS[k]||'System')===g);if(!gi.length)return'';return`<div class="nav-sub-head">${esc(g)}</div>`+gi.map(([k,r])=>`<button class="nav-sub-item${CUR==='reports'&&k===REP_CUR?' on':''}" data-rp="${k}">${esc(r.t)}</button>`).join('')}).join('')}
 VIEWS.reports=el=>{
