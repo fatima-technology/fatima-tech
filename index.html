@@ -3044,6 +3044,35 @@ function invoiceBodies(iv){
 }
 function printInvoice(iv){printDoc('invoice',invoiceBodies(iv))}
 
+/* WhatsApp button (Adnan 2026-12-30): bill / recovery ka message shop ko
+   usi ke device ke WhatsApp se jayega jis ne button dabaya — booker dabaye
+   to booker ka, admin dabaye to admin ka. wa.me link naye tab mein khulta
+   hai, system band nahi hota. */
+function waNumber(phone){
+  let d=String(phone||'').replace(/\D/g,'');
+  if(d.startsWith('0092'))d=d.slice(2);
+  else if(d.startsWith('0'))d='92'+d.slice(1);
+  else if(d.length===10&&d.startsWith('3'))d='92'+d;
+  return /^92\d{10}$/.test(d)?d:'';
+}
+function openWhatsApp(shop,msg){
+  const num=waNumber(shop&&shop.phone);
+  if(!num)return toast('Is shop ka mobile number system mein nahi hai — pehle shop mein number dalo',true);
+  window.open('https://wa.me/'+num+'?text='+encodeURIComponent(msg),'_blank');
+}
+function waInvoice(iv){
+  const shop=byId('shops',iv.shopId)||{};
+  /* Kul baqi print wali hi rakam: credit bill par ledger ka maujooda
+     balance (net + previous), cash bill par sirf bill ki rakam. */
+  const payable=iv.payType==='credit'?Math.max(0,r0(shopDue(iv.shopId))):invNet(iv);
+  openWhatsApp(shop,'Assalam o alaikum, '+(iv.shopName||shop.name||'')+'. Aap ka bill '+iv.no+' ('+fmtDate(iv.date)+') Rs '+fmt(invNet(iv))+' ka book ho gaya hai. Kul baqi Rs '+fmt(payable)+'. Shukriya — '+(S().companyName||''));
+}
+function waRecovery(r){
+  const shop=byId('shops',r.shopId)||{};
+  openWhatsApp(shop,'Assalam o alaikum, '+(r.shopName||shop.name||'')+'. Aap ki recovery Rs '+fmt(r.amount)+' ('+fmtDate(r.date)+') mil gayi hai. Kul baqi Rs '+fmt(Math.max(0,r0(shopDue(r.shopId))))+'. Shukriya — '+(S().companyName||''));
+}
+
+
 /* ---------- SALES INVOICES LIST ---------- */
 VIEWS.invoices=el=>{
   el.innerHTML=`<div class="card"><h3>Sales invoices<span class="sp"></span><button class="btn sm" id="ivPrintSel">🖨️ Selected print</button><button class="btn sm" id="ivXls">📊 Excel</button></h3>
@@ -3056,13 +3085,14 @@ VIEWS.invoices=el=>{
     list.sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.no).localeCompare(String(a.no),undefined,{numeric:true}));
     $('#ivOut').innerHTML=table([{t:'✓'},{t:'Inv #'},{t:'Date'},{t:'Delivery'},{t:'Shop'},{t:'Booker'},{t:'Type'},{t:'Net',n:1},{t:'Due',n:1},{t:'Status'},{t:'Actions'}],
       list.map(i=>[`<input type="checkbox" data-ck="${i.id}">`,esc(i.no),fmtDate(i.date),fmtDate(i.deliveryDate),esc(i.shopName),esc(i.bookerName),i.payType,fmt(invNet(i)),fmt(invDue(i)),i.status==='cancelled'?badge('Cancelled','bad'):invDue(i)<=0?badge('Paid','ok'):badge('Due','warn'),
-       `<div class="row"><button class="btn sm" data-vw="${i.id}">👁️</button><button class="btn sm" data-pr="${i.id}">🖨️</button>${i.status!=='cancelled'&&(ownTodayInv(i)||(can('edit')&&(isAdmin()||ME.role==='kpo'||(i.bookerId===ME.id&&!bookerDayClosed(ME.id,i.date)))))?`<button class="btn sm" data-ed="${i.id}">✏️</button>`:''}${ownTodayInv(i)||(can('delete')&&!(ME.role==='booker'&&bookerDayClosed(ME.id,i.date)))?`<button class="btn sm bad" data-del="${i.id}">🗑️</button>`:''}</div>`]),
+       `<div class="row"><button class="btn sm" data-vw="${i.id}">👁️</button><button class="btn sm" data-pr="${i.id}">🖨️</button>${i.status!=='cancelled'?`<button class="btn sm" data-wa="${i.id}" title="WhatsApp par bill bhejo" style="background:#25D366;border-color:#25D366;color:#fff">💬</button>`:''}${i.status!=='cancelled'&&(ownTodayInv(i)||(can('edit')&&(isAdmin()||ME.role==='kpo'||(i.bookerId===ME.id&&!bookerDayClosed(ME.id,i.date)))))?`<button class="btn sm" data-ed="${i.id}">✏️</button>`:''}${ownTodayInv(i)||(can('delete')&&!(ME.role==='booker'&&bookerDayClosed(ME.id,i.date)))?`<button class="btn sm bad" data-del="${i.id}">🗑️</button>`:''}</div>`]),
       ['',list.length+' invoices','','','','','',fmt(sum(list.filter(i=>i.status!=='cancelled'),i=>invNet(i))),fmt(sum(list,invDue)),'','']);
     const updSel=()=>{const n=$$('#ivOut [data-ck]:checked').length;const t=$$('#ivOut [data-ck]').length;
       $('#ivSelN').textContent=n?n+' / '+t+' invoices select hain':'';
       const all=$('#ivAll');all.checked=t>0&&n===t;all.indeterminate=n>0&&n<t};
     $$('#ivOut [data-ck]').forEach(c=>c.onchange=updSel);updSel();
     $$('#ivOut [data-pr]').forEach(b=>b.onclick=()=>printInvoice(byId('invoices',b.dataset.pr)));
+    $$('#ivOut [data-wa]').forEach(b=>b.onclick=()=>waInvoice(byId('invoices',b.dataset.wa)));
     $$('#ivOut [data-vw]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.vw);printDoc('invoice',invoiceBodies(iv),{view:true})});
     $$('#ivOut [data-ed]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.ed);if(!ownTodayInv(iv)&&!can('edit'))return noRight('edit');if(ME.role==='booker'&&bookerDayClosed(ME.id,iv.date))return toast('Din band ho chuka hai — ab invoice edit nahi hogi.',true);if(!guard(iv.date))return;if(invCollected(iv.id)>0&&!confirm('Cash has already been collected on this invoice. Edit anyway?'))return;POS={items:JSON.parse(JSON.stringify(iv.items)),editId:iv.id,billDisc:iv.billDisc?{type:iv.billDisc.type,val:iv.billDisc.val}:null};go('pos')});
     $$('#ivOut [data-del]').forEach(b=>b.onclick=()=>{const iv=byId('invoices',b.dataset.del);if(ME.role==='booker'&&bookerDayClosed(ME.id,iv.date))return toast('Din band ho chuka hai — ab invoice delete nahi hogi.',true);if(!guard(iv.date))return;confirmBox(`Delete invoice ${iv.no} permanently? (Better to cancel it from "Returns" so the record is kept.)`,()=>{DB.invoices=DB.invoices.filter(x=>x.id!==iv.id);DB.collections=DB.collections.filter(c=>c.invoiceId!==iv.id);log('Sales','Invoice deleted',iv.no,money(iv.net));save();run();toast('Deleted.')})});
@@ -3675,7 +3705,8 @@ VIEWS.recovery=el=>{
     DB.recoveries.push(r);if(!S().recoveryNeedsApproval||isAdmin())approveRec(r);log('Recovery','Recovery submitted',sh.name,money(amt));save();toast(r.status==='approved'?'Recovery approved.':'Sent for approval.');render()};
   const list=s=>{$$('[data-rs]').forEach(b=>b.classList.toggle('on',b.dataset.rs===s));const l=vis.filter(r=>r.status===s).slice().reverse();
     $('#rcList').innerHTML=table([{t:'✓'},{t:'Date'},{t:'Shop'},{t:'Collector'},{t:'Method'},{t:'Amount',n:1},{t:'Short',n:1},{t:'Adjustment'},{t:''}],l.map(r=>[s==='pending'&&isAdmin()?`<input type="checkbox" data-rck="${r.id}">`:'',fmtDate(r.date),esc(r.shopName),esc(r.collector),esc(r.method),fmt(r.amount),fmt(r.short),r.adjustType==='staff'?'Staff: '+esc(r.staffName):r.adjustType==='discount'?'Discount':'—',
-      `<div class="row"><button class="btn sm" data-rpr="${r.id}">🖨️</button>${s==='pending'&&(isAdmin()||r.collectorId===ME.id||r.by===ME.username)?`<button class="btn sm" data-red="${r.id}">✏️</button>`:''}${isAdmin()&&s==='pending'?`<button class="btn sm pri" data-rap="${r.id}">✅</button><button class="btn sm bad" data-rrj="${r.id}">✖</button>`:''}${(s==='pending'&&(isAdmin()||r.collectorId===ME.id||r.by===ME.username))||(s!=='pending'&&can('delete'))?`<button class="btn sm bad" data-rdl="${r.id}">🗑️</button>`:''}</div>`]),['','','','','Total',fmt(sum(l,r=>r.amount)),fmt(sum(l,r=>r.short)),'','']);
+      `<div class="row"><button class="btn sm" data-rpr="${r.id}">🖨️</button>${s==='approved'?`<button class="btn sm" data-rwa="${r.id}" title="WhatsApp par recovery bhejo" style="background:#25D366;border-color:#25D366;color:#fff">💬</button>`:''}${s==='pending'&&(isAdmin()||r.collectorId===ME.id||r.by===ME.username)?`<button class="btn sm" data-red="${r.id}">✏️</button>`:''}${isAdmin()&&s==='pending'?`<button class="btn sm pri" data-rap="${r.id}">✅</button><button class="btn sm bad" data-rrj="${r.id}">✖</button>`:''}${(s==='pending'&&(isAdmin()||r.collectorId===ME.id||r.by===ME.username))||(s!=='pending'&&can('delete'))?`<button class="btn sm bad" data-rdl="${r.id}">🗑️</button>`:''}</div>`]),['','','','','Total',fmt(sum(l,r=>r.amount)),fmt(sum(l,r=>r.short)),'','']);
+    $$('[data-rwa]').forEach(b=>b.onclick=()=>waRecovery(byId('recoveries',b.dataset.rwa)));
     $$('[data-rap]').forEach(b=>b.onclick=()=>{approveRec(byId('recoveries',b.dataset.rap));save();render()});
     $$('[data-red]').forEach(b=>b.onclick=()=>{const r=byId('recoveries',b.dataset.red);if(!r||r.status!=='pending')return toast('Approve ho chuki recovery edit nahi hoti.',true);
       modal('Recovery theek karein — '+esc(r.shopName),`<div class="grid">${F('Date',inp('reDate',r.date,'date'))}${F('Amount due',inp('reExp',r.expected,'number'))}${F('Actually received',inp('reAmt',r.amount,'number'))}${F('Method',sel('reMeth',['Cash','Bank transfer','Easypaisa','JazzCash','Cheque'],r.method||'Cash'))}${F('Note',inp('reNote',r.note||''),'wide')}</div><p class="small muted mt">Approve honay se pehle tak tabdeeli ho sakti hai. Approve ke baad ye band ho jayegi.</p>`,
