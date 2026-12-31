@@ -874,8 +874,8 @@ function fbCfgObj(){try{const fb=S().firebase;const raw=(fb&&fb.config)||lsGet('
 function coLockUrl(co){const cfg=fbCfgObj();if(!cfg||!cfg.databaseURL)return '';return cfg.databaseURL.replace(/\/+$/,'')+'/ftErp/'+co.cloud+'-lock.json'}
 async function coPassStored(co){
   const url=coLockUrl(co);
-  if(url){try{const r=await fetch(url);if(r.ok){const v=await r.json();if(v&&v.hash)return v.hash;if(v===null)return ''}}catch(e){}}
-  try{const raw=localStorage.getItem(co.key);if(raw){const d=JSON.parse(raw);return (d.settings&&d.settings.companyPass)||''}}catch(e){}
+  if(url){try{const r=await fetch(url);if(r.ok){const v=await r.json();if(v&&v.hash)return v.hash;if(v===null)return ''}}catch(e){console.error('Company password cloud check fail:',e);toast('Company password cloud se check nahi ho saka — internet check karein.',true)}}
+  try{const raw=localStorage.getItem(co.key);if(raw){const d=JSON.parse(raw);return (d.settings&&d.settings.companyPass)||''}}catch(e){console.error('Company password local check fail:',e)}
   return '';
 }
 let coPassFails=0,coPassWaitUntil=0;
@@ -1090,8 +1090,8 @@ function normalize(d){
 }
 /* IndexedDB: browser ki bari storage (localStorage ki 5 MB had nahi) */
 const IDB={db:null,
-  open(){return new Promise(res=>{try{if(!window.indexedDB)return res(null);const r=indexedDB.open('fatimatech_erp',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;res(r.result)};r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})},
-  get(k){return new Promise(res=>{if(!this.db)return res(null);try{const q=this.db.transaction('kv','readonly').objectStore('kv').get(k);q.onsuccess=()=>res(q.result??null);q.onerror=()=>res(null)}catch(e){res(null)}})},
+  open(){return new Promise(res=>{try{if(!window.indexedDB)return res(null);const r=indexedDB.open('fatimatech_erp',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>{this.db=r.result;res(r.result)};r.onerror=()=>{console.error('IndexedDB khula nahi:',r.error);res(null)};r.onblocked=()=>{console.warn('IndexedDB blocked hai');res(null)}}catch(e){res(null)}})},
+  get(k){return new Promise(res=>{if(!this.db)return res(null);try{const q=this.db.transaction('kv','readonly').objectStore('kv').get(k);q.onsuccess=()=>res(q.result??null);q.onerror=()=>{console.error('Saved data parha nahi gaya:',q.error);res(null)}}catch(e){res(null)}})},
   set(k,v){return new Promise((res,rej)=>{if(!this.db)return rej(new Error('IndexedDB not found'));try{const tx=this.db.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)}catch(e){rej(e)}})}
 };
 let PENDING=Promise.resolve();
@@ -1101,16 +1101,16 @@ async function loadDB(){
   const key=curCompany().key;
   await withTimeout(IDB.open(),4000,null);let raw=await withTimeout(IDB.get(key),4000,null);let migrate=false;
   if(!raw){raw=localStorage.getItem(key);migrate=!!raw&&!!IDB.db}
-  try{DB=raw?normalize(JSON.parse(raw)):freshCompanyDB(curCompany())}catch(e){console.error(e);DB=freshCompanyDB(curCompany())}
+  try{DB=raw?normalize(JSON.parse(raw)):freshCompanyDB(curCompany())}catch(e){console.error(e);DB=freshCompanyDB(curCompany());setTimeout(()=>toast('Saved data kharab mila — system khaali khula hai. Foran backup se restore karein ya office ko batayein.',true),800)}
   if(!raw)FRESH_DB=true;
   if(migrate)persist();
-  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){console.warn('Storage persist nahi hua:',e)}
 }
 function persist(){
   const key=curCompany().key,txt=JSON.stringify(DB);
   const lsWrite=()=>{try{localStorage.setItem(key,txt)}catch(e){toast('Data was not saved: storage is full. Download a backup immediately.',true);console.error(e)}};
-  PENDING=IDB.db?IDB.set(key,txt).then(()=>{try{localStorage.removeItem(key)}catch(e){}}).catch(e=>{console.error(e);lsWrite()}):Promise.resolve(lsWrite());
-  PENDING.then(()=>{try{BC&&BC.postMessage({updated:DB.meta.updated,company:curCompany().id})}catch(e){}});
+  PENDING=IDB.db?IDB.set(key,txt).then(()=>{try{localStorage.removeItem(key)}catch(e){console.warn('Purani local copy saaf nahi hui:',e)}}).catch(e=>{console.error(e);lsWrite()}):Promise.resolve(lsWrite());
+  PENDING.then(()=>{try{BC&&BC.postMessage({updated:DB.meta.updated,company:curCompany().id})}catch(e){console.warn('Doosri tab ko update khabar nahi gayi:',e)}});
   return PENDING;
 }
 function save(silentSync){
@@ -1229,7 +1229,7 @@ function showWelcome(after){
   const tick=setInterval(()=>{i=Math.min(steps.length-1,i+1);const el=$('#ldStep');if(el)el.textContent=steps[i]},450);
   setTimeout(()=>{clearInterval(tick);w.classList.remove('on','loading');w.innerHTML='';go('dashboard');after&&after()},fast?300:1300);
 }
-function logout(){$('#welcome').classList.remove('on');aiReset();log('Login','Logout',ME?ME.username:'');save(true);ME=null;try{localStorage.removeItem(sessKey())}catch(e){}try{sessionStorage.removeItem(sessKey())}catch(e){}PENDING.finally(()=>location.reload())}
+function logout(){$('#welcome').classList.remove('on');aiReset();log('Login','Logout',ME?ME.username:'');save(true);ME=null;try{localStorage.removeItem(sessKey())}catch(e){console.warn('Logout session saaf nahi hua:',e)}try{sessionStorage.removeItem(sessKey())}catch(e){console.warn('Logout session saaf nahi hua:',e)}PENDING.finally(()=>location.reload())}
 function changePasswordDialog(forced){
   modal(forced?'First login: set a new password':'Change password',`
    <div class="grid g2"><div class="f"><label>New password</label><input id="np1" type="password"></div>
@@ -1458,7 +1458,7 @@ function dayLockGate(){
 /* ---------- UI primitives ---------- */
 function toast(msg,bad){const t=$('#toast');t.textContent=msg;t.className='on'+(bad?' bad':'');clearTimeout(t._t);t._t=setTimeout(()=>t.className='',2800)}
 /* ---------- Machine sounds (Portal v9 wali hi awazein, Adnan 24-Dec) ---------- */
-let soundOn=true;try{soundOn=localStorage.getItem('ft_sound_v1')!=='off'}catch(e){}
+let soundOn=true;try{soundOn=localStorage.getItem('ft_sound_v1')!=='off'}catch(e){console.warn('Sound setting parhi nahi gayi:',e)}
 let _actx=null,_sndStarted=false,_lastHover=0;
 function audioCtx(){if(!_actx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;_actx=new AC()}if(_actx.state==='suspended')_actx.resume();return _actx}
 function tone(freq,dur,type,vol,delay,slideTo){const ctx=audioCtx();if(!ctx)return;const t=ctx.currentTime+(delay||0);const o=ctx.createOscillator(),g=ctx.createGain();o.type=type||'sine';o.frequency.setValueAtTime(freq,t);if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.05,t+0.012);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+dur+0.05)}
@@ -1470,9 +1470,9 @@ function snd(kind){if(!soundOn)return;try{
   else if(kind==='open'){tone(440,.28,'sawtooth',.028,0,1180);tone(880,.2,'triangle',.04,.08)}
   else if(kind==='success'){[784,988,1175].forEach((f,i)=>tone(f,.18,'triangle',.05,i*.08))}
   else if(kind==='error'){tone(220,.18,'square',.03);tone(185,.22,'square',.03,.1)}
-}catch(e){/* sound optional hai */}}
+}catch(e){console.warn('Sound nahi baja:',e)}}
 function paintSoundBtn(){const b=document.getElementById('soundBtn');if(b){b.textContent=soundOn?'🔊':'🔇';b.title=soundOn?'Machine sound ON — band karne ke liye dabao':'Machine sound OFF — chalane ke liye dabao'}}
-document.addEventListener('DOMContentLoaded',()=>{paintSoundBtn();const b=document.getElementById('soundBtn');if(b)b.addEventListener('click',()=>{soundOn=!soundOn;try{localStorage.setItem('ft_sound_v1',soundOn?'on':'off')}catch(e){}paintSoundBtn();if(soundOn)snd('success')})});
+document.addEventListener('DOMContentLoaded',()=>{paintSoundBtn();const b=document.getElementById('soundBtn');if(b)b.addEventListener('click',()=>{soundOn=!soundOn;try{localStorage.setItem('ft_sound_v1',soundOn?'on':'off')}catch(e){console.warn('Sound setting save nahi hui:',e)}paintSoundBtn();if(soundOn)snd('success')})});
 document.addEventListener('pointerdown',()=>{if(!_sndStarted){_sndStarted=true;snd('startup')}});
 document.addEventListener('click',e=>{if(!e.target.closest)return;
   if(e.target.closest('#soundBtn'))return;
@@ -1961,7 +1961,7 @@ const Cloud={ready:false,ref:null,pulling:false,_t:null,_rt:null,_retry:0,
         const cloudMore=(r.invoices||[]).length+(r.recoveries||[]).length>(DB.invoices||[]).length+(DB.recoveries||[]).length;
         if(cloudNewer&&cloudMore){console.warn('Sync guard: cloud taza hai, push roka, pull ho raha hai');await this.pull();return}
       }}catch(e){console.error(e)}
-    try{const pr=this.ref.set({data:JSON.stringify(DB),by:this.client,at:Date.now()});if(pr&&typeof pr.then==='function')pr.then(()=>{DB.meta.lastSyncUp=Date.now();DB.meta.syncedUpd=upAt;this._retry=0;persist();refreshSyncPill();if(ME&&CUR==='dashboard')render()},e=>{console.error(e);this.retry()})}catch(e){console.error(e);this.retry()}},now?0:1200)},
+    try{const pr=this.ref.set({data:JSON.stringify(DB),by:this.client,at:Date.now()});if(pr&&typeof pr.then==='function')pr.then(()=>{DB.meta.lastSyncUp=Date.now();DB.meta.syncedUpd=upAt;this._retry=0;persist();refreshSyncPill();if(ME&&CUR==='dashboard')render()},e=>{console.error(e);toast('Cloud upload fail ho gaya — data is device par mehfooz hai, dobara koshish ho rahi hai.',true);this.retry()})}catch(e){console.error(e);toast('Cloud upload fail ho gaya — data is device par mehfooz hai, dobara koshish ho rahi hai.',true);this.retry()}},now?0:1200)},
   /* upload fail ho (internet kata waghera) to khud dobara koshish — user ko Upload nahi dabana */
   retry(){if(!this.ready)return;const d=[5000,20000,60000][Math.min(this._retry,2)];this._retry++;clearTimeout(this._rt);this._rt=setTimeout(()=>{if(this.pending())this.push(true)},d)},
   async pull(){if(!this.ready)return toast('Connect first.',true);try{const snap=await this.ref.once('value');const v=snap.val();if(!v||!v.data)return toast('Cloud par koi data nahi hai.',true);const r=JSON.parse(v.data);if(N(r.meta&&r.meta.updated)>N(DB.meta.updated)){DB=normalize(r);DB.meta.lastSyncDown=Date.now();FRESH_DB=false;save(true);this.markSynced();if(ME)ME=DB.users.find(u=>u.id===ME.id)||ME;applyBranding();render();toast('Cloud se naya data download ho gaya.')}else toast('Cloud ka data is device ke data se naya nahi hai.')}catch(e){console.error(e);toast('Download failed: '+e.message,true)}}
@@ -2062,7 +2062,7 @@ function openLogoDrag(type){
   const place=(el,o)=>{el.style.left=(o.x*sc)+'px';el.style.top=(o.y*sc)+'px';el.style.width=(o.w*sc)+'px'};
   const bind=(id,o,slider,lab)=>{const el=$(id);if(!el)return;place(el,o);
     $(slider).oninput=e=>{o.w=N(e.target.value);$(lab).textContent=o.w+'mm';place(el,o)};
-    el.addEventListener('pointerdown',e=>{e.preventDefault();const sx=e.clientX,sy=e.clientY,ox=o.x,oy=o.y;try{el.setPointerCapture(e.pointerId)}catch(_){}
+    el.addEventListener('pointerdown',e=>{e.preventDefault();const sx=e.clientX,sy=e.clientY,ox=o.x,oy=o.y;try{el.setPointerCapture(e.pointerId)}catch(_){console.warn('Pointer capture nahi hua:',_)}
       const mv=ev=>{o.x=Math.min(Math.max(0,ox+(ev.clientX-sx)/sc),Math.max(0,cW-o.w));o.y=Math.min(Math.max(0,oy+(ev.clientY-sy)/sc),Math.max(0,cH-10));place(el,o)};
       const up=()=>{el.removeEventListener('pointermove',mv);el.removeEventListener('pointerup',up);el.removeEventListener('pointercancel',up)};
       el.addEventListener('pointermove',mv);el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up)})};
@@ -2373,17 +2373,17 @@ const THEMES={
    day:{bg:'#f3f8ee',ink:'#13200d','ink-hi':'#0c1608',mute:'#5d7352',line:'rgba(80,140,20,.22)',soft:'#f8fbf5','soft-2':'#e9f3df',field:'rgba(80,140,20,.35)','th-ink':'#3f7d00',accent:'#418400','accent-2':'#008564',hot:'#8e2fd6',saffron:'#c99a00',side:'#13200d','side-2':'#1f3216','side-ink':'#e0ffd0','side-mute':'#8fb07f',ok:'#0d7a41',warn:'#9e6b00',bad:'#c8243f',grid:'#50a014'}}
 };
 const FONT_W={'Onest':'400;500;600;700;800','Nunito':'400;600;700;800','IBM Plex Sans':'400;500;600;700','Source Serif 4':'500;600;700','Source Sans 3':'400;500;600;700','Lora':'500;600;700','Libre Franklin':'400;500;600;700','Chakra Petch':'500;600;700','Rajdhani':'500;600;700','Exo 2':'500;600;700;800','Sora':'600;700;800','Manrope':'400;500;600;700;800','Bricolage Grotesque':'500;600;700;800'};
-function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){console.warn('Setting parhi nahi gayi ('+k+'):',e);return null}}
 /* session key: never let a full browser storage block the login */
 function rememberSession(id,keep){
   try{sessionStorage.setItem(sessKey(),id)}catch(e){console.warn(e)}
-  try{localStorage.removeItem(sessKey())}catch(e){}
+  try{localStorage.removeItem(sessKey())}catch(e){console.warn('Purana session saaf nahi hua:',e)}
   if(!keep)return;
   try{localStorage.setItem(sessKey(),id)}catch(e){
     /* storage full: drop the old copy of ERP data kept in localStorage (the real data is in IndexedDB) and try once more */
     try{if(IDB.db)localStorage.removeItem(curCompany().key);localStorage.setItem(sessKey(),id)}catch(e2){console.warn('Keep me signed in skipped: browser storage is full',e2)}}
 }
-function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
+function lsSet(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){console.error('Setting save nahi hui ('+k+'):',e);if(k==='ft_fb_config'||k==='ft_company')toast('Ahem setting save nahi hui — browser storage full lagti hai, backup download kar lein.',true)}}
 function themeId(){let id=lsGet('ft_theme')||(DB&&S().theme)||'neon';if(id==='gaming')id='neon';return THEMES[id]?id:'classic'}
 function themeMode(){const m=lsGet('ft_mode')||(DB&&S().mode)||'auto';if(m==='day'||m==='night')return m;const th=THEMES[themeId()];if(th.nightFirst)return'night';return window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'night':'day'}
 function applyTheme(){
@@ -2429,19 +2429,19 @@ let REP_CUR='daily',REP_OPEN=false;
 function buildNav(){
   const groups={};MODULES.filter(m=>canSee(m.id)).forEach(m=>(groups[m.group]=groups[m.group]||[]).push(m));
   const repOpen=CUR==='reports'||REP_OPEN;
-  let navOpen=null;try{navOpen=JSON.parse(localStorage.getItem('ft_nav_open')||'null')}catch(e){}
+  let navOpen=null;try{navOpen=JSON.parse(localStorage.getItem('ft_nav_open')||'null')}catch(e){console.warn('Menu halat parhi nahi gayi:',e)}
   const curGroup=(MODULES.find(m=>m.id===CUR)||{}).group;
   const gOpen=g=>navOpen?navOpen.indexOf(g)>=0||g===curGroup:g===curGroup;
   $('#nav').innerHTML=Object.entries(groups).map(([g,ms])=>`<div class="nav-group${gOpen(g)?'':' closed'}" data-g="${esc(g)}"><button type="button" class="nav-ghead">${esc(g)}<b class="nav-caret">\u25be</b></button><div class="nav-items">${ms.map(m=>m.id==='reports'?
     `<button class="nav-item has-sub${m.id===CUR?' on':''}${repOpen?' open':''}" data-go="reports" aria-expanded="${repOpen}"><i>${m.icon}</i>${esc(m.label)}<b class="nav-caret">▾</b></button>${repOpen?`<div class="nav-sub">${reportNavItems()}</div>`:''}`
     :`<button class="nav-item${m.id===CUR?' on':''}" data-go="${m.id}"><i>${m.icon}</i>${esc(m.label)}</button>`).join('')}</div></div>`).join('');
-  $$('#nav .nav-ghead').forEach(h=>h.onclick=()=>{h.parentElement.classList.toggle('closed');try{localStorage.setItem('ft_nav_open',JSON.stringify($$('#nav .nav-group').filter(x=>!x.classList.contains('closed')).map(x=>x.dataset.g)))}catch(e){}});
+  $$('#nav .nav-ghead').forEach(h=>h.onclick=()=>{h.parentElement.classList.toggle('closed');try{localStorage.setItem('ft_nav_open',JSON.stringify($$('#nav .nav-group').filter(x=>!x.classList.contains('closed')).map(x=>x.dataset.g)))}catch(e){console.warn('Menu halat save nahi hui:',e)}});
   const prefs={storemanager:['dashboard','purchase','products','picklist'],booker:['dashboard','pos','recovery','shops'],supplyman:['dashboard','collection','help'],kpo:['dashboard','pos','invoices','collection']}[ME.role]||['dashboard','pos','invoices','reports'];
   const bn=prefs.filter(canSee).slice(0,4).map(id=>MODULES.find(m=>m.id===id));
   $('#bottomNav').style.gridTemplateColumns=`repeat(${bn.length+1},1fr)`;
   $('#bottomNav').innerHTML=bn.map(m=>`<button data-go="${m.id}" class="${m.id===CUR?'on':''}"><i>${m.icon}</i>${esc(m.label.split(/[ /]/)[0])}</button>`).join('')+`<button data-menu="1"><i>☰</i>More</button>`;
 }
-function go(id){if(!canSee(id))id=MODULES.find(m=>canSee(m.id)).id;CUR=id;document.body.classList.remove('drawer');NAV_ANIM=true;render();window.scrollTo(0,0);try{history.replaceState(null,'','#'+id)}catch(e){}}
+function go(id){if(!canSee(id))id=MODULES.find(m=>canSee(m.id)).id;CUR=id;document.body.classList.remove('drawer');NAV_ANIM=true;render();window.scrollTo(0,0);try{history.replaceState(null,'','#'+id)}catch(e){console.warn('Address update nahi hua:',e)}}
 let NAV_ANIM=false;const KPI_LAST={};
 const REDUCED=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 /* numbers count up from 0 on a new screen; on a live refresh only changed figures move and flash */
@@ -2747,7 +2747,7 @@ VIEWS._dash=el=>{
         recovery:r2(sum(myRec,r=>r.amount)),recEntries:myRec.length,pending:myRec.filter(r=>r.status==='pending').length});
       log('Day end','Booker day-end',ME.name||ME.username,t);save();
       toast('Din band ho gaya — data office sync ho raha hai…');
-      try{await syncNow()}catch(e){}
+      try{await syncNow()}catch(e){console.error('Booker day-end sync fail:',e);toast('Din band ho gaya magar data office sync nahi hua — internet check karke dobara sync karein.',true)}
       render()});
     return;
   }
@@ -4176,7 +4176,7 @@ VIEWS.users=el=>{
   const coPwSave=async hash=>{
     S().companyPass=hash;save();
     const url=coLockUrl(curCompany());
-    if(url){try{await fetch(url,{method:hash?'PUT':'DELETE',headers:{'Content-Type':'application/json'},body:hash?JSON.stringify({hash,at:Date.now()}):undefined})}catch(e){}}
+    if(url){try{await fetch(url,{method:hash?'PUT':'DELETE',headers:{'Content-Type':'application/json'},body:hash?JSON.stringify({hash,at:Date.now()}):undefined})}catch(e){console.error('Company password cloud save fail:',e);toast('Company password cloud par save nahi hua — naye phone par password nahi manga jayega. Internet check karke dobara try karein.',true)}}
   };
   if($('#coPwSet'))$('#coPwSet').onclick=async()=>{
     const a=V('coPwNew'),b=V('coPwNew2');
@@ -4393,7 +4393,7 @@ VIEWS.devpanel=el=>{if(!isDev()){el.innerHTML='';return}
   $('#lgRemember').checked=lsGet('ft_remember')!=='0';
   $('#aiFab').onclick=()=>aiToggle();$('#aiClose').onclick=()=>aiToggle(false);$('#aiForm').onsubmit=e=>{e.preventDefault();const v=$('#aiIn').value;$('#aiIn').value='';aiAsk(v)};
   $('#mClose').onclick=closeModal;$('#modalBg').onclick=e=>{if(e.target.id==='modalBg')closeModal()};
-  let sid=null;try{sid=localStorage.getItem(sessKey())||sessionStorage.getItem(sessKey())}catch(e){}const u=sid&&DB.users.find(x=>x.id===sid&&x.active!==false&&!NO_LOGIN.includes(x.role));
+  let sid=null;try{sid=localStorage.getItem(sessKey())||sessionStorage.getItem(sessKey())}catch(e){console.warn('Session parha nahi gaya, dobara login karna hoga:',e)}const u=sid&&DB.users.find(x=>x.id===sid&&x.active!==false&&!NO_LOGIN.includes(x.role));
   BOOTED=true;
   if(u){ME=u;startApp()}else $('#lu').focus();
   /* App se pehli-dafa setup: start link ke #setup=<base64 {c:config,p:data-name}> se
@@ -4770,7 +4770,7 @@ VIEWS.devpanel=el=>{if(!isDev()){el.innerHTML='';return}
 </style>
 <script>
 /* FT ERP Polish: back-to-top button (screen only, sits above the help-assistant fab) */
-(function(){try{var b=document.createElement('button');b.id='ftTopBtn';b.type='button';b.setAttribute('aria-label','Back to top');b.title='Back to top';b.textContent='↑';document.body.appendChild(b);var upd=function(){b.classList.toggle('on',(window.scrollY||document.documentElement.scrollTop)>400)};window.addEventListener('scroll',upd,{passive:true});upd();b.addEventListener('click',function(){var r=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;window.scrollTo({top:0,behavior:r?'auto':'smooth'})})}catch(e){}})();
+(function(){try{var b=document.createElement('button');b.id='ftTopBtn';b.type='button';b.setAttribute('aria-label','Back to top');b.title='Back to top';b.textContent='↑';document.body.appendChild(b);var upd=function(){b.classList.toggle('on',(window.scrollY||document.documentElement.scrollTop)>400)};window.addEventListener('scroll',upd,{passive:true});upd();b.addEventListener('click',function(){var r=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;window.scrollTo({top:0,behavior:r?'auto':'smooth'})})}catch(e){console.warn('Top button nahi bana:',e)}})();
 </script>
 </body>
 </html>
