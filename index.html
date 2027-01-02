@@ -976,7 +976,7 @@ const PRINT_TYPES={
   dailySummary:{label:'Daily summary',title:'DAILY BUSINESS SUMMARY',paper:'A4'},
   investor:{label:'Investor statement',title:'INVESTOR STATEMENT',paper:'A4'}
 };
-function defaultPrint(){const o={};for(const k in PRINT_TYPES){o[k]={title:PRINT_TYPES[k].title,paper:PRINT_TYPES[k].paper,orientation:'portrait',showLogo:true,showPrincipal:true,letterhead:'none',showCompany:true,fontSize:k==='invoice'?11:k==='picklist'?14:12,mTop:10,mRight:10,mBottom:10,mLeft:10,lhTop:38,lhBottom:22,copyLabels:k==='invoice'?'Customer copy, Office copy':'',footer:'',signatures:k==='invoice'?'Booker, Supply Man, Customer':k==='salary'?'Accountant, Employee':'Prepared by, Approved by',copies:1,logoFree:0,lgD:'',lgP:''}}return o}
+function defaultPrint(){const o={};for(const k in PRINT_TYPES){o[k]={title:PRINT_TYPES[k].title,paper:PRINT_TYPES[k].paper,orientation:'portrait',showLogo:true,showPrincipal:true,letterhead:'none',showCompany:true,fontSize:k==='invoice'?11:k==='picklist'?14:12,mTop:10,mRight:10,mBottom:10,mLeft:10,lhTop:38,lhBottom:22,copyLabels:k==='invoice'?'Customer copy, Office copy':'',footer:'',signatures:k==='invoice'?'Booker, Supply Man, Customer':k==='salary'?'Accountant, Employee':'Prepared by, Approved by',copies:1,logoFree:0,lgD:'',lgP:'',showRetail:false,showDiscountNet:false}}return o}
 const MODULES=[
   {id:'dashboard',label:'Dashboard',icon:'📊',group:'Main'},
   {id:'pos',label:'Order booking / POS',icon:'🛒',group:'Sales'},
@@ -2155,7 +2155,36 @@ function printDoc(type,body,o){
   .doc .words{margin-top:7px;font-size:${fs-1}px;font-style:italic;color:#333}
   .doc .tot tr.grand td{font-size:${fs+2}px;color:#1b2a4a;border-top:1.5px solid #1b2a4a}
 `}
-  ${paper==='thermal'?'.doc .meta{grid-template-columns:1fr}.doc .tot{width:100%}.doc .sig{display:none}':''}`;
+  ${paper==='thermal'?'.doc .meta{grid-template-columns:1fr}.doc .tot{width:100%}.doc .sig{display:none}':''}${type==='invoice'&&paper!=='thermal'?`  /* invoice compact fit (Adnan 2-Jan-2027): 10 SKU + totals + recovery box
+     dual half (148.5x210mm) ke andar, koi column/neeche cut nahi */
+  ${paper==='A4dual'&&!lhBg?'.half{padding:6mm 7mm 5mm}':''}
+  .cl{margin-bottom:2px;padding:0 7px}
+  .doc .ph{padding-bottom:3px;gap:8px}.doc .lg{height:${dual?'32px':'44px'}}
+  .doc .cn{font-size:${fs+4}px}.doc .cd{font-size:${fs-2}px;margin-top:1px}
+  .doc .pt{margin:4px 0 3px;font-size:${fs+2}px}
+  .doc .party{gap:7px;margin-top:4px}.doc .party .pb{padding:4px 8px;line-height:1.25}
+  .doc .party .pb h5{margin-bottom:2px}
+  .doc .meta{grid-template-columns:1.25fr 1.25fr .7fr;gap:1px 10px;margin-top:4px;padding:3px 8px;line-height:1.25}
+  .doc table.invtab{table-layout:fixed;margin-top:4px}
+  .doc table.invtab th,.doc table.invtab td{font-size:${Math.max(9.5,Math.min(10,fs-1))}px;line-height:1.25;padding:2px 3px;overflow-wrap:break-word}
+  .doc table.invtab th{font-size:9.5px;padding-top:3px;padding-bottom:3px;white-space:normal;word-break:break-word;overflow-wrap:break-word;vertical-align:bottom}
+  .doc table.invtab th.n{white-space:normal}
+  .doc table.invtab td.it{overflow-wrap:break-word}
+  .doc table.invtab td.w,.doc table.invtab th.w{white-space:normal}
+  .doc table.invtab td.amt{font-size:9.5px}
+  .doc .invbottom{display:flex;gap:10px;align-items:flex-start;flex-wrap:nowrap}
+  .doc .recwrap{flex:1 1 38%;min-width:0;margin-top:4px}
+  .doc table.sidebox{margin-top:0}
+  .doc table.sidebox th,.doc table.sidebox td{font-size:9.5px;line-height:1.25;padding:1.5px 5px}
+  .doc .invbottom .tot{flex:1 1 54%;width:auto;margin-top:4px}
+  .doc .tot td{padding:2px 7px;line-height:1.25}
+  .doc .words{margin-top:4px}
+  /* Signatures content ke sath (Adnan 2-Jan-2027): page ke neeche anchor nahi,
+     totals/amount-in-words ke foran baad normal faslay par; neeche khaali
+     jagah reh jaye to koi baat nahi. Footer bhi signatures ke qareeb. */
+  .doc .sig{margin-top:${dual?26:34}px}
+  .doc .pf{margin-top:5px}.doc .pd{margin-top:3px}
+  `:''}`;
   const one=(b,label)=>`<div class="doc">${label?`<div class="cl">${esc(label)}</div>`:''}${printHeader(P,title,o.sub)}${b}${printFooter(P)}</div>`;
   const buildHtml=bodies=>{let html='';
   if(dual){bodies.forEach(b=>{const l=[labels[0]||'',labels[1]||labels[0]||''];html+=`<div class="sheet2 ${paper==='A4dual'?'row':'col'}">${l.map(x=>`<div class="half">${lhBg?`<img class="lhbg" src="${s.letterhead}">`:''}<div class="fit">${one(b,x)}</div></div>`).join('')}</div>`})}
@@ -2176,7 +2205,7 @@ function printDoc(type,body,o){
   const imgs=Array.from(d.images);let left=imgs.length;if(!left)setTimeout(go,150);else imgs.forEach(im=>{const done=()=>{if(--left===0)setTimeout(go,100)};im.complete?done():(im.onload=im.onerror=done)});
   return fr;
 }
-function tableHTMLPrint(cols,rows,foot){return`<table><thead><tr>${cols.map(c=>`<th class="${c.n?'n':''}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map((v,i)=>`<td class="${cols[i]&&cols[i].n?'n':''}">${esc(v)}</td>`).join('')+'</tr>').join('')}</tbody>${foot?`<tfoot><tr>${(()=>{let ci=0;return foot.map(v=>{if(v&&typeof v==='object'){ci+=v.span||1;return`<td colspan="${v.span||1}"><b>${v.html}</b></td>`}const c=cols[ci++];return`<td class="${c&&c.n?'n':''}"><b>${esc(v)}</b></td>`}).join('')})()}</tr></tfoot>`:''}</table>`}
+function tableHTMLPrint(cols,rows,foot,opts){opts=opts||{};const cc=c=>[(c&&c.n)?'n':'',(c&&c.c)||''].filter(Boolean).join(' ');return`<table${opts.cls?` class="${opts.cls}"`:''}>${opts.widths?`<colgroup>${opts.widths.map(w=>`<col style="width:${w}%">`).join('')}</colgroup>`:''}<thead><tr>${cols.map(c=>`<th class="${cc(c)}">${esc(c.t)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map((v,i)=>`<td class="${cc(cols[i])}">${esc(v)}</td>`).join('')+'</tr>').join('')}</tbody>${foot?`<tfoot><tr>${(()=>{let ci=0;return foot.map(v=>{if(v&&typeof v==='object'){ci+=v.span||1;return`<td colspan="${v.span||1}"><b>${v.html}</b></td>`}const c=cols[ci++];return`<td class="${c&&c.n?'n':''}"><b>${esc(v)}</b></td>`}).join('')})()}</tr></tfoot>`:''}</table>`}
 
 /* ---------- Excel / PDF export ---------- */
 function exportExcel(name,cols,rows,foot){
@@ -2995,8 +3024,9 @@ function invoiceBody(iv,pg){
   const oldStyle=billDiscAmt>0&&lineDiscTotal>r2(N(iv.discount)-billDiscAmt)+0.01;
   const showBillDisc=billDiscAmt>0&&!oldStyle;
   const discShown=showBillDisc?r2(N(iv.discount)-billDiscAmt):N(iv.discount);
-  const showRetail=iv.items.some(it=>{const pr=byId('products',it.productId);return pr&&N(pr.retailPc)>0&&N(pr.retailPc)!==N(pr.tradePc)});
-  /* Discount/Net columns hamesha rehte hain (Khan 2026-12-14): jis product par
+  const showRetail=!!(S().print&&S().print.invoice&&S().print.invoice.showRetail); /* Retail column default hide — Developer print settings se ON hoga (Adnan 2-Jan-2027) */
+  const showDiscNet=!!(S().print&&S().print.invoice&&S().print.invoice.showDiscountNet); /* Discount/Net columns bhi default hide (Adnan 2-Jan-2027) — totals mein Discount/Net lines waisay hi rehti hain, sirf table columns Developer toggle se ayenge */
+  /* Discount/Net columns ON hon to (Khan 2026-12-14): jis product par
      khud se discount select kiya ho wahan amount, baqi par --. Agar discount
      poore bill ka hai aur lines mein banta hua save hai (sab lines par aik hi
      % ratio), to lines par -- ayega, discount sirf neeche totals mein. */
@@ -3004,28 +3034,36 @@ function invoiceBody(iv,pg){
   const billLevelDisc=discLines.length>1&&discLines.length===iv.items.length&&
     discLines.every(it=>Math.abs(N(it.disc)/N(it.gross)-N(discLines[0].disc)/N(discLines[0].gross))<0.001);
   const lineDiscShown=it=>!billLevelDisc&&N(it.disc)>0;
-  const invCols=[{t:'#'},{t:'SKU'},{t:'Item'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1},{t:'Rate',n:1}];if(showRetail)invCols.push({t:'Retail',n:1});invCols.push({t:'Amount',n:1},{t:'Discount',n:1},{t:'Net',n:1});
+  const invCols=[{t:'#'},{t:'SKU'},{t:'Item',c:'it'},{t:'Packing size',n:1},{t:'Cartons',n:1},{t:'Pieces',n:1,c:'w'},{t:'Rate',n:1,c:'w'}];if(showRetail)invCols.push({t:'Retail',n:1});invCols.push({t:'Amount',n:1,c:'amt'});if(showDiscNet)invCols.push({t:'Discount',n:1,c:'amt'},{t:'Net',n:1,c:'amt'});
+  /* Har column ki pakki % width (Adnan 2-Jan-2027): table half page ke andar
+     hi rahegi, Net column bahar cut nahi hoga. Item column chaura rakha hai
+     taake aam product naam (28-33 harf tak) aik hi line mein aye — jagah
+     Amount/Rate/Cartons/Packing ki fazool width se li hai, un ki rakam phir
+     bhi poori aati hai (heading bhi nahi tootti). Sab se lamba 41 harf wala
+     naam do line ho sakta hai, magar naam kabhi cut/ellipsis nahi hoga.
+     Retail/Discount-Net ON hon to Item tang hoga, lamba naam wrap hoga. */
+  const invWidths=showDiscNet?(showRetail?[4,5.5,27.5,8,8,6.5,9.5,6.5,8.5,8.5,7.5]:[4,5.5,32.5,8,8,6.5,10.5,8.5,8.5,8]):(showRetail?[4.5,5.5,38,8,8,6.5,11.5,7.5,10.5]:[4.5,6,43,8.5,8.5,7,12,10.5]);
   /* Amount column GROSS (Khan 2026-12-14): Qty x Rate, discount lines mein
      taqseem nahi hota — kul discount neeche aik baar minus hota hai. */
-  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,packLabel(byId('products',it.productId)||{packing:pk}),ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross),lineDiscShown(it)?fmt(it.disc):'--',lineDiscShown(it)?fmt(it.gross-N(it.disc)):'--');return row});
+  const invRows=iv.items.map((it,i)=>{const pk=actPack(it),ct=pk>1?Math.floor(N(it.pcs)/pk):0,rm=pk>1?N(it.pcs)%pk:N(it.pcs);const row=[i+1,(byId('products',it.productId)||{}).sku||'',it.name,(pk>1?pk+' pcs':unitOf(byId('products',it.productId)||{})),ct?fmt(ct):'—',(rm||N(it.freePcs))?fmt(rm)+(N(it.freePcs)?' + '+N(it.freePcs)+' free':''):'—',(pk>1&&(it.rateBasis==='ctn'||it.pcs%pk===0)?fmt(r2(N(it.rate)*pk))+' /ctn':fmt(it.rate)+' /pc')];if(showRetail)row.push(fmt(N((byId('products',it.productId)||{}).retailPc)));row.push(fmt(it.gross));if(showDiscNet)row.push(lineDiscShown(it)?fmt(it.disc):'--',lineDiscShown(it)?fmt(it.gross-N(it.disc)):'--');return row});
   /* Pichli recovery ke last 5 transaction totals ke sath khali jagah mein
      (Khan 2026-12-15). Pichla hisaab clear ho jaye (Previous balance 0)
      to history nahi dikhegi — naya hisaab shuru; baqaya reh jaye to
      hi detail ayegi. */
   const lastRec=(iv.payType==='credit'&&prevDue>0&&iv.shopId)
     ?approvedRec().filter(r=>r.shopId===iv.shopId).sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.at||'').localeCompare(String(a.at||''))).slice(0,5):[];
-  const recBox=lastRec.length?`<table style="width:100%"><thead><tr><th colspan="2" style="text-align:left">Previous recoveries (last ${lastRec.length})</th></tr><tr><th style="text-align:left">Date</th><th class="n">Amount</th></tr></thead><tbody>${lastRec.map(r=>`<tr><td>${fmtDate(r.date)}</td><td class="n">${fmt(r.amount)}</td></tr>`).join('')}</tbody></table>`:'';
+  const recBox=lastRec.length?`<table class="sidebox" style="width:100%"><thead><tr><th colspan="2" style="text-align:left">Previous recoveries (last ${lastRec.length})</th></tr><tr><th style="text-align:left">Date</th><th class="n">Amount</th></tr></thead><tbody>${lastRec.map(r=>`<tr><td>${fmtDate(r.date)}</td><td class="n">${fmt(r.amount)}</td></tr>`).join('')}</tbody></table>`:'';
   /* Is bill ka stock return invoice par mention hoga (Khan 2026-12-15) —
      record mein saaf dikhe ke kya wapas aya aur kitni raqam minus hui. */
   const ivRets=DB.invoices.includes(iv)?DB.returns.filter(r=>r.invoiceId===iv.id||(r.invoiceNo&&r.invoiceNo===iv.no&&r.shopId===iv.shopId)):[];
-  const retBox=ivRets.length?`<table style="width:100%;margin-top:${recBox?'8px':'0'}"><thead><tr><th colspan="4" style="text-align:left">Stock returns against this invoice</th></tr><tr><th style="text-align:left">Date</th><th style="text-align:left">Product</th><th class="n">Qty</th><th class="n">Amount</th></tr></thead><tbody>${ivRets.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${esc(r.productName)}</td><td class="n">${fmt(r.pcs)} pcs</td><td class="n">${fmt(r.amount)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3"><b>Total returned</b></td><td class="n"><b>${fmt(sum(ivRets,r=>r.amount))}</b></td></tr></tfoot></table>`:'';
-  const recHtml=(recBox||retBox)?`<div style="flex:1 1 34%;min-width:190px;margin-top:6px">${recBox}${retBox}</div>`:'';
+  const retBox=ivRets.length?`<table class="sidebox" style="width:100%;margin-top:${recBox?'5px':'0'}"><thead><tr><th colspan="4" style="text-align:left">Stock returns against this invoice</th></tr><tr><th style="text-align:left">Date</th><th style="text-align:left">Product</th><th class="n">Qty</th><th class="n">Amount</th></tr></thead><tbody>${ivRets.map(r=>`<tr><td>${fmtDate(r.date)}</td><td>${esc(r.productName)}</td><td class="n">${fmt(r.pcs)} pcs</td><td class="n">${fmt(r.amount)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="3"><b>Total returned</b></td><td class="n"><b>${fmt(sum(ivRets,r=>r.amount))}</b></td></tr></tfoot></table>`:'';
+  const recHtml=(recBox||retBox)?`<div class="recwrap">${recBox}${retBox}</div>`:'';
   return `<div class="party"><div class="pb"><h5>BILL TO</h5><b class="nm">${esc(iv.shopName)}</b>${sh.owner?`<br>Owner: ${esc(sh.owner)}`:''}${sh.address?`<br>${esc(sh.address)}`:''}${sh.phone?`<br>Phone: ${esc(sh.phone)}`:''}${iv.route?`<br>Route: ${esc(iv.route)}`:''}</div>
    <div class="pb"><h5>INVOICE DETAILS</h5><b>No:</b> ${esc(iv.no)}<br><b>Date:</b> ${fmtDate(iv.date)}<br><b>Delivery:</b> ${fmtDate(iv.deliveryDate)}<br><b>Payment:</b> ${iv.payType==='cash'?'Cash':'Credit'}${iv.status==='cancelled'?'<br><b>CANCELLED</b>':''}</div></div>
    <div class="meta"><div><b>Booker:</b> ${esc(iv.bookerName)}</div><div><b>Supply man:</b> ${esc(iv.supplyman||'')}</div>${pg?`<div><b>Page:</b> ${pg.page} of ${pg.pages}</div>`:''}</div>
-   ${tableHTMLPrint(invCols,pg?invRows.slice(pg.from,pg.to):invRows)}
+   ${tableHTMLPrint(invCols,pg?invRows.slice(pg.from,pg.to):invRows,null,{cls:'invtab',widths:invWidths})}
    ${pg&&pg.page<pg.pages?'<div class="words" style="text-align:right"><b>Continued on next page...</b></div>':''}
-   ${pg&&pg.page<pg.pages?'':`<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap">${recHtml}<table class="tot" style="flex:1 1 52%"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount</td><td class="n">${fmt(discShown)}</td></tr>${showBillDisc?`<tr><td>Bill discount</td><td class="n">${fmt(billDiscAmt)}</td></tr>`:''}${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
+   ${pg&&pg.page<pg.pages?'':`<div class="invbottom">${recHtml}<table class="tot"><tr><td>Gross</td><td class="n">${fmt(iv.gross)}</td></tr><tr><td>Discount</td><td class="n">${fmt(discShown)}</td></tr>${showBillDisc?`<tr><td>Bill discount</td><td class="n">${fmt(billDiscAmt)}</td></tr>`:''}${N(iv.tax)?`<tr><td>Tax${iv.taxPct!=null?' ('+iv.taxPct+'%)':''}</td><td class="n">${fmt(iv.tax)}</td></tr>`:''}
    <tr class="netline"><td>Net (this bill)</td><td class="n">${fmt(invNet(iv))}</td></tr>${iv.payType==='credit'?`<tr><td>Previous balance</td><td class="n">${fmt(prevDue)}</td></tr><tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`:`<tr class="grand"><td>Total payable</td><td class="n">${fmt(payable)}</td></tr>`}</table></div>
    <div class="words">Amount in words: <b>Rupees ${numWords(payable)} only</b></div>`}`;
 }
@@ -3034,12 +3072,11 @@ function numWords(n){n=Math.round(Math.abs(N(n)));if(n===0)return'Zero';const a=
    pages mein bant jayega, har page par poora format (header, party,
    table), totals sirf aakhri page par. */
 function invoiceBodies(iv){
-  const n=iv.items.length;
-  const hasBox=DB.invoices.includes(iv)&&iv.shopId&&(approvedRec().some(r=>r.shopId===iv.shopId)||DB.returns.some(r=>r.invoiceId===iv.id||(r.invoiceNo&&r.invoiceNo===iv.no&&r.shopId===iv.shopId)));
-  const cap=hasBox?8:10;
-  if(n<=cap)return[invoiceBody(iv,{page:1,pages:1,from:0,to:n})];
-  const pages=Math.ceil(n/cap),per=Math.ceil(n/pages),out=[];
-  for(let i=0;i<pages;i++)out.push(invoiceBody(iv,{page:i+1,pages,from:i*per,to:Math.min(n,(i+1)*per)}));
+  /* Har page par bilkul 10 SKU (Adnan 2-Jan-2027): 17 items = 10+7,
+     25 = 10+10+5. Previous recoveries / return box ho tab bhi 10 hi —
+     box ki wajah se page chhota nahi hoga, layout compact karke fit hai. */
+  const n=iv.items.length,cap=10,pages=Math.max(1,Math.ceil(n/cap)),out=[];
+  for(let i=0;i<pages;i++)out.push(invoiceBody(iv,{page:i+1,pages,from:i*cap,to:Math.min(n,(i+1)*cap)}));
   return out;
 }
 function printInvoice(iv){printDoc('invoice',invoiceBodies(iv))}
@@ -4319,17 +4356,17 @@ const DEV_TABS={
   const draw=()=>{const k=V('dpT'),p=P[k];$('#dpF').innerHTML=`<div class="grid">${F('Print title',inp('dpTi',p.title,'text','placeholder="Blank = no title"'),'wide')}
     ${F('Paper',sel('dpPa',[{v:'A4',t:'A4 (full page)'},{v:'A4dual_v',t:'2 copies on A4 — top / bottom'},{v:'A4dual',t:'2 copies on A4 — side by side'},{v:'A5',t:'A5'},{v:'thermal',t:'Thermal 80mm'}],p.paper))}${F('Orientation',sel('dpOr',[{v:'portrait',t:'Portrait'},{v:'landscape',t:'Landscape'}],p.orientation))}
     ${F('Letterhead',sel('dpLh',[{v:'none',t:'None'},{v:'header',t:'As top header'},{v:'background',t:'Full page background'}],p.letterhead))}${F('Copies (not used on 2-copy paper)',inp('dpCp',p.copies,'number','min="1" max="4"'))}
-    ${F('Show logo',sel('dpLg',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showLogo?'1':'0'))}${F('Principal logo',sel('dpPl',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showPrincipal?'1':'0'))}${F('Company name / address',sel('dpCo',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showCompany?'1':'0'))}${F('Logo placement',sel('dpLF',[{v:'0',t:'Auto — header (left / right)'},{v:'1',t:'Custom — drag wali jagah'}],p.logoFree?'1':'0'))}${F('Font size',inp('dpFs',p.fontSize,'number'))}
+    ${F('Show logo',sel('dpLg',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showLogo?'1':'0'))}${F('Principal logo',sel('dpPl',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showPrincipal?'1':'0'))}${F('Company name / address',sel('dpCo',[{v:'1',t:'Yes'},{v:'0',t:'No'}],p.showCompany?'1':'0'))}${F('Logo placement',sel('dpLF',[{v:'0',t:'Auto — header (left / right)'},{v:'1',t:'Custom — drag wali jagah'}],p.logoFree?'1':'0'))}${k==='invoice'?F('Show Retail column',sel('dpRt',[{v:'0',t:'No — hide (default)'},{v:'1',t:'Yes — show'}],p.showRetail?'1':'0'))+F('Show Discount & Net columns',sel('dpDN',[{v:'0',t:'No — hide (default)'},{v:'1',t:'Yes — show'}],p.showDiscountNet?'1':'0')):''}${F('Font size',inp('dpFs',p.fontSize,'number'))}
     ${F('Margin top (mm)',inp('dpMT',p.mTop??10,'number'))}${F('Margin right (mm)',inp('dpMR',p.mRight??10,'number'))}${F('Margin bottom (mm)',inp('dpMB',p.mBottom??10,'number'))}${F('Margin left (mm)',inp('dpML',p.mLeft??10,'number'))}
     ${F('Letterhead top space (mm)',inp('dpTop',p.lhTop??38,'number'))}${F('Letterhead bottom space (mm)',inp('dpBot',p.lhBottom??22,'number'))}
     ${F('Copy names (comma separated)',inp('dpCL',p.copyLabels||'','text','placeholder="Customer copy, Office copy"'),'wide')}
     ${F('Footer note',inp('dpFt',p.footer),'wide')}${F('Signature lines (comma separated)',inp('dpSg',p.signatures),'wide')}</div>
     <div class="row mt"><button class="btn pri" id="dpSave">💾 Save format</button><button class="btn" id="dpPrev">👁️ Sample print</button><button class="btn" id="dpDrag">🖱️ Logo jagah (drag)</button><button class="btn" id="dpAll">Apply this format to all prints</button></div>`;
-    const read=()=>({title:V('dpTi'),paper:V('dpPa'),orientation:V('dpOr'),letterhead:V('dpLh'),copies:N(V('dpCp'))||1,showLogo:V('dpLg')==='1',showPrincipal:V('dpPl')==='1',showCompany:V('dpCo')==='1',fontSize:N(V('dpFs'))||12,lhTop:N(V('dpTop')),lhBottom:N(V('dpBot')),mTop:N(V('dpMT')),mRight:N(V('dpMR')),mBottom:N(V('dpMB')),mLeft:N(V('dpML')),copyLabels:V('dpCL'),footer:V('dpFt'),signatures:V('dpSg'),logoFree:V('dpLF')==='1',lgD:p.lgD||'',lgP:p.lgP||''});
+    const read=()=>({title:V('dpTi'),paper:V('dpPa'),orientation:V('dpOr'),letterhead:V('dpLh'),copies:N(V('dpCp'))||1,showLogo:V('dpLg')==='1',showPrincipal:V('dpPl')==='1',showCompany:V('dpCo')==='1',fontSize:N(V('dpFs'))||12,lhTop:N(V('dpTop')),lhBottom:N(V('dpBot')),mTop:N(V('dpMT')),mRight:N(V('dpMR')),mBottom:N(V('dpMB')),mLeft:N(V('dpML')),copyLabels:V('dpCL'),footer:V('dpFt'),signatures:V('dpSg'),logoFree:V('dpLF')==='1',lgD:p.lgD||'',lgP:p.lgP||'',showRetail:k==='invoice'?V('dpRt')==='1':!!p.showRetail,showDiscountNet:k==='invoice'?V('dpDN')==='1':!!p.showDiscountNet});
     $('#dpSave').onclick=()=>{P[k]=read();log('Developer','Print format',k);save();toast('Format saved.')};
-    $('#dpAll').onclick=()=>confirmBox('Apply paper, logo, letterhead, font and footer to all prints? (Each print keeps its own title.)',()=>{const r=read();Object.keys(P).forEach(x=>{P[x]={...r,title:P[x].title,copyLabels:P[x].copyLabels}});save();toast('All prints updated.')});
-    $('#dpPrev').onclick=()=>{const old=P[k];P[k]=read();printDoc(k,sampleBody(k));P[k]=old}};
-    $('#dpDrag').onclick=()=>{P[k]=read();openLogoDrag(k)};
+    $('#dpAll').onclick=()=>confirmBox('Apply paper, logo, letterhead, font and footer to all prints? (Each print keeps its own title.)',()=>{const r=read();Object.keys(P).forEach(x=>{P[x]={...r,title:P[x].title,copyLabels:P[x].copyLabels,showRetail:P[x].showRetail,showDiscountNet:P[x].showDiscountNet}});save();toast('All prints updated.')});
+    $('#dpPrev').onclick=()=>{const old=P[k];P[k]=read();printDoc(k,sampleBody(k));P[k]=old};
+    $('#dpDrag').onclick=()=>{P[k]=read();openLogoDrag(k)}}; /* brace fix (2-Jan-2027): draw() yahan band hota hai — pehle aik } zyada tha jis se Print formats tab pehli dafa khulte hi crash ho jata tha aur Retail/Discount toggles tak pohanchna mumkin nahi tha */
   $('#dpT').onchange=draw;draw()}],
  modules:['Modules on / off',el=>{const m=S().modules;el.innerHTML=`<div class="card"><h3>Which modules are in the system</h3><p class="muted">A disabled module is hidden from every user (including admin). Its data stays safe.</p><div class="row">${MODULES.filter(x=>!x.devOnly&&x.id!=='help').map(x=>`<label class="chip"><input type="checkbox" data-mod="${x.id}" ${m[x.id]!==false?'checked':''}> ${x.icon} ${esc(x.label)}</label>`).join('')}</div><div class="row mt"><button class="btn pri" id="dmSave">💾 Save</button></div></div>`;
   $('#dmSave').onclick=()=>{$$('[data-mod]').forEach(c=>m[c.dataset.mod]=c.checked);m.dashboard=true;log('Developer','Modules saved');save();buildNav();toast('Modules saved.')}}],
